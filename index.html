@@ -75,6 +75,18 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .fab:disabled{opacity:.5;cursor:default}
 .dot{position:relative}.dot::after{content:"";position:absolute;right:7px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--red)}
 
+/* ---------- 雲端同步 ---------- */
+.cb0{display:flex;align-items:center;gap:8px;margin:0 20px 9px;font-size:13px;color:#43474e;text-align:left;align-self:flex-start;padding:4px 0}
+.cb0 i{width:9px;height:9px;border-radius:50%;background:#a5a8ae;flex:none}.cb0.ok i{background:#2e7d32}.cb0.run i{background:var(--pri)}.cb0.warn i{background:#ef6c00}.cb0.err i{background:var(--red)}
+@media (max-width:640px){#home .cb0{margin-left:12px}}
+.cb0.warn,.cb0.err{font-weight:600}.cb0 span{text-decoration:underline;text-decoration-color:#0003;text-underline-offset:3px}
+.lst tr.cf,.lst tbody tr.cf:hover{background:#fff4e0;cursor:default}.lst tr.cf td{height:auto;padding:0;white-space:normal}
+.cf button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 16px;font-size:14px;font-weight:600;color:#8a4b00;text-align:left}.cf svg{font-size:18px}
+.er0{color:var(--red);font-size:14px;font-weight:600;margin-top:8px}.er0:empty{display:none}
+.v2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.vs{border:1px solid var(--bd);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}.vs small{color:var(--mut)}.vs .btn{justify-content:center}
+.vs .df{flex:1;font-size:13px;line-height:1.6;overflow-wrap:anywhere;max-height:30vh;overflow:auto;margin:4px 0 8px}
+
 /* ---------- 表單頁 ---------- */
 .bar{position:sticky;top:0;z-index:20;height:56px;background:var(--bg);display:flex;align-items:center;gap:0;padding:0 8px}
 .bar.sc{background:#dde3eb}
@@ -221,7 +233,7 @@ dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{back
 'use strict';
 /* =====================================================================
    臺中榮民總醫院 人工心肺機使用記錄系統 — 瀏覽器版
-   單一檔案，不需安裝、不需網路；資料只存在這台電腦的這個瀏覽器裡。
+   單一檔案，不需安裝；資料存在這個瀏覽器裡，開啟雲端同步後會加密上傳到 Google 雲端硬碟。
    ===================================================================== */
 
 /* ---------- 預設清單（與原程式相同）---------- */
@@ -257,6 +269,8 @@ const DEFAULTS = {
 let presets = structuredClone(DEFAULTS);
 /* true：醫師、技師、簽名改用文字框直接輸入（公開網站版）；false：用清單選擇 */
 const TYPE_NAMES = true;
+/* Google Cloud 的 OAuth 用戶端 ID（不是密碼，可以公開）。空白時不顯示雲端同步 */
+const CLOUD_CLIENT_ID = '130740697177-ogjpof6327qb4qkkmedf5ovm4sab4amv.apps.googleusercontent.com';
 
 /* ---------- 資料模型（欄位名稱與原程式 JSON 相同，可互相匯入）---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -539,9 +553,20 @@ const tx = (store, mode, fn) => new Promise((ok, no) => {
   const t = db.transaction(store, mode), q = fn(t.objectStore(store));
   t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
 });
-const putRec = x => tx('records', 'readwrite', s => s.put(x));
-const delRec = id => tx('records', 'readwrite', s => s.delete(id));
-const allRecs = () => tx('records', 'readonly', s => s.getAll());
+/* 讀出後在同一個交易裡改寫：fn 回傳新的列；null 刪除；undefined 不動 */
+const mutRec = (id, fn) => new Promise((ok, no) => {
+  const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id); let out;
+  q.onsuccess = () => { out = fn(q.result); if (out === null) s.delete(id); else if (out) s.put(out); };
+  t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
+});
+const touch = o => ({...o, dirty:true, n:(o.n || 0) + 1, at:Date.now(), dev:Cloud.devName});
+const putRec = async ({id, rec}) => { await mutRec(id, o => touch({...o, id, rec, gone:false})); Cloud.kick(); };
+/* 上傳過的記錄留下刪除標記，才能通知其他裝置 */
+const delRec = async (id, ok = () => true) => { await mutRec(id, o => !o || !ok(o) ? undefined : o.md5 || o.pend ? touch({...o, rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
+const setTrash = async (id, at) => { await mutRec(id, o => o && o.rec ? touch({...o, rec:{...o.rec, deletedAt:at}}) : undefined); Cloud.kick(); };
+const allRecs = async () => (await tx('records', 'readonly', s => s.getAll())).filter(x => !x.gone);
+const localNow = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 6e4).toISOString().replace('Z', ''); };
+const strip = r => { const c = normalize(structuredClone(r)); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
 const kvGet = k => tx('kv', 'readonly', s => s.get(k));
 const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -689,15 +714,22 @@ addEventListener('pagehide', flush); document.addEventListener('visibilitychange
 addEventListener('beforeunload', e => { if (pending || (drawState && drawState.unsaved())) { flush(); e.preventDefault(); } });
 
 function show(id) { for (const x of ['home','form','settings']) $(x).hidden = x !== id; scrollTo(0, 0); }
+/* 表單開著時鎖住該筆，雲端同步不會在背後改動它 */
+let unlock = null;
+const holdRec = id => !navigator.locks ? null : new Promise(ok => navigator.locks.request('cpb-rec-' + id, {mode:'shared'}, () => new Promise(rel => { unlock = rel; ok(); })));
 async function openForm(item) {
-  R = item ? normalize(item.rec) : newRecord(); recId = item ? item.id : uid(); pending = backupDue = false; sync = [];
+  if (R || unlock) return;
+  const id = item ? item.id : uid(); await holdRec(id);
+  const cur = item && await tx('records', 'readonly', s => s.get(id)); // 重新讀取，避免用到同步前的舊內容
+  if (item && (!cur || cur.gone)) { if (unlock) unlock(); unlock = null; await renderHome(); return snack('這筆記錄已在另一台裝置刪除', {kind:'w'}); }
+  R = item ? normalize(cur.rec) : newRecord(); recId = id; pending = backupDue = false; sync = [];
   renderForm(); show('form');
   chan && chan.postMessage({t:'open', id:recId, tab:tabId});
 }
 async function closeForm() {
   if (drawState && drawState.unsaved() && !await confirmDlg('繪圖尚未儲存', '繪圖還沒有存成圖片，離開後會消失。\n要放棄這張繪圖嗎？', '放棄繪圖')) return;
   if (await flush() === false && !await confirmDlg('儲存失敗', '這筆記錄無法寫入瀏覽器，離開會遺失剛才的修改。\n建議先取消，按「下載」匯出 JSON。', '仍要離開')) return;
-  await backupCurrent(); R = null; drawState = null; await renderHome(); show('home');
+  await backupCurrent(); R = null; drawState = null; if (unlock) unlock(); unlock = null; await renderHome(); show('home'); Cloud.kick(0);
 }
 function section(title, build) {
   const body = el('div', {class:'sb0'}), s = el('section', {class:'sec'}), h = el('button', {type:'button', class:'sh', 'aria-expanded':'true', onclick:() => { const c = s.classList.toggle('cl'); h.setAttribute('aria-expanded', String(!c)); }}, title, ico('up'));
@@ -886,7 +918,7 @@ function parseImport(text) {
   return list.map(normalize);
 }
 async function importFiles(files) {
-  let ok = 0, dup = 0; const bad = [], strip = r => { const c = normalize(r); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); }, seen = new Set((await allRecs()).map(x => strip(x.rec)));
+  let ok = 0, dup = 0; const bad = [], seen = new Set((await allRecs()).map(x => strip(x.rec)));
   for (const f of files) { try { for (const r of parseImport(await f.text())) { const k = strip(r); if (seen.has(k)) { dup++; continue; } seen.add(k); await putRec({id:uid(), rec:r}); ok++; } } catch (e) { console.error(e); bad.push(f.name); } }
   await renderHome();
   if (bad.length) snack(`匯入失敗：檔案格式錯誤（${bad.join('、')}）` + (ok ? `；其他 ${ok} 筆已匯入` : ''), {kind:'e', ms:8000}); else snack(`匯入成功：${ok} 筆` + (dup ? `，略過重複 ${dup} 筆` : ''));
@@ -902,8 +934,8 @@ function filtered() {
     .sort((a, b) => cell(a.rec, sortKey).localeCompare(cell(b.rec, sortKey), 'zh-Hant') * sortDir);
 }
 async function renderHome() {
-  items = (await allRecs()).map(x => ({id:x.id, rec:normalize(x.rec)}));
-  const old = items.filter(x => x.rec.deletedAt && Date.now() - new Date(x.rec.deletedAt) > 30 * 864e5); for (const x of old) await delRec(x.id); items = items.filter(x => !old.includes(x));
+  items = (await allRecs()).map(x => ({id:x.id, rec:normalize(x.rec), conflictOf:x.conflictOf, at:x.at, dev:x.dev}));
+  const due = r => r && r.deletedAt && Date.now() - new Date(r.deletedAt) > 30 * 864e5, old = items.filter(x => due(x.rec)); for (const x of old) await delRec(x.id, o => due(o.rec)); items = items.filter(x => !old.includes(x));
   drawHome();
 }
 function drawHome() {
@@ -914,9 +946,9 @@ function drawHome() {
   const table = el('table', {class:'lst'}, el('colgroup', {}, COLS.map(c => el('col', {style:`width:${c[2]}%`})), el('col', {style:'width:5%'})), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } drawHome(); }}, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'), t)), el('th', {style:'cursor:default'}))), tb);
   const body = () => {
     const L = filtered();
-    tb.replaceChildren(...L.map(x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
-      return el('tr', {class:on ? 'sel' : '', tabIndex:0, onclick:go, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) go(); }}, COLS.map(([k], i) => el('td', {class:i ? '' : 'nm', title:cell(r, k)}, !i && (multiSel ? el('input', {type:'checkbox', checked:on, tabIndex:-1, style:'pointer-events:none'}) : ico('person')), cell(r, k) || (i ? '' : '未命名'))),
-        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))); }));
+    tb.replaceChildren(...L.flatMap(x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
+      const pr = !multiSel && Cloud.pairOf(x); return [el('tr', {class:on ? 'sel' : '', tabIndex:0, onclick:go, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) go(); }}, COLS.map(([k], i) => el('td', {class:i ? '' : 'nm', title:cell(r, k)}, !i && (multiSel ? el('input', {type:'checkbox', checked:on, tabIndex:-1, style:'pointer-events:none'}) : ico('person')), cell(r, k) || (i ? '' : '未命名'))),
+        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))), pr && el('tr', {class:'cf'}, el('td', {colSpan:6}, el('button', {type:'button', onclick:() => Cloud.choose(...pr)}, ico('warn'), `有兩個版本（${x.dev || '未知裝置'}）— 點這裡選擇`)))].filter(Boolean); }));
     host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
     const n = multiSel ? multiSel.size : 0, chosen = () => items.filter(x => multiSel.has(x.id)), F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
     fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？`, '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) await printRecord(x.rec); }, !n)]
@@ -925,7 +957,7 @@ function drawHome() {
   $('home').replaceChildren(
     el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : ''), file),
     el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; drawHome(); }, 'sm')),
-    host, fabs);
+    Cloud.bar(), host, fabs);
   body();
 }
 async function pickRange() {
@@ -934,14 +966,14 @@ async function pickRange() {
   if (v) { range = v === 'clear' ? null : v; drawHome(); }
 }
 async function trashItems(list) {
-  const n = new Date(), at = new Date(n - n.getTimezoneOffset() * 6e4).toISOString().replace('Z', ''); for (const x of list) { x.rec.deletedAt = at; await putRec({id:x.id, rec:x.rec}); } drawHome();
-  snack('已移至垃圾桶，30 天內可復原', {action:'復原', fn:async () => { for (const x of list) { x.rec.deletedAt = null; await putRec({id:x.id, rec:x.rec}); } renderHome(); }});
+  const at = localNow(); for (const x of list) { x.rec.deletedAt = at; await setTrash(x.id, at); } drawHome();
+  snack('已移至垃圾桶，30 天內可復原', {action:'復原', fn:async () => { for (const x of list) await setTrash(x.id, null); renderHome(); }});
 }
 async function trashDialog() {
   await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。`, '永久刪除全部')) { for (const x of t) await delRec(x.id); items = items.filter(x => !t.includes(x)); draw(); drawHome(); } }, 'text danger');
     const del = () => items.filter(x => x.rec.deletedAt);
     const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt)) / 864e5))} 天`)),
-      btn('復原', async () => { r.deletedAt = null; await putRec({id:x.id, rec:r}); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。`, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
+      btn('復原', async () => { r.deletedAt = null; await setTrash(x.id, null); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。`, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
     draw(); return [el('h3', {style:'margin-bottom:4px'}, '垃圾桶'), el('div', {style:'font-size:13px;color:#8a8d94;margin-bottom:8px'}, '以下記錄將在 30 天後永久刪除'), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
 }
 async function batchHTML(list) {
@@ -951,6 +983,256 @@ async function batchHTML(list) {
     try { const used = {}; for (const x of list) { const b = fileBase(x.rec), n = used[b] = (used[b] || 0) + 1; await writeFile(d, b + (n > 1 ? `_${n}` : '') + '.html', reportHTML(x.rec)); } snack(`已匯出 ${list.length} 個 HTML 檔案至備份資料夾`); multiSel = null; drawHome(); } catch (e) { snack('儲存檔案失敗: ' + e.message, {kind:'e'}); }
   } else { for (const x of list) { download(fileBase(x.rec) + '.html', reportHTML(x.rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } multiSel = null; drawHome(); }
 }
+
+/* ---------- 雲端同步（Google 雲端硬碟，先加密再上傳）----------
+   - 每筆記錄一個加密檔；雲端只看得到亂碼。金鑰由同步密碼推導，密碼不會上傳，忘記就無法解開。
+   - 每筆記錄帶版本向量 vv {裝置代號:次數}。只有雲端版本「包含」本機版本時才直接更新，否則兩份都保留。
+   - 雲端檔案遺失不視為刪除，會重新上傳；永久刪除則以刪除標記同步。 */
+const Cloud = (() => {
+  const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const FIELDS = 'id,name,md5Checksum,createdTime,appProperties', ITER = 600000, enc = new TextEncoder(), dec = new TextDecoder();
+  let cfg = null, tok = null, state = 'off', note = '', left = 0, kickT = null, stale = false, again = false, told = {};
+  const on = () => !!CLOUD_CLIENT_ID;
+  const ua = navigator.userAgent, devGuess = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android 手機' : /Windows/.test(ua) ? 'Windows 電腦' : /Mac/.test(ua) ? 'Mac 電腦' : '電腦';
+  const b64 = u => { let s = ''; for (const x of new Uint8Array(u)) s += String.fromCharCode(x); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const fail = (kind, msg) => Object.assign(new Error(msg), {kind});
+
+  /* --- 加密 --- */
+  async function derive(pw, salt, iter) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt, iterations:iter}, k, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(key, aad, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:enc.encode(aad)}, key, enc.encode(JSON.stringify(obj)));
+    const out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12); return out;
+  }
+  async function open(key, aad, buf) {
+    const u = new Uint8Array(buf);
+    return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:u.slice(0, 12), additionalData:enc.encode(aad)}, key, u.slice(12))));
+  }
+
+  /* --- Google 登入 --- */
+  let gis = null;
+  const loadGis = () => gis || (gis = new Promise((ok, no) => { const s = el('script', {src:'https://accounts.google.com/gsi/client', async:true, onload:() => ok(), onerror:() => { gis = null; s.remove(); no(fail('net', '無法連到 Google，請確認網路')); }}); document.head.append(s); }));
+  /* 必須由點擊觸發，否則瀏覽器會擋下登入視窗 */
+  async function signIn(hint) {
+    await loadGis();
+    const r = await new Promise((ok, no) => {
+      google.accounts.oauth2.initTokenClient({client_id:CLOUD_CLIENT_ID, scope:SCOPE, login_hint:hint || undefined, callback:ok,
+        error_callback:e => no(fail('auth', e.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器擋住，請允許彈出視窗' : '登入視窗已關閉'))}).requestAccessToken({prompt:''});
+    });
+    if (r.error) throw fail('auth', 'Google 登入失敗：' + r.error);
+    if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) throw fail('auth', '請在 Google 視窗勾選雲端硬碟權限');
+    const t = {token:r.access_token, exp:Date.now() + (r.expires_in - 60) * 1000};
+    const me = await (await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {}, t)).json();
+    t.email = me.user.emailAddress;
+    if (hint && t.email.toLowerCase() !== hint.toLowerCase()) throw fail('auth', `請用原本的帳號 ${hint} 登入`);
+    tok = t; return t;
+  }
+  async function api(url, opt = {}, t = tok) {
+    if (!t || t.exp < Date.now()) throw fail('auth', '登入已過期');
+    let r; try { r = await fetch(url, {...opt, headers:{...opt.headers, Authorization:'Bearer ' + t.token}, signal:AbortSignal.timeout(120000)}); } catch { throw fail('net', '連不到雲端'); }
+    if (r.status === 401) { tok = null; kvSet('cloudTok', null).catch(() => {}); throw fail('auth', '登入已過期'); }
+    if (!r.ok) throw Object.assign(fail(r.status === 429 || r.status >= 500 ? 'net' : 'http', '雲端回應錯誤 ' + r.status), {status:r.status});
+    return r;
+  }
+
+  /* --- 雲端硬碟 --- */
+  async function list() {
+    const all = []; let page = '';
+    do {
+      const q = new URLSearchParams({q:"appProperties has { key='app' and value='cpb' } and trashed=false", fields:`nextPageToken,files(${FIELDS})`, pageSize:'1000', orderBy:'createdTime'}); if (page) q.set('pageToken', page);
+      const j = await (await api(API + '?' + q)).json(); all.push(...j.files); page = j.nextPageToken;
+    } while (page);
+    all.sort((a, b) => a.createdTime.localeCompare(b.createdTime) || a.id.localeCompare(b.id));
+    const of = k => all.filter(f => f.appProperties.kind === k); return {folder:of('folder')[0], vaults:of('vault'), recs:of('rec')};
+  }
+  const get = async f => (await api(`${API}/${f.id}?alt=media`)).arrayBuffer();
+  const drop = f => api(`${API}/${f.id}`, {method:'DELETE'}).catch(e => { if (e.status !== 404) throw e; });
+  async function folderId(L) {
+    if (!L.folder) L.folder = await (await api(API + '?fields=' + FIELDS, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:'CPB_Chart_同步（加密，請勿更動）', mimeType:'application/vnd.google-apps.folder', appProperties:{app:'cpb', kind:'folder'}})})).json();
+    return L.folder.id;
+  }
+  async function put(fid, meta, body) {
+    const url = UP + (fid ? '/' + fid : ''), method = fid ? 'PATCH' : 'POST', q = 'fields=' + FIELDS, type = 'application/octet-stream';
+    if (body.length < 4e6) { // 小檔一次送出；大檔（多張照片）改用續傳方式，避開 5 MB 上限
+      const m = 'cpb' + uid(), b = new Blob([`--${m}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${m}\r\nContent-Type: ${type}\r\n\r\n`, body, `\r\n--${m}--`]);
+      return (await api(`${url}?uploadType=multipart&${q}`, {method, headers:{'Content-Type':'multipart/related; boundary=' + m}, body:b})).json();
+    }
+    const s = await api(`${url}?uploadType=resumable&${q}`, {method, headers:{'Content-Type':'application/json; charset=UTF-8', 'X-Upload-Content-Type':type}, body:JSON.stringify(meta)});
+    return (await api(s.headers.get('Location'), {method:'PUT', headers:{'Content-Type':type}, body})).json();
+  }
+  const putVault = async (L, v) => put(null, {name:'cpb-vault.json', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'vault'}}, enc.encode(JSON.stringify(v)));
+  const readVault = async f => JSON.parse(dec.decode(await get(f)));
+
+  /* --- 合併 --- */
+  const covers = (a, b) => Object.keys(b || {}).every(k => ((a || {})[k] || 0) >= b[k]);
+  const same = (row, r) => !!row.gone === !!r.gone && (row.gone || (strip(row.rec) === strip(r.rec) && (row.conflictOf || '') === (r.conflictOf || '')));
+  const asRow = (id, r, f, old) => ({id, rec:r.rec, gone:!!r.gone, conflictOf:r.conflictOf || '', at:r.at, dev:r.dev, vv:r.vv, md5:f.md5Checksum, dirty:false, n:((old && old.n) || 0) + 1, c:old && old.c});
+  /* 回傳要寫入的列（可能兩列）；純函式，方便檢查 */
+  function merge(row, r, f) {
+    const id = r.id;
+    if (!row) return [asRow(id, r, f)];
+    row = {...row, vv:{...row.vv}};
+    if (row.pend && (r.vv[cfg.dev] || 0) >= row.pend) { row.vv[cfg.dev] = row.pend; if (row.n === row.pendN) row.dirty = false; } // 上次其實已上傳成功，只是沒收到回應
+    row.pend = 0;
+    if (same(row, r)) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:false}];
+    const isDirty = row.dirty !== false;
+    if (!isDirty && covers(r.vv, row.vv)) return [asRow(id, r, f, row)];
+    if (covers(row.vv, r.vv) && Object.keys(row.vv).length) return [{...row, md5:f.md5Checksum, dirty:true}]; // 雲端較舊
+    if (row.gone) return [asRow(id, r, f, row)];                                    // 一邊刪除、一邊修改：保留修改
+    if (r.gone) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:true}];
+    return [asRow(id, r, f, row), {id:`${id}~${cfg.dev}${row.n || 0}`, rec:row.rec, conflictOf:id, at:row.at || Date.now(), dev:row.dev || cfg.devName, dirty:true, n:1, vv:{}}];
+  }
+  /* 表單開著的記錄不合併，等關閉後再處理 */
+  const exclusive = (id, fn) => navigator.locks.request('cpb-rec-' + id, {ifAvailable:true}, l => l ? fn() : 'busy');
+  const rows = () => tx('records', 'readonly', s => s.getAll());
+
+  async function pass() {
+    const L = await list();
+    if (!L.vaults.length) await putVault(L, cfg.vault); // 金鑰說明檔被刪掉：用本機保存的同一份補回
+    else if ((await readVault(L.vaults[0])).id !== cfg.vault.id) throw fail('vault', '雲端的同步密碼已重設，請停止同步後重新設定');
+    let local = new Map((await rows()).map(x => [x.id, x])), changed = false, bad = 0, conflicts = 0; const remote = new Map(), skip = new Set();
+    for (const f of L.recs) {
+      const id = f.name.replace(/\.cpb$/, ''), extra = remote.has(id); if (!extra) remote.set(id, f);
+      const row = local.get(id); if (!extra && row && row.md5 === f.md5Checksum) continue;
+      let r; try { r = await open(cfg.key, id, await get(f)); } catch (e) { if (e.kind === 'http' && e.status === 404) { remote.delete(id); continue; } if (e.kind) throw e; bad++; skip.add(id); continue; }
+      if (r.rec) r.rec = normalize(r.rec);
+      if (extra) { // 同一筆出現兩個檔案：內容不同就另存一份，再移除多的檔案
+        const p = local.get(id);
+        if (!r.gone && !(p && same(p, r)) && !(p && covers(p.vv, r.vv))) { const cid = `${id}~${f.id.slice(-6)}`; await mutRec(cid, o => o || {id:cid, rec:r.rec, conflictOf:id, at:r.at, dev:r.dev, dirty:true, n:1, vv:{}}); changed = true; conflicts++; }
+        if (p && !skip.has(id)) await drop(f); continue;
+      }
+      /* 兩台裝置各自匯入同一份舊資料：內容相同且本機這份還沒上傳過，就併成一筆 */
+      const twin = !row && !r.gone && [...local.values()].find(x => !x.gone && !x.md5 && !x.pend && !x.conflictOf && strip(x.rec) === strip(r.rec));
+      if (twin && await exclusive(twin.id, () => mutRec(twin.id, o => o && o.n === twin.n ? null : undefined)) !== 'busy') local.delete(twin.id);
+      let out;
+      const got = await exclusive(id, () => new Promise((ok, no) => {
+        const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id);
+        q.onsuccess = () => { out = merge(q.result, r, f); out.forEach(x => s.put(x)); }; t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error);
+      }));
+      if (got === 'busy') { skip.add(id); if (R && recId === id && told[id] !== f.md5Checksum) { told[id] = f.md5Checksum; snack('這筆記錄在另一台裝置有新的修改，關閉表單後會自動合併。', {kind:'w', ms:9000}); } continue; }
+      out.forEach(x => local.set(x.id, x)); changed = true; if (out.length > 1) conflicts++;
+    }
+    if (changed) { stale = true; chan && chan.postMessage({t:'saved', tab:tabId}); refresh(); }
+    if (conflicts) snack(`有 ${conflicts} 筆記錄在兩台裝置同時修改，兩份都已保留，請在清單中選擇。`, {kind:'w', ms:9000});
+    const todo = (await rows()).filter(x => !skip.has(x.id) && (x.dirty !== false || !remote.has(x.id)) && !(x.gone && !remote.has(x.id)));
+    left = todo.length;
+    for (const x of todo) { draw(); await upload(L, remote.get(x.id), x.id); left--; }
+    if (bad) throw fail('bad', `${bad} 個雲端檔案無法解密，已略過`);
+  }
+  async function upload(L, f, id) {
+    if (f) { // 上傳前再確認一次雲端沒有更新的版本
+      let now; try { now = await (await api(`${API}/${f.id}?fields=${FIELDS},trashed`)).json(); } catch (e) { if (e.status === 404) { again = true; return; } throw e; }
+      if (now.trashed || now.md5Checksum !== f.md5Checksum) { again = true; return; }
+    }
+    const row = await mutRec(id, o => { if (!o || (f && o.md5 !== f.md5Checksum)) return; const c = Math.max(o.c || 0, (o.vv || {})[cfg.dev] || 0) + 1; return {...o, c, pend:c, pendN:o.n || 0, n:o.n || 0}; });
+    if (!row) { again = true; return; }
+    const vv = {...row.vv, [cfg.dev]:row.pend}, r = {v:1, id, rec:row.gone ? null : row.rec, gone:!!row.gone, conflictOf:row.conflictOf || '', at:row.at || Date.now(), dev:row.dev || cfg.devName, vv};
+    const meta = f ? {} : {name:id + '.cpb', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'rec'}};
+    const res = await put(f && f.id, meta, await seal(cfg.key, id, r));
+    await mutRec(id, o => o && {...o, vv, md5:res.md5Checksum, pend:0, dirty:o.n !== row.n});
+  }
+
+  /* --- 排程與狀態 --- */
+  let running = null;
+  function run() {
+    if (!cfg) return Promise.resolve();
+    if (running) { again = true; return running; }
+    clearTimeout(kickT);
+    return running = navigator.locks.request('cpb-sync', {ifAvailable:true}, async l => {
+      if (!l) return kick(5000); // 另一個分頁正在同步
+      if (!navigator.onLine) { state = 'net'; return; }
+      if (!tok || tok.exp < Date.now()) tok = await kvGet('cloudTok') || null;
+      if (tok && (tok.exp < Date.now() || tok.email !== cfg.email)) tok = null;
+      if (!tok) { state = 'auth'; return; }
+      state = 'run'; draw();
+      let tries = 0; do { again = false; await pass(); } while (again && ++tries < 3);
+      state = 'ok'; note = nowStr();
+    }).catch(e => { console.error(e); state = ['auth', 'net'].includes(e.kind) ? e.kind : 'err'; note = e.message; }).finally(async () => {
+      running = null; left = (await rows().catch(() => [])).filter(x => x.dirty !== false && !(x.gone && !x.md5)).length; draw(); refresh();
+    });
+  }
+  function kick(ms) { if (!cfg) return; clearTimeout(kickT); kickT = setTimeout(run, ms ?? (R ? 15000 : 1500)); if (state === 'ok') { state = 'wait'; draw(); } }
+  /* 使用者正在搜尋、多選或開著對話框時先不重畫清單 */
+  function refresh() { if (!stale || $('home').hidden || multiSel || document.querySelector('dialog') || document.activeElement?.matches('#home input[type=text]')) return; stale = false; renderHome(); }
+  const text = () => {
+    const n = left ? `，${left} 筆未上傳` : '';
+    return !cfg ? ['off', '尚未設定雲端同步'] : state === 'run' ? ['run', left ? `同步中，剩 ${left} 筆` : '同步中…'] : state === 'ok' ? [left ? 'warn' : 'ok', `已同步 ${note}${n}`] : state === 'wait' ? ['run', '等待同步…']
+      : state === 'auth' ? ['warn', `點這裡登入以繼續同步${n}`] : state === 'net' ? ['warn', `離線，連上網路後自動同步${n}`] : ['err', '同步有問題：' + note];
+  };
+  function draw() { const b = $('cloudbar'); if (b) { const [c, t] = text(); b.className = 'cb0 ' + c; b.lastChild.textContent = t; } }
+  const bar = () => { if (!on()) return ''; const [c, t] = text(); return el('button', {type:'button', id:'cloudbar', class:'cb0 ' + c, onclick:() => cfg && state === 'auth' ? relogin() : dialog()}, el('i'), el('span', {}, t)); };
+  async function relogin() { try { await signIn(cfg.email); await kvSet('cloudTok', tok); await run(); } catch (e) { snack(e.message, {kind:'e', ms:7000}); } }
+
+  /* --- 設定 --- */
+  async function dialog() {
+    if (cfg) {
+      const a = await modal(c => [el('h3', {}, '雲端同步'), el('div', {class:'kv'}, [['狀態', text()[1]], ['Google 帳號', cfg.email], ['這台裝置', cfg.devName]].flatMap(([k, v]) => [el('span', {}, k), el('div', {}, v)])),
+        el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('停止同步', () => c('stop'), 'text danger'), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
+      if (a === 'run') return state === 'auth' ? relogin() : run();
+      if (a === 'stop' && await confirmDlg('停止同步', '這台裝置不再同步。\n記錄仍會留在這台裝置，雲端的加密檔也不會刪除。', '停止同步')) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
+      return;
+    }
+    const n = (await allRecs()).length; loadGis().catch(() => {});
+    if (!await modal(c => [el('h3', {}, '設定雲端同步'), el('div', {style:'line-height:1.7;font-size:15px'}, '手機和電腦登入同一個 Google 帳號、輸入同一組同步密碼，就能看到同一份記錄。',
+      el('div', {class:'wn', style:'margin-top:12px'}, el('b', {}, ico('warn'), '開始前請確認'), el('div', {}, `• 這台裝置現有的 ${n} 筆記錄會加密後上傳。`), el('div', {}, '• 院方同意前，請只用測試資料，不要放真實病人記錄。'))),
+      el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { try { await signIn(); c(true); } catch (e) { snack(e.message, {kind:'e', ms:7000}); alertIn(e.message); } }, 'fill')), el('div', {class:'er0', role:'alert'})], 480)) return;
+    let L, vault; try { L = await list(); vault = L.vaults.length ? await readVault(L.vaults[0]) : null; } catch (e) { return snack(e.message, {kind:'e', ms:7000}); }
+    const done = await modal((c, d) => {
+      const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf', style:'background:none;margin-top:14px'}, i, el('label', {}, label)); };
+      const p1 = F('同步密碼', 'password'), p2 = vault ? null : F('再輸入一次', 'password'), nm = F('這台裝置的名稱', 'text', devGuess), go = btn(vault ? '開始同步' : '建立並開始同步', submit, 'fill');
+      async function submit() {
+        const pw = p1.firstChild.value, bad = m => { alertIn(m); go.disabled = false; };
+        if (!vault && pw.length < 10) return bad('密碼至少要 10 個字');
+        if (p2 && pw !== p2.firstChild.value) return bad('兩次輸入的密碼不同');
+        go.disabled = true; alertIn('');
+        try {
+          let v = vault, key;
+          if (v) { key = await derive(pw, unb64(v.salt), v.iter); try { await open(key, 'vault', unb64(v.check)); } catch { return bad('同步密碼不正確'); } }
+          else {
+            const salt = crypto.getRandomValues(new Uint8Array(16)); key = await derive(pw, salt, ITER);
+            v = {v:1, id:uid(), salt:b64(salt), iter:ITER, check:b64(await seal(key, 'vault', 'ok'))};
+            const mine = await putVault(L, v), now = await list(); // 兩台同時建立時，以先建立的為準
+            if (now.vaults[0] && now.vaults[0].id !== mine.id) { await drop(mine); return bad('另一台裝置剛建立了同步密碼，請關閉後重新設定並輸入那組密碼'); }
+          }
+          const x = {email:tok.email, dev:uid(), devName:nm.firstChild.value.trim() || devGuess, key, vault:v};
+          await kvSet('cloud', x); await kvSet('cloudTok', tok); cfg = x; c(true);
+        } catch (e) { console.error(e); bad(e.message); }
+      }
+      d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go.disabled || submit(); } }); d.addEventListener('ready', () => p1.firstChild.focus());
+      return [el('h3', {}, vault ? '輸入同步密碼' : '建立同步密碼'), el('div', {style:'font-size:14px;line-height:1.7'}, '帳號：' + tok.email, el('br'), vault ? '這個帳號已經有同步資料，請輸入第一台裝置設定的同步密碼。' : '這個帳號還沒有同步資料。如果別台裝置已經設定過，請先取消，並確認登入的是同一個帳號。', !vault && el('b', {style:'display:block;margin-top:6px'}, '請記好這組密碼。忘記的話，雲端資料沒有人能解開。')),
+        p1, p2, nm, el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
+    }, 460);
+    if (!done) { tok = null; return; }
+    drawHome(); await run(); if (state === 'ok') snack('雲端同步已開啟');
+  }
+  const alertIn = m => { const e = document.querySelector('dialog .er0'); if (e) e.textContent = m; };
+
+  /* --- 選擇版本 --- */
+  const pairOf = x => { const c = x.conflictOf ? x : items.find(y => y.conflictOf === x.id && !y.rec.deletedAt); if (!c) return null; const o = items.find(y => y.id === c.conflictOf && !y.rec.deletedAt); return o && !c.rec.deletedAt ? [o, c] : null; };
+  async function choose(o, c) {
+    const lines = r => plainText(r).split('\n').map(s => s.trim()).filter(Boolean), A = lines(o.rec), B = lines(c.rec);
+    const when = x => x.at ? new Date(x.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '';
+    const card = (x, mine, other, k, close) => { const diff = mine.filter(s => !other.includes(s)), im = x.rec.commentImages.length; return el('div', {class:'vs'}, el('b', {}, x.dev || '未知裝置'), el('small', {}, when(x) + ' 修改'), el('div', {class:'df'}, diff.length ? diff.map(s => el('div', {}, s)) : '（沒有獨有的文字內容）', el('div', {}, `附圖 ${im} 張`)), btn('保留這個版本', () => close(k), 'fill')); };
+    const a = await modal(close => [el('h3', {}, '這筆記錄有兩個版本'), el('div', {style:'font-size:14px;margin-bottom:10px'}, `${o.rec.name || '未命名'}　${o.rec.medicalRecordNo}　${day(o.rec.date)}`, el('br'), '下面只列出兩邊不同的內容。沒選的版本會移到垃圾桶，30 天內可復原。'),
+      el('div', {class:'v2'}, card(o, A, B, 'o', close), card(c, B, A, 'c', close)), el('div', {class:'ac'}, btn('稍後再選', () => close()), btn('兩份都保留', () => close('both')))], 720);
+    if (!a) return;
+    const at = localNow();
+    await mutRec(c.id, r => r && touch({...r, conflictOf:'', rec:a === 'o' ? {...r.rec, deletedAt:at} : r.rec}));
+    if (a === 'c') await mutRec(o.id, r => r && touch({...r, rec:{...r.rec, deletedAt:at}}));
+    kick(); await renderHome(); snack(a === 'both' ? '兩份都已保留' : '已保留選擇的版本，另一份在垃圾桶');
+  }
+  async function start() {
+    if (!on() || !navigator.locks) return;
+    cfg = await kvGet('cloud') || null; if (!cfg) return;
+    loadGis().catch(() => {}); run();
+  }
+  setInterval(() => { refresh(); if (cfg && !document.hidden && state !== 'auth') run(); }, 60000);
+  addEventListener('online', () => run()); addEventListener('offline', () => { if (cfg) { state = 'net'; draw(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) run(); });
+  return {start, run, kick, bar, pairOf, choose, get devName() { return cfg ? cfg.devName : devGuess; }};
+})();
 
 /* ---------- 設定頁 ---------- */
 function openSettings() {
@@ -976,7 +1258,7 @@ if (chan) chan.onmessage = ({data:m}) => {
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };
 (async () => {
-  try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); }
+  try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); Cloud.start(); }
   catch (e) { console.error(e); $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '無法開啟資料庫'), '請確認不是無痕模式，並使用 Chrome 或 Edge 開啟。（' + e.message + '）')); }
 })();
 </script>
