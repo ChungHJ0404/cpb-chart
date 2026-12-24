@@ -7,7 +7,7 @@ const GasOCR = (() => {
   const NEED = {HB:'hgb', HCT:'hct', PCO2:'pco2', PH:'ph', PO2:'po2', SO2:'svO2', CA:'ca2', K:'k', LAC:'lac', NA:'na', HCO3:'hco3'}, DEC = {PH:3, CA:2, K:2, HCT:0};
   const UNIT = {HB:'g', PCO2:'hg', PO2:'hg', CA:'mol', CL:'mol', GLU:'mg', K:'mol', LAC:'mol', MG:'mol', NA:'mol', A:'hg', BEB:'mol', BEECF:'mol', HCO3:'mol', PF:'hg', SBC:'mol'};
   const W = 900, RH = 104, XL = 308 / W, XU = 877 / W;
-  let sched = null, main = null, net = null, clockNet = null;
+  let sched = null, main = null, net = null, clockNet = null, tempNet = null;
   /* --- 專門看血氣數字的小型模型（卷積網路 + CTC），與 Tesseract 互相核對 --- */
   const NH = 48, NW = 140, CH = '0123456789.-', LAYERS = [[3,3,1,16],[3,3,16,32],[3,3,32,48],[3,3,48,64],[3,3,64,80],[1,5,80,80],[1,3,80,13]], POOL = [[2,2],[2,1],[2,1],[2,1]];
   async function loadNet(file) {
@@ -53,13 +53,21 @@ const GasOCR = (() => {
       if (m[t] >= 3 && Object.keys(m).length === 1) return t; if (++tries > 5) return ''; } }
     return '';
   }
+  /* 讀溫度（TEMPP 36.00 deg C），規則同上。數字被照片邊緣切掉時不讀 */
+  async function degrees(g, f) {
+    const at = (u, v) => { const a = f(u + .015, v + .5), b = f(u + .195, v + .5); if ([a, b].some(([x, y]) => x < 0 || y < 0 || x > g.w || y > g.h)) return ''; const r = look(warp(g, f, u, u + .21, v, v + 1), tempNet); return r.conf > .5 && /^\d\d\.\d\d$/.test(r.text) && +r.text >= 10 && +r.text <= 42 ? String(+r.text) : ''; };
+    let tries = 0; for (const U of [[.23], [.26, .2, .29]]) for (const v of [-1, -.85, -1.15, -.7, -1.3, -.55, -1.45]) { await new Promise(r => setTimeout(r)); for (const u of U) { const t = at(u, v); if (!t) continue;
+      const m = {[t]:1}; for (const [a, b] of [[.008, .04], [-.008, .04], [.008, -.04], [-.008, -.04]]) { const q = at(u + a, v + b); if (q) m[q] = (m[q] || 0) + 1; }
+      if (m[t] >= 3 && Object.keys(m).length === 1) return t; if (++tries > 5) return ''; } }
+    return '';
+  }
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('辨識程式下載失敗，請確認網路')); }; document.head.append(s); });
   async function start() {
     if (sched) return;
     if (!window.Tesseract) await script(BASE + 'tesseract.min.js');
     const mk = async p => { const w = await Tesseract.createWorker('eng', 1, {workerPath:BASE + 'worker.min.js', corePath:BASE + 'tesseract-core-simd-lstm.wasm.js', langPath:BASE, workerBlobURL:false, cacheMethod:'none'}); await w.setParameters(p); return w; };
     const digits = {tessedit_pageseg_mode:'7', tessedit_char_whitelist:'0123456789.-'}, s = Tesseract.createScheduler();
-    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits), net || loadNet('digits-2.bin').then(n => { net = n; }), clockNet || loadNet('times-1.bin').then(n => { clockNet = n; })]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
+    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits), net || loadNet('digits-3.bin').then(n => { net = n; }), clockNet || loadNet('times-1.bin').then(n => { clockNet = n; }), tempNet || loadNet('temps-1.bin').then(n => { tempNet = n; })]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
   }
   async function stop() { const s = sched, m = main; sched = main = null; if (s) await s.terminate(); if (m) await m.terminate(); }
 
@@ -196,24 +204,35 @@ const GasOCR = (() => {
   }
 
   async function cell(g, f, r, k) {
-    const raw = warp(g, f, .365, .69, r + .02, r + .98), c2 = contrast(raw, 2), a = clean(c2), b = clean(c2, false), e = clean(contrast(raw, 1)), D = DEC[k] ?? 1; let odd = false;
-    /* 三種不同的處理方式各讀一次，三次相同才算數 */
-    const R = await Promise.all([[a, .45], [b, .7], [e, .55]].map(async ([m, q]) => { const {data} = await sched.addJob('recognize', toCanvas(m, 27, q)), t = data.text.replace(/\s/g, ''), d = t.replace(/\D/g, ''), dot = /\.(\d+)$/.exec(t); if (dot && dot[1].length !== D) odd = true;
+    const raw = warp(g, f, .365, .69, r + .02, r + .98), c2 = contrast(raw, 2), a = clean(c2), b = clean(c2, false), e = clean(contrast(raw, 1)), D = DEC[k] ?? 1;
+    /* 通用辨識（Tesseract）用三種不同的處理方式各讀一次，用來和專用模型核對 */
+    const R = await Promise.all([[a, .45], [b, .7], [e, .55]].map(async ([m, q]) => { const {data} = await sched.addJob('recognize', toCanvas(m, 27, q)), t = data.text.replace(/\s/g, ''), d = t.replace(/\D/g, '');
       return d.length > D && d.length < 6 ? String(+d.slice(0, d.length - D)) + (D ? '.' + d.slice(-D) : '') : ''; }));
     const n = {}; R.forEach(x => { if (x) n[x] = (n[x] || 0) + 1; }); const tv = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
-    if (a.count > tv.replace('.', '').length) odd = true; // 看得到的字比讀出來的多
-    const nn = look(warp(g, f, .365, .69, r, r + 1)), okay = (D ? new RegExp(`^\\d{1,3}\\.\\d{${D}}$`) : /^\d{2,3}$/).test(nn.text), v = okay ? nn.text : tv, sure = okay && judge(nn, n, tv, odd);
-    return {v, sure, dbg:[nn.text, nn.conf, R.join('/'), odd], img:toCanvas(warp(g, f, 0, .97, r - .02, r + 1.02), 0, .34).toDataURL('image/jpeg', .85)};
+    const nn = look(warp(g, f, .365, .69, r, r + 1)), okay = (D ? new RegExp(`^\\d{1,3}\\.\\d{${D}}$`) : /^\d{2,3}$/).test(nn.text), v = okay ? nn.text : tv;
+    /* 兩套辨識一致就採用；不一致時以專用模型為準，但要上下左右稍微錯開再讀四次，五次完全相同而且都很有把握才算數 */
+    let sure = okay && n[nn.text] >= 2 && nn.conf > .9; const more = [];
+    if (okay && !sure && nn.conf > .9) { for (const [x, y] of [[.008, .06], [-.008, .06], [.008, -.06], [-.008, -.06]]) { const q = look(warp(g, f, .365 + x, .69 + x, r + y, r + 1 + y)); more.push(q); if (q.text !== nn.text || q.conf < .9) break; } sure = more.length === 4 && more.every(q => q.text === nn.text && q.conf > .9) && (tv && n[tv] >= 2 && tv !== nn.text ? Math.min(nn.conf, ...more.map(q => q.conf)) > .97 : true); }
+    return {v, sure, dbg:[nn.text, nn.conf, R.join('/'), more.map(q => q.text + ':' + q.conf.toFixed(2)).join('/')], img:toCanvas(warp(g, f, 0, .97, r - .02, r + 1.02), 0, .34).toDataURL('image/jpeg', .85)};
   }
-  /* 模型與 Tesseract 要互相支持才算準 */
-const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n[nn.text] ? nn.conf > .9 : nn.conf > .99;
+  /* HCO3 是機器由 pH 與 PCO2 算出來的，和公式相差不到 0.5%。pH、PCO2 都確定時，在附近幾列找出與公式吻合的那個數字 */
+  const bicarb = (ph, pc) => .03133 * pc * 10 ** (ph - 6.1), near = (v, e) => Math.abs(v - e) < Math.max(e * .008, .1);
+  async function hco3(g, f, o, at) {
+    const a = o.PH, b = o.PCO2, c = o.HCO3; if (!a.sure || !b.sure) return; const e = bicarb(+a.v, +b.v), fit = t => /^\d{1,2}\.\d$/.test(t) && near(+t, e), hits = [];
+    for (const r of [19, 20, 21, 22, 23]) { const q = look(warp(g, f, .365, .69, r, r + 1)); if (q.conf > .8) { if (fit(q.text)) hits.push([r, q.text]); continue; }
+      const n = {}; for (const [x, y] of [[.008, .06], [-.008, .06], [.008, -.06], [-.008, -.06]]) { const t = look(warp(g, f, .365 + x, .69 + x, r + y, r + 1 + y)).text; n[t] = (n[t] || 0) + 1; } const t = Object.keys(n).find(t => n[t] >= 3 && fit(t)); if (t) hits.push([r, t]); }
+    const hit = hits.length > 1 ? at.ok && hits.find(h => h[0] === at.r) : hits[0]; // HCO3 與 SBC 剛好很接近時，要靠項目名稱分辨
+    if (hit) { if (hit[0] !== at.r) o.HCO3 = await cell(g, f, hit[0], 'HCO3'); Object.assign(o.HCO3, {v:hit[1], sure:true, why:''}); }
+    else if (c.sure && !near(+c.v, e)) for (const q of [a, b, c]) { q.sure = false; q.why = 'pH、PCO2、HCO3 對不起來'; }
+    else if (!near(+c.v, e)) { c.sure = false; c.why = 'HCO3 看不清楚'; }
+  }
   /* 項目間的關係：血比容約為血紅素三倍；pH、PCO2、HCO3 需符合酸鹼公式 */
   function cross(o) {
     const n = k => o[k] && o[k].v ? +o[k].v : null, bad = (ks, why) => ks.forEach(k => { if (o[k]) { o[k].sure = false; o[k].why = why; } });
     const hb = n('HB'), ht = n('HCT'), ph = n('PH'), pc = n('PCO2'), hc = n('HCO3');
     if (hb && ht && (ht / hb < 2.6 || ht / hb > 3.4)) bad(['HB','HCT'], 'Hgb 與 Hct 對不起來');
-    const e = ph && pc && hc ? Math.abs(.0312 * pc * 10 ** (ph - 6.1) / hc - 1) : null; if (e > .04) bad(['PH','PCO2','HCO3'], 'pH、PCO2、HCO3 對不起來');
-    return !!(hb && ht && ht / hb >= 2.6 && ht / hb <= 3.4 && e !== null && e <= .04);
+    const e = ph && pc && hc ? Math.abs(hc / bicarb(ph, pc) - 1) : null; if (e > .015 && !o.HCO3.why) bad(['PH','PCO2','HCO3'], 'pH、PCO2、HCO3 對不起來');
+    return !!(hb && ht && ht / hb >= 2.6 && ht / hb <= 3.4 && e !== null && e <= .015);
   }
   async function read(src, say = () => {}) {
     say('準備辨識程式（第一次需要下載，約 7 MB）…'); await start();
@@ -242,7 +261,7 @@ const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n
           if (hit === null && k === 'HCO3') { const [x, y, z] = [e - 1, e, e + 1].map(r => look(warp(g, f, .365, .69, r, r + 1))); if (x.conf > .9 && y.conf > .9 && z.conf > .95 && /^\d{2,4}\.\d$/.test(z.text) && +z.text > 55 && /^\d{1,2}\.\d$/.test(y.text) && Math.abs(+x.text) < 20) hit = e; }
           where[k] = {r:hit ?? e, ok:hit !== null}; } }
       await Promise.all(Object.keys(NEED).map(async k => { o[k] = await cell(g, f, where[k].r, k); if (!where[k].ok) { o[k].sure = false; o[k].why = '項目名稱對不上'; } }));
-      const fits = cross(o);
+      await hco3(g, f, o, where.HCO3); const fits = cross(o);
       /* 推算出來的表格：名稱對上五個以上，或 Hgb/Hct 與酸鹼公式都吻合（代表列沒有對錯），才採用 */
       if (guess && !fits && Object.keys(NEED).filter(k => seen[where[k].r] === k).length < 5) continue;
       const times = {}, temps = {}; const hd = warp(g, f, -.02, 1.02, -2.5, .05); await main.setParameters({tessedit_pageseg_mode:'6'});
@@ -250,11 +269,13 @@ const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n
         const q1 = /20\d\d\D?\d\d\D?\d\d\s*([01]\d|2[0-3])[:.]?([0-5]\d)(?!\d)/.exec(t), v1 = q1 && q1[1] + ':' + q1[2]; if (v1) times[v1] = (times[v1] || 0) + 1;
         const q2 = /(\d{2})[.,]?(\d{2})\s*d/i.exec(t); if (q2) { const v = String(+(q2[1] + '.' + q2[2])); temps[v] = (temps[v] || 0) + 1; } }
       await main.setParameters({tessedit_pageseg_mode:'11'});
-      /* 溫度至少兩次讀到一樣，而且比其他讀法多，才算數 */
+      /* 通用辨識：讀到指定次數以上，而且比其他讀法多，才算數 */
       const agree = (c, n) => { const q = Object.entries(c).sort((a, b) => b[1] - a[1]); return q.length && q[0][1] >= n && (!q[1] || q[0][1] >= q[1][1] * 3) ? q[0][0] : ''; };
       /* 時間以專用模型為準；另一套辨識若兩次以上讀成別的時間，就留空 */
       let time = await clock(g, f, agree(times, 3)); if (Object.entries(times).some(([t, n]) => t !== time && n > 1)) time = '';
-      out.push({time, temp:agree(temps, 2), head:toCanvas(warp(g, f, -.02, 1.02, -2.4, .05), 0, .34).toDataURL('image/jpeg', .85), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], c]))});
+      /* 溫度同樣以專用模型為準；模型讀不出來時，通用辨識要三次以上一致 */
+      let temp = await degrees(g, f); if (!temp) temp = agree(temps, 3); else if (Object.entries(temps).some(([t, n]) => t !== temp && n > 1)) temp = '';
+      out.push({time, temp, head:toCanvas(warp(g, f, -.02, 1.02, -2.4, .05), 0, .34).toDataURL('image/jpeg', .85), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], c]))});
     }
     return out;
   }
