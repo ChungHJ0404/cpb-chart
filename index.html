@@ -254,6 +254,8 @@ const DEFAULTS = {
     '(純手術費)SP da Vinci simple cardiac surgery','(純手術費)SP da Vinci moderate cardiac surgery','(純手術費)SP da Vinci complex cardiac surgery','A-V shunt'],
 };
 let presets = structuredClone(DEFAULTS);
+/* true：醫師、技師、簽名改用文字框直接輸入（公開網站版）；false：用清單選擇 */
+const TYPE_NAMES = true;
 
 /* ---------- 資料模型（欄位名稱與原程式 JSON 相同，可互相匯入）---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -722,6 +724,10 @@ const perfRow = (cls, first, list, i, mk, redraw) => { const e = list[i]; return
 function renderForm() {
   const g = (key, label, o) => TF({obj:R, key, label, ...o});
   const multi = (key, label, search) => { const f = TF({label, get:() => R[key].join(', '), pick:async () => { const v = await pickMulti(label, key, R[key], search); if (v) { R[key] = v; f.sync(); f.title = v.join('\n'); dirty(); } }}); f.title = R[key].join('\n'); f.classList.add('sel'); f.append(el('span', {style:'margin-right:14px;border:5px solid transparent;border-top-color:#43474e;border-bottom:0'})); return f; };
+  /* 文字框輸入姓名：多位以逗號或頓號分隔；設定頁若有清單，打字時會提示 */
+  const hint = (f, key, many) => { const dl = el('datalist', {id:'dl_' + f.inp.getAttribute('aria-label')}), fill = () => { const v = f.inp.value, i = many ? Math.max(...[...',，、;；'].map(c => v.lastIndexOf(c))) + 1 : 0, head = v.slice(0, i); dl.replaceChildren(...presets[key].filter(n => !head.includes(n)).map(n => el('option', {value:head + (i ? ' ' : '') + n}))); };
+    f.inp.setAttribute('list', dl.id); f.inp.addEventListener('input', fill); fill(); f.append(dl); return f; };
+  const names = (key, label) => { const f = TF({label, get:() => R[key].join(', '), set:v => { R[key] = v.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean); }}); f.inp.addEventListener('blur', () => f.sync()); return hint(f, key, true); };
   const dateF = (key, label, def) => { const f = TF({label, icon:'cal', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
   statusEl = el('span', {class:'st'});
   const bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), el('h2', {}, '人工心肺機使用記錄表'), statusEl,
@@ -743,7 +749,7 @@ function renderForm() {
       el('div', {class:'r', style:'margin-bottom:0'}, g('weightKg', 'Weight (kg)', {num:1, on:recalc}), g('heightCm', 'Height (cm)', {num:1, on:recalc}), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-']}), ci, flow)];
   });
   const surgery = section('Surgery Information', () => [el('div', {class:'r', style:'margin:0 0 7px'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r', style:'margin:0 0 7px'}, multi('procedures', 'Procedure', true)),
-    el('div', {class:'r', style:'margin-bottom:0'}, multi('surgeons', 'Surgeons'), multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
+    el('div', {class:'r', style:'margin-bottom:0'}, TYPE_NAMES ? names('surgeons', 'Surgeons') : multi('surgeons', 'Surgeons'), TYPE_NAMES ? names('technologists', 'Technologists') : multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
   const lines = section('Lines & Cannulation', () => {
     const ck = (k, t) => el('label', {class:'ck'}, el('input', {type:'checkbox', checked:!!R[k], onchange:e => { R[k] = e.target.checked; dirty(); }}), t);
     const tr = (n, size, ...cks) => el('tr', {}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
@@ -784,7 +790,7 @@ function renderForm() {
     return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); })]; });
   const comments = section('Comments', () => commentUI());
 
-  const sg = el('div', {class:'sg'}, SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]}));
+  const sg = el('div', {class:'sg'}, TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]}));
   $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(), sg));
 }
 addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => b.classList.toggle('sc', scrollY > 4)), {passive:true});
