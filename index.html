@@ -82,6 +82,8 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .cb0.warn,.cb0.err{font-weight:600}.cb0 span{text-decoration:underline;text-decoration-color:#0003;text-underline-offset:3px}
 .lst tr.cf,.lst tbody tr.cf:hover{background:#fff4e0;cursor:default}.lst tr.cf td{height:auto;padding:0;white-space:normal}
 .cf button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 16px;font-size:14px;font-weight:600;color:#8a4b00;text-align:left}.cf svg{font-size:18px}
+.tf.chk{border-color:#ef6c00;box-shadow:inset 0 0 0 1px #ef6c00}
+.vw{margin:8px 3px 0;color:#b34700;font-size:14px;font-weight:600}.vw div{display:flex;gap:6px;align-items:flex-start;margin-bottom:3px}.vw svg{font-size:17px;margin-top:1px}
 .er0{color:var(--red);font-size:14px;font-weight:600;margin-top:8px}.er0:empty{display:none}
 .v2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .vs{border:1px solid var(--bd);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}.vs small{color:var(--mut)}.vs .btn{justify-content:center}
@@ -189,6 +191,29 @@ dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{back
   .lst th:nth-child(4),.lst td:nth-child(4),.lst col:nth-child(4),.lst th:nth-child(5),.lst td:nth-child(5),.lst col:nth-child(5){display:none}
   .lst col:nth-child(1){width:36%!important}.lst col:nth-child(2){width:26%!important}.lst col:nth-child(3){width:28%!important}.lst col:nth-child(6){width:10%!important}
   .fabs{flex-wrap:wrap;justify-content:flex-end;left:12px}
+  /* 手機：按鈕放大到約 40px，時間與血氧表格改為直式，不必左右滑；字級 16px 可避免 iPhone 點欄位時自動放大畫面 */
+  .bar .ib,.hh .ib{width:40px}.bar{padding:0 4px}.bar .btn{padding:0 10px}
+  .ib.sm,.tr .ib.sm{width:40px;height:40px;font-size:22px}.lst td .ib.sm{margin-left:-6px}
+  .tf>input,.tf.s>input,.bg .tf>input,.cn .tf>input,.tf>select,.tf.s>select,.bg .tf>select,.cm textarea{font-size:16px}
+  .tf,.tf.s,.fi .tf,.ub .c{height:42px}.ck{height:38px;width:auto;min-width:64px;margin-right:4px}.ck input{width:21px;height:21px}
+  .link{padding:10px 12px;min-height:40px}.ty{gap:8px}.ty button{height:42px;padding:0 13px}.r>*{min-width:0}
+  .sb0{overflow:visible}
+  .tr,.tr.bt,.tr.dr,.tr:not(.dr){min-width:0;margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line);grid-template-columns:40px minmax(0,1fr) 40px 40px minmax(0,1fr) 40px;gap:9px 2px;justify-content:stretch}
+  .tr .tf>.ic{display:none}.tr .tf>input{padding:0 10px}
+  .bt>:first-child,.bt>:last-child{grid-column:1/-1}.bt>.nm{font-weight:600}
+  .cx>:first-child,.cb>:first-child,.dr>:first-child{grid-row:1;grid-column:1/6}.cx>:last-child,.cb>:last-child,.dr>:last-child{grid-row:1;grid-column:6}
+  .cx>:nth-last-child(4),.cb>:nth-last-child(4){grid-column:1/-1}.vo>:nth-last-child(4){grid-column:1/6}.vo>:last-child{order:1;grid-column:6}.vo>:nth-last-child(3),.vo>:nth-last-child(2){order:2}
+  .cx>:nth-last-child(3),.cb>:nth-last-child(3),.vo>:nth-last-child(3){grid-column:1/4}.cx>:nth-last-child(2),.cb>:nth-last-child(2),.vo>:nth-last-child(2){grid-column:4/7}
+  .dr>:nth-child(3){grid-column:2/6}.dr>:nth-child(5){grid-column:1/4}.dr>:nth-child(6){grid-column:4/7}
+  .bgw{overflow:visible}.bg.h{display:none}
+  .bg{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 6px;border:1px solid var(--line);border-radius:8px;padding:15px 8px 10px;margin-bottom:10px}
+  .bg>:nth-child(1),.bg>:nth-child(2),.bg>.hh2{grid-column:span 2}.bg>:nth-child(18){grid-column:span 3}.bg>.ib{justify-self:center}
+  .bg [data-l]::before{content:attr(data-l);position:absolute;left:6px;top:-8px;padding:0 3px;font-size:12px;line-height:14px;color:#43474e;background:linear-gradient(var(--bg),var(--bg)) center/100% 3px no-repeat;pointer-events:none}
+  .ln th,.ln td{padding:5px 6px}.ln th:nth-child(1){width:78px!important;min-width:78px!important}.ln th:nth-child(2){width:136px!important}.ln .sz{width:128px}.ln .sz .tf.u{flex:0 0 62px}.ln .sz .tf.u select{padding:0 0 0 4px}
+  .fi{grid-template-columns:120px 130px auto}
+  .ub>span{width:100%;font-weight:600}.ub b{width:80px;margin:0}.ub .c{width:104px}.ub .m{width:76px}.ub b+.c+small+.m+small{margin-right:0}
+  .dt{flex-wrap:wrap}.dt .col{width:36px;height:36px;flex:none}.dt .er{width:40px;height:40px;margin:0 4px}
+  .th .ib{width:32px;height:32px;font-size:18px}
 }
 
 /* ---------- 列印（對照原程式 PDF 版面）---------- */
@@ -340,11 +365,12 @@ function flowCalc(r) {
   return parts.map(x => Math.round(x * base * (isKg(r) ? 1 : 1000))).join('-');
 }
 const flowOf = r => r.flowRateCcMinOverride || flowCalc(r);
+/* 手術當天的年齡；沒有手術日期時才用今天 */
 function age(r) {
   if (!r.dateOfBirth) return '';
-  const [y, m, d] = day(r.dateOfBirth).split('-').map(Number), n = new Date();
-  let a = n.getFullYear() - y;
-  if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d)) a--;
+  const [y, m, d] = day(r.dateOfBirth).split('-').map(Number), [ny, nm, nd] = (day(r.date) || isoDay(new Date())).split('-').map(Number);
+  let a = ny - y;
+  if (nm < m || (nm === m && nd < d)) a--;
   return a < 0 ? '' : String(a);
 }
 function timeWarnings(r) {
@@ -356,6 +382,29 @@ function timeWarnings(r) {
   r.visceralOrgans.forEach(o => o.times.forEach(e => ck(e, o.name)));
   return w.map(n => n + '：OFF 早於 ON');
 }
+
+/* 數值提醒：只提醒、不擋輸入，也不會印在報表上。範圍刻意放寬（含新生兒），只抓明顯打錯的數字 */
+const LIMITS = {weightKg:['體重', .4, 250, 'kg'], heightCm:['身高', 25, 230, 'cm'],
+  temp:['Temp', 10, 43], svO2:['SvO2', 10, 100], hgb:['Hgb', 2, 25], hct:['Hct', 5, 75], lac:['Lac', 0, 40], ph:['pH', 6.5, 8], pco2:['PCO2', 2, 250], po2:['PO2', 2, 800], hco3:['HCO3', 2, 60], na:['Na', 90, 200], k:['K', 1, 12], act:['ACT', 40, 2000]};
+function limitWarn(k, v) {
+  const L = LIMITS[k], t = String(v || '').trim(); if (!L || !t) return '';
+  const u = L[3] ? ' ' + L[3] : '', body = k === 'weightKg' || k === 'heightCm';
+  if (body && num(t) === null) return `${L[0]}「${t}」無法計算，請輸入半形數字`;
+  const n = body ? num(t) : /^[<>]?\s*\d+(\.\d+)?$/.test(t) ? parseFloat(t.replace(/^[<>]\s*/, '')) : null; // 血氧欄可能寫文字，看不懂就不提醒
+  return n !== null && (n < L[1] || n > L[2]) ? `${L[0]} ${t}${u} 超出一般範圍（${L[1]}–${L[2]}${u}）` : '';
+}
+function ciWarn(r) {
+  const p = r.flowRatePerM2.split(/[-~–]/).map(x => parseFloat(x)).filter(isFinite); if (!p.length) return '';
+  const hi = Math.max(...p); return isKg(r) ? (hi < 10 || hi > 400 ? `CI ${r.flowRatePerM2} ml/min/kg 可能選錯單位` : '') : hi > 8 ? `CI ${r.flowRatePerM2} L/min/m² 可能選錯單位` : '';
+}
+function patientWarnings(r) {
+  const w = {weightKg:limitWarn('weightKg', r.weightKg), heightCm:limitWarn('heightCm', r.heightCm), flowRatePerM2:ciWarn(r)}, h = num(r.heightCm), k = num(r.weightKg), dob = day(r.dateOfBirth), dt = day(r.date);
+  if (h && k && !w.weightKg && !w.heightCm) { const b = k / (h / 100) ** 2; if (b < 6 || b > 80) w.weightKg = w.heightCm = `身高 ${h} cm 與體重 ${k} kg 不太相符`; }
+  if (dob && dt && dob > dt) w.dateOfBirth = '出生日期晚於手術日期'; else if (+age(r) > 110) w.dateOfBirth = `年齡 ${age(r)} 歲，請確認出生日期`;
+  return w;
+}
+const gasWarnings = e => Object.keys(LIMITS).filter(k => k in e).map(k => limitWarn(k, e[k])).filter(Boolean).map(t => (e.time ? e.time + ' ' : '') + t);
+const valueWarnings = r => [...new Set([...Object.values(patientWarnings(r)).filter(Boolean), ...r.monitoringData.flatMap(gasWarnings)])];
 
 /* ---------- 報表共用資料：HTML／純文字／列印都由這裡取值 ---------- */
 const any = (o, ks) => ks.some(k => String(o[k] || '').trim());
@@ -565,6 +614,10 @@ const putRec = async ({id, rec}) => { await mutRec(id, o => touch({...o, id, rec
 const delRec = async (id, ok = () => true) => { await mutRec(id, o => !o || !ok(o) ? undefined : o.md5 || o.pend ? touch({...o, rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
 const setTrash = async (id, at) => { await mutRec(id, o => o && o.rec ? touch({...o, rec:{...o.rec, deletedAt:at}}) : undefined); Cloud.kick(); };
 const allRecs = async () => (await tx('records', 'readonly', s => s.getAll())).filter(x => !x.gone);
+/* 清單三方合併：以上次一致的內容為準，兩邊各自的新增與刪除都保留 */
+const PK = ['surgeons','technologists','oxygenators','procedures'], pickP = p => Object.fromEntries(PK.map(k => [k, [...(p[k] || [])]])), eqP = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const merge3 = (base, mine, theirs) => Object.fromEntries(PK.map(k => { const b = base[k], m = mine[k], t = theirs[k]; if (eqP(m, b)) return [k, [...t]]; if (eqP(t, b)) return [k, [...m]];
+  return [k, [...new Set([...t.filter(x => m.includes(x) || !b.includes(x)), ...m.filter(x => !b.includes(x))])]]; }));
 const localNow = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 6e4).toISOString().replace('Z', ''); };
 const strip = r => { const c = normalize(structuredClone(r)); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
 const kvGet = k => tx('kv', 'readonly', s => s.get(k));
@@ -749,6 +802,9 @@ function totalCell(e) {
   const f = TF({ro:true, label:'Total Time', get:() => totalStr(e)}); const w = ico('warn'); w.classList.add('wi'); f.append(w);
   sync.push(() => { f.sync(); const t = total(e), bad = !!(t && t.warn); f.classList.toggle('warn', bad); f.title = bad ? 'OFF 早於 ON，請確認時間是否正確' : ''; }); return f;
 }
+/* 數值提醒：欄位變橘框，區塊下方列出原因 */
+function markWarn(f, get) { sync.push(() => { const t = get(); f.classList.toggle('chk', !!t); f.title = t || ''; }); return f; }
+function warnLine(get) { const b = el('div', {class:'vw', role:'status', hidden:true}); sync.push(() => { const t = get(); b.hidden = !t.length; b.replaceChildren(...t.map(x => el('div', {}, ico('warn'), el('span', {}, '請確認：' + x)))); }); return b; }
 /* 可增減的列：最後一列刪除時改為清空 */
 function removeBtn(list, i, mk, redraw) {
   return ib('minus', '刪除', () => { const old = list[i], blank = !!mk && list.length === 1; list.splice(i, 1, ...(blank ? [mk()] : [])); dirty(); redraw();
@@ -781,10 +837,12 @@ function renderForm() {
     const ci = g('flowRatePerM2', 'CI', {on:recalc});
     const u = el('select', {class:'unit', 'aria-label':'CI 單位', onchange:() => { R.ciUnit = u.value; dirty(); recalc(); }}, el('option', {value:'l/min/m²'}, 'L/min/m²'), el('option', {value:'ml/min/kg'}, 'ml/min/kg'));
     u.value = isKg(R) ? 'ml/min/kg' : 'l/min/m²'; ci.append(u);
+    const pw = (f, k) => markWarn(f, () => patientWarnings(R)[k]);
     return [
       el('div', {class:'r'}, g('name', 'Name'), g('medicalRecordNo', 'Medical Record No.'), dateF('date', 'Date', () => isoDay(new Date()))),
-      el('div', {class:'r'}, Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick f2'}), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
-      el('div', {class:'r', style:'margin-bottom:0'}, g('weightKg', 'Weight (kg)', {num:1, on:recalc}), g('heightCm', 'Height (cm)', {num:1, on:recalc}), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-']}), ci, flow)];
+      el('div', {class:'r'}, pw(Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick f2'}), 'dateOfBirth'), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
+      el('div', {class:'r', style:'margin-bottom:0'}, pw(g('weightKg', 'Weight (kg)', {num:1, on:recalc}), 'weightKg'), pw(g('heightCm', 'Height (cm)', {num:1, on:recalc}), 'heightCm'), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-']}), pw(ci, 'flowRatePerM2'), flow),
+      warnLine(() => [...new Set(Object.values(patientWarnings(R)).filter(Boolean))])];
   });
   const surgery = section('Surgery Information', () => [el('div', {class:'r', style:'margin:0 0 7px'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r', style:'margin:0 0 7px'}, multi('procedures', 'Procedure', true)),
     el('div', {class:'r', style:'margin-bottom:0'}, TYPE_NAMES ? names('surgeons', 'Surgeons') : multi('surgeons', 'Surgeons'), TYPE_NAMES ? names('technologists', 'Technologists') : multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
@@ -825,9 +883,9 @@ function renderForm() {
     return [...L.map((e, i) => el('div', {class:'tr dr'}, TF({obj:e, key:'drug', label:'Drug'}), ...timeCells(e, 'onTime', 'Time'), TF({obj:e, key:'dosage', label:'Dosage', num:1}), SEL({obj:e, key:'dosageUnit', opts:['g','U'], cls:'', aria:'劑量單位'}), removeBtn(L, i, newDrug, redraw))),
       addLink('Add Drug', () => { L.push(newDrug()); dirty(); redraw(); })]; });
   const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
-    const rows = L.map((e, i) => { const c = (k, n) => TF({obj:e, key:k, aria:n}); const t = TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); } }});
-      return el('div', {class:'bg'}, t, SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), '/', c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
-    return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); })]; });
+    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => lab(LIMITS[k] ? markWarn(TF({obj:e, key:k, aria:n, on:recalc}), () => limitWarn(k, e[k])) : TF({obj:e, key:k, aria:n}), n); const t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); recalc(); } }}), 'Time');
+      return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), '/', c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
+    return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), warnLine(() => L.flatMap(gasWarnings)), addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); })]; });
   const comments = section('Comments', () => commentUI());
 
   const sg = el('div', {class:'sg'}, TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]}));
@@ -880,10 +938,10 @@ function drawUI() {
 /* ---------- 匯出、備份、匯入 ---------- */
 function download(name, data, type) { const u = URL.createObjectURL(new Blob([data], {type:type + ';charset=utf-8'})), a = el('a', {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
 async function exportOne(kind) {
-  await flush(); const w = timeWarnings(R), rows = [['病人姓名',R.name || '（未填）'],['病歷號',R.medicalRecordNo || '（未填）'],['手術日期',day(R.date)],['診斷',R.diagnosis || '（未填）'],['術式',R.procedures.join(', ') || '（未填）']];
+  await flush(); const w = timeWarnings(R), vw = valueWarnings(R), rows = [['病人姓名',R.name || '（未填）'],['病歷號',R.medicalRecordNo || '（未填）'],['手術日期',day(R.date)],['診斷',R.diagnosis || '（未填）'],['術式',R.procedures.join(', ') || '（未填）']];
   if (total(R.completeBypass)) rows.push(['完全體外循環時間', totalStr(R.completeBypass)]); if (total(R.aorticCrossClamping)) rows.push(['主動脈阻斷時間', totalStr(R.aorticCrossClamping)]);
   const ok = await modal(c => [el('h3', {}, ico('pdf'), `匯出 ${kind} 確認`), el('div', {class:'kv'}, rows.flatMap(([a, b]) => [el('span', {}, a), el('div', {}, b)])),
-    w.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '時間警告'), w.map(t => el('div', {}, '• ' + t))) : '', el('div', {class:'ac'}, btn('取消', () => c()), btn('確認匯出 ' + kind, () => c(true), 'fill'))], 450);
+    w.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '時間警告'), w.map(t => el('div', {}, '• ' + t))) : '', vw.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '數值請確認'), vw.map(t => el('div', {}, '• ' + t))) : '', el('div', {class:'ac'}, btn('取消', () => c()), btn('確認匯出 ' + kind, () => c(true), 'fill'))], 450);
   if (!ok) return;
   if (kind === 'HTML') { download(fileBase(R) + '.html', reportHTML(R), 'text/html'); snack('已匯出 ' + fileBase(R) + '.html'); } else await printRecord(R);
 }
@@ -1011,6 +1069,12 @@ const Cloud = (() => {
     return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:u.slice(0, 12), additionalData:enc.encode(aad)}, key, u.slice(12))));
   }
 
+  /* 換過密碼後，舊金鑰留在本機，用來讀取還沒換新的檔案；回傳 [內容, 使用的金鑰代號] */
+  async function openAny(aad, buf) {
+    try { return [await open(cfg.key, aad, buf), cfg.vault.id]; } catch (e) { for (const k of cfg.old || []) { try { return [await open(k, aad, buf), 'old']; } catch {} } throw e; }
+  }
+  const oldKey = x => !!(cfg && cfg.old && cfg.old.length && x.md5 && x.rk !== cfg.vault.id), owes = x => x.dirty !== false || oldKey(x);
+
   /* --- Google 登入 --- */
   let gis = null;
   const loadGis = () => gis || (gis = new Promise((ok, no) => { const s = el('script', {src:'https://accounts.google.com/gsi/client', async:true, onload:() => ok(), onerror:() => { gis = null; s.remove(); no(fail('net', '無法連到 Google，請確認網路')); }}); document.head.append(s); }));
@@ -1045,7 +1109,7 @@ const Cloud = (() => {
       const j = await (await api(API + '?' + q)).json(); all.push(...j.files); page = j.nextPageToken;
     } while (page);
     all.sort((a, b) => a.createdTime.localeCompare(b.createdTime) || a.id.localeCompare(b.id));
-    const of = k => all.filter(f => f.appProperties.kind === k); return {folder:of('folder')[0], vaults:of('vault'), recs:of('rec')};
+    const of = k => all.filter(f => f.appProperties.kind === k); return {folder:of('folder')[0], vaults:of('vault'), recs:of('rec'), presets:of('presets')};
   }
   const get = async f => (await api(`${API}/${f.id}?alt=media`)).arrayBuffer();
   const drop = f => api(`${API}/${f.id}`, {method:'DELETE'}).catch(e => { if (e.status !== 404) throw e; });
@@ -1068,21 +1132,21 @@ const Cloud = (() => {
   /* --- 合併 --- */
   const covers = (a, b) => Object.keys(b || {}).every(k => ((a || {})[k] || 0) >= b[k]);
   const same = (row, r) => !!row.gone === !!r.gone && (row.gone || (strip(row.rec) === strip(r.rec) && (row.conflictOf || '') === (r.conflictOf || '')));
-  const asRow = (id, r, f, old) => ({id, rec:r.rec, gone:!!r.gone, conflictOf:r.conflictOf || '', at:r.at, dev:r.dev, vv:r.vv, md5:f.md5Checksum, dirty:false, n:((old && old.n) || 0) + 1, c:old && old.c});
+  const asRow = (id, r, f, old, rk) => ({id, rk, rec:r.rec, gone:!!r.gone, conflictOf:r.conflictOf || '', at:r.at, dev:r.dev, vv:r.vv, md5:f.md5Checksum, dirty:false, n:((old && old.n) || 0) + 1, c:old && old.c});
   /* 回傳要寫入的列（可能兩列）；純函式，方便檢查 */
-  function merge(row, r, f) {
+  function merge(row, r, f, rk) {
     const id = r.id;
-    if (!row) return [asRow(id, r, f)];
-    row = {...row, vv:{...row.vv}};
+    if (!row) return [asRow(id, r, f, null, rk)];
+    row = {...row, rk, vv:{...row.vv}};
     if (row.pend && (r.vv[cfg.dev] || 0) >= row.pend) { row.vv[cfg.dev] = row.pend; if (row.n === row.pendN) row.dirty = false; } // 上次其實已上傳成功，只是沒收到回應
     row.pend = 0;
     if (same(row, r)) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:false}];
     const isDirty = row.dirty !== false;
-    if (!isDirty && covers(r.vv, row.vv)) return [asRow(id, r, f, row)];
+    if (!isDirty && covers(r.vv, row.vv)) return [asRow(id, r, f, row, rk)];
     if (covers(row.vv, r.vv) && Object.keys(row.vv).length) return [{...row, md5:f.md5Checksum, dirty:true}]; // 雲端較舊
-    if (row.gone) return [asRow(id, r, f, row)];                                    // 一邊刪除、一邊修改：保留修改
+    if (row.gone) return [asRow(id, r, f, row, rk)];                                    // 一邊刪除、一邊修改：保留修改
     if (r.gone) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:true}];
-    return [asRow(id, r, f, row), {id:`${id}~${cfg.dev}${row.n || 0}`, rec:row.rec, conflictOf:id, at:row.at || Date.now(), dev:row.dev || cfg.devName, dirty:true, n:1, vv:{}}];
+    return [asRow(id, r, f, row, rk), {id:`${id}~${cfg.dev}${row.n || 0}`, rec:row.rec, conflictOf:id, at:row.at || Date.now(), dev:row.dev || cfg.devName, dirty:true, n:1, vv:{}}];
   }
   /* 表單開著的記錄不合併，等關閉後再處理 */
   const exclusive = (id, fn) => navigator.locks.request('cpb-rec-' + id, {ifAvailable:true}, l => l ? fn() : 'busy');
@@ -1091,12 +1155,16 @@ const Cloud = (() => {
   async function pass() {
     const L = await list();
     if (!L.vaults.length) await putVault(L, cfg.vault); // 金鑰說明檔被刪掉：用本機保存的同一份補回
-    else if ((await readVault(L.vaults[0])).id !== cfg.vault.id) throw fail('vault', '雲端的同步密碼已重設，請停止同步後重新設定');
+    else {
+      const v = await readVault(L.vaults[0]);
+      if (v.id !== cfg.vault.id && cfg.next && cfg.next.vault.id === v.id) await adopt(cfg.next); // 上次換密碼做到一半：接著完成
+      if (v.id !== cfg.vault.id) throw fail('pw', '同步密碼已更換');
+    }
     let local = new Map((await rows()).map(x => [x.id, x])), changed = false, bad = 0, conflicts = 0; const remote = new Map(), skip = new Set();
     for (const f of L.recs) {
       const id = f.name.replace(/\.cpb$/, ''), extra = remote.has(id); if (!extra) remote.set(id, f);
       const row = local.get(id); if (!extra && row && row.md5 === f.md5Checksum) continue;
-      let r; try { r = await open(cfg.key, id, await get(f)); } catch (e) { if (e.kind === 'http' && e.status === 404) { remote.delete(id); continue; } if (e.kind) throw e; bad++; skip.add(id); continue; }
+      let r, rk; try { [r, rk] = await openAny(id, await get(f)); } catch (e) { if (e.kind === 'http' && e.status === 404) { remote.delete(id); continue; } if (e.kind) throw e; bad++; skip.add(id); continue; }
       if (r.rec) r.rec = normalize(r.rec);
       if (extra) { // 同一筆出現兩個檔案：內容不同就另存一份，再移除多的檔案
         const p = local.get(id);
@@ -1109,29 +1177,49 @@ const Cloud = (() => {
       let out;
       const got = await exclusive(id, () => new Promise((ok, no) => {
         const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id);
-        q.onsuccess = () => { out = merge(q.result, r, f); out.forEach(x => s.put(x)); }; t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error);
+        q.onsuccess = () => { out = merge(q.result, r, f, rk); out.forEach(x => s.put(x)); }; t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error);
       }));
       if (got === 'busy') { skip.add(id); if (R && recId === id && told[id] !== f.md5Checksum) { told[id] = f.md5Checksum; snack('這筆記錄在另一台裝置有新的修改，關閉表單後會自動合併。', {kind:'w', ms:9000}); } continue; }
       out.forEach(x => local.set(x.id, x)); changed = true; if (out.length > 1) conflicts++;
     }
     if (changed) { stale = true; chan && chan.postMessage({t:'saved', tab:tabId}); refresh(); }
     if (conflicts) snack(`有 ${conflicts} 筆記錄在兩台裝置同時修改，兩份都已保留，請在清單中選擇。`, {kind:'w', ms:9000});
-    const todo = (await rows()).filter(x => !skip.has(x.id) && (x.dirty !== false || !remote.has(x.id)) && !(x.gone && !remote.has(x.id)));
+    const todo = (await rows()).filter(x => !skip.has(x.id) && (owes(x) || !remote.has(x.id)) && !(x.gone && !remote.has(x.id)));
     left = todo.length;
     for (const x of todo) { draw(); await upload(L, remote.get(x.id), x.id); left--; }
-    if (bad) throw fail('bad', `${bad} 個雲端檔案無法解密，已略過`);
+    if (!await syncPresets(L)) bad++;
+    if (bad) throw fail('bad', `${bad} 個雲端檔案無法解密，已略過` + (cfg.vault.rot ? '。若剛換過密碼，請先打開更換密碼的那台裝置' : ''));
   }
+  /* 醫師、技師、氧合器、手術項目清單。上傳後要等下次確認雲端仍是自己那份，才當成雙方一致 */
+  async function syncPresets(L) {
+    const AAD = 'presets', cur = async () => pickP({...DEFAULTS, ...(await kvGet('presets') || {})});
+    let st = await kvGet('presetSync') || {}; if (st.vaultAcc !== cfg.email) st = {vaultAcc:cfg.email}; st.base = st.base || pickP(DEFAULTS);
+    const apply = async theirs => { const now = await cur(), m = merge3(st.base, now, theirs); if (!eqP(m, now)) { presets = {...presets, ...m}; await kvSet('presets', presets); chan && chan.postMessage({t:'presets', tab:tabId}); } };
+    const f = L.presets[0];
+    for (const x of L.presets.slice(1)) { let o; try { [o] = await openAny(AAD, await get(x)); } catch (e) { if (e.kind) throw e; return false; } const b = st.base; st.base = pickP(DEFAULTS); await apply(pickP(o)); st.base = b; await drop(x); }
+    if (f && st.sent && st.sent.md5 === f.md5Checksum) { st.base = st.sent.lists; st.md5 = f.md5Checksum; st.rk = st.sent.rk; }
+    else if (f && st.md5 !== f.md5Checksum) {
+      let o, rk; try { [o, rk] = await openAny(AAD, await get(f)); } catch (e) { if (e.kind) throw e; return false; }
+      o = pickP(o); await apply(o); st.base = o; st.md5 = f.md5Checksum; st.rk = rk;
+    }
+    st.sent = null; const mine = await cur();
+    if (eqP(mine, st.base) && (f ? !oldKey(st) : eqP(mine, pickP(DEFAULTS)))) { await kvSet('presetSync', st); return true; }
+    if (f && (await (await api(`${API}/${f.id}?fields=${FIELDS}`)).json()).md5Checksum !== f.md5Checksum) { again = true; await kvSet('presetSync', st); return true; }
+    const res = await put(f && f.id, f ? {} : {name:'cpb-presets.cpb', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'presets'}}, await seal(cfg.key, AAD, mine));
+    st.sent = {md5:res.md5Checksum, lists:mine, rk:cfg.vault.id}; await kvSet('presetSync', st); return true;
+  }
+  const adopt = async k => { cfg = {...cfg, key:k.key, vault:k.vault, old:[cfg.key, ...(cfg.old || [])], next:null}; await kvSet('cloud', cfg); };
   async function upload(L, f, id) {
     if (f) { // 上傳前再確認一次雲端沒有更新的版本
       let now; try { now = await (await api(`${API}/${f.id}?fields=${FIELDS},trashed`)).json(); } catch (e) { if (e.status === 404) { again = true; return; } throw e; }
       if (now.trashed || now.md5Checksum !== f.md5Checksum) { again = true; return; }
     }
-    const row = await mutRec(id, o => { if (!o || (f && o.md5 !== f.md5Checksum)) return; const c = Math.max(o.c || 0, (o.vv || {})[cfg.dev] || 0) + 1; return {...o, c, pend:c, pendN:o.n || 0, n:o.n || 0}; });
+    const row = await mutRec(id, o => { if (!o || (f && o.md5 !== f.md5Checksum)) return; if (f && o.dirty === false) return {...o, pend:0}; const c = Math.max(o.c || 0, (o.vv || {})[cfg.dev] || 0) + 1; return {...o, c, pend:c, pendN:o.n || 0, n:o.n || 0}; });
     if (!row) { again = true; return; }
-    const vv = {...row.vv, [cfg.dev]:row.pend}, r = {v:1, id, rec:row.gone ? null : row.rec, gone:!!row.gone, conflictOf:row.conflictOf || '', at:row.at || Date.now(), dev:row.dev || cfg.devName, vv};
+    const vv = row.pend ? {...row.vv, [cfg.dev]:row.pend} : row.vv, r = {v:1, id, rec:row.gone ? null : row.rec, gone:!!row.gone, conflictOf:row.conflictOf || '', at:row.at || Date.now(), dev:row.dev || cfg.devName, vv};
     const meta = f ? {} : {name:id + '.cpb', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'rec'}};
     const res = await put(f && f.id, meta, await seal(cfg.key, id, r));
-    await mutRec(id, o => o && {...o, vv, md5:res.md5Checksum, pend:0, dirty:o.n !== row.n});
+    await mutRec(id, o => o && {...o, vv, md5:res.md5Checksum, rk:cfg.vault.id, pend:0, dirty:o.n !== row.n});
   }
 
   /* --- 排程與狀態 --- */
@@ -1142,6 +1230,7 @@ const Cloud = (() => {
     clearTimeout(kickT);
     return running = navigator.locks.request('cpb-sync', {ifAvailable:true}, async l => {
       if (!l) return kick(5000); // 另一個分頁正在同步
+      cfg = await kvGet('cloud') || null; if (!cfg) { state = 'off'; stale = true; return; } // 其他分頁可能剛換密碼或停止同步
       if (!navigator.onLine) { state = 'net'; return; }
       if (!tok || tok.exp < Date.now()) tok = await kvGet('cloudTok') || null;
       if (tok && (tok.exp < Date.now() || tok.email !== cfg.email)) tok = null;
@@ -1149,8 +1238,8 @@ const Cloud = (() => {
       state = 'run'; draw();
       let tries = 0; do { again = false; await pass(); } while (again && ++tries < 3);
       state = 'ok'; note = nowStr();
-    }).catch(e => { console.error(e); state = ['auth', 'net'].includes(e.kind) ? e.kind : 'err'; note = e.message; }).finally(async () => {
-      running = null; left = (await rows().catch(() => [])).filter(x => x.dirty !== false && !(x.gone && !x.md5)).length; draw(); refresh();
+    }).catch(e => { console.error(e); state = ['auth', 'net', 'pw'].includes(e.kind) ? e.kind : 'err'; note = e.message; }).finally(async () => {
+      running = null; left = (await rows().catch(() => [])).filter(x => owes(x) && !(x.gone && !x.md5)).length; draw(); refresh();
     });
   }
   function kick(ms) { if (!cfg) return; clearTimeout(kickT); kickT = setTimeout(run, ms ?? (R ? 15000 : 1500)); if (state === 'ok') { state = 'wait'; draw(); } }
@@ -1159,18 +1248,53 @@ const Cloud = (() => {
   const text = () => {
     const n = left ? `，${left} 筆未上傳` : '';
     return !cfg ? ['off', '尚未設定雲端同步'] : state === 'run' ? ['run', left ? `同步中，剩 ${left} 筆` : '同步中…'] : state === 'ok' ? [left ? 'warn' : 'ok', `已同步 ${note}${n}`] : state === 'wait' ? ['run', '等待同步…']
-      : state === 'auth' ? ['warn', `點這裡登入以繼續同步${n}`] : state === 'net' ? ['warn', `離線，連上網路後自動同步${n}`] : ['err', '同步有問題：' + note];
+      : state === 'auth' ? ['warn', `點這裡登入以繼續同步${n}`] : state === 'pw' ? ['warn', `同步密碼已更換，點這裡輸入新密碼${n}`] : state === 'net' ? ['warn', `離線，連上網路後自動同步${n}`] : ['err', '同步有問題：' + note];
   };
   function draw() { const b = $('cloudbar'); if (b) { const [c, t] = text(); b.className = 'cb0 ' + c; b.lastChild.textContent = t; } }
-  const bar = () => { if (!on()) return ''; const [c, t] = text(); return el('button', {type:'button', id:'cloudbar', class:'cb0 ' + c, onclick:() => cfg && state === 'auth' ? relogin() : dialog()}, el('i'), el('span', {}, t)); };
+  const bar = () => { if (!on()) return ''; const [c, t] = text(); return el('button', {type:'button', id:'cloudbar', class:'cb0 ' + c, onclick:() => cfg && state === 'auth' ? relogin() : cfg && state === 'pw' ? enterNew() : dialog()}, el('i'), el('span', {}, t)); };
   async function relogin() { try { await signIn(cfg.email); await kvSet('cloudTok', tok); await run(); } catch (e) { snack(e.message, {kind:'e', ms:7000}); } }
+
+  /* --- 更換同步密碼 --- */
+  const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf', style:'background:none;margin-top:14px'}, i, el('label', {}, label)); };
+  /* work 回傳錯誤文字表示不通過；回傳空值表示完成 */
+  const askPw = (title, intro, fields, ok, work) => modal((c, d) => {
+    const go = btn(ok, submit, 'fill');
+    async function submit() { if (go.disabled) return; go.disabled = true; alertIn('處理中…'); let m; try { m = await work(...fields.map(f => f.firstChild.value)); } catch (e) { console.error(e); m = e.message; } go.disabled = false; if (m) alertIn(m); else c(true); }
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } }); d.addEventListener('ready', () => fields[0].firstChild.focus());
+    return [el('h3', {}, title), el('div', {style:'font-size:14px;line-height:1.7'}, intro), ...fields, el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
+  }, 460);
+  const checkPw = async (v, pw) => { const key = await derive(pw, unb64(v.salt), v.iter); try { await open(key, 'vault', unb64(v.check)); return key; } catch { return null; } };
+  async function newVault(pw, extra) { const salt = crypto.getRandomValues(new Uint8Array(16)), key = await derive(pw, salt, ITER); return {key, vault:{v:1, id:uid(), salt:b64(salt), iter:ITER, check:b64(await seal(key, 'vault', 'ok')), ...extra}}; }
+  async function changePw() {
+    if (state === 'auth') await relogin(); else await run();
+    if (state !== 'ok' || left) return snack('請先等狀態變成「已同步」，再更換密碼。', {kind:'w', ms:7000});
+    const done = await askPw('更換同步密碼', ['換好後，其他裝置都要輸入新密碼才能繼續同步。', el('br'), '雲端檔案會全部用新密碼重新加密，完成前請不要關閉網頁。', el('b', {style:'display:block;margin-top:6px'}, '請記好新密碼。忘記的話，雲端資料沒有人能解開。')],
+      [F('目前的同步密碼', 'password'), F('新的同步密碼', 'password'), F('再輸入一次新密碼', 'password')], '更換密碼', async (a, b, b2) => {
+        if (b.length < 10) return '新密碼至少要 10 個字'; if (b !== b2) return '兩次輸入的新密碼不同'; if (a === b) return '新密碼和目前的一樣';
+        if (!await checkPw(cfg.vault, a)) return '目前的同步密碼不正確';
+        const k = await newVault(b, {rot:(cfg.vault.rot || 0) + 1});
+        return navigator.locks.request('cpb-sync', async () => {
+          const L = await list(); if (!L.vaults.length || (await readVault(L.vaults[0])).id !== cfg.vault.id) return '另一台裝置剛更換過密碼，請關閉後重試';
+          cfg = {...cfg, next:k}; await kvSet('cloud', cfg); // 先記下來，中途斷線下次會接著完成
+          await put(L.vaults[0].id, {}, enc.encode(JSON.stringify(k.vault))); await adopt(k);
+        });
+      });
+    if (!done) return; await run();
+    snack(state === 'ok' && !left ? '同步密碼已更換，請到其他裝置輸入新密碼' : '新密碼已生效，還有檔案沒換完，連上網路後會自動繼續', {ms:9000, kind:state === 'ok' && !left ? '' : 'w'});
+  }
+  async function enterNew() {
+    let v; try { if (!tok || tok.exp < Date.now()) { await signIn(cfg.email); await kvSet('cloudTok', tok); } const L = await list(); if (!L.vaults.length) return run(); v = await readVault(L.vaults[0]); } catch (e) { return snack(e.message, {kind:'e', ms:7000}); }
+    if (v.id === cfg.vault.id) return run();
+    if (await askPw('輸入新的同步密碼', '同步密碼已在另一台裝置更換。這台裝置的記錄都還在，輸入新密碼後會繼續同步。', [F('新的同步密碼', 'password')], '繼續同步', async pw => { const key = await checkPw(v, pw); if (!key) return '同步密碼不正確'; await adopt({key, vault:v}); })) await run();
+  }
 
   /* --- 設定 --- */
   async function dialog() {
     if (cfg) {
       const a = await modal(c => [el('h3', {}, '雲端同步'), el('div', {class:'kv'}, [['狀態', text()[1]], ['Google 帳號', cfg.email], ['這台裝置', cfg.devName]].flatMap(([k, v]) => [el('span', {}, k), el('div', {}, v)])),
-        el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('停止同步', () => c('stop'), 'text danger'), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
+        el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('停止同步', () => c('stop'), 'text danger'), btn('更換密碼', () => c('pw')), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
       if (a === 'run') return state === 'auth' ? relogin() : run();
+      if (a === 'pw') return changePw();
       if (a === 'stop' && await confirmDlg('停止同步', '這台裝置不再同步。\n記錄仍會留在這台裝置，雲端的加密檔也不會刪除。', '停止同步')) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
       return;
     }
@@ -1180,7 +1304,6 @@ const Cloud = (() => {
       el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { try { await signIn(); c(true); } catch (e) { snack(e.message, {kind:'e', ms:7000}); alertIn(e.message); } }, 'fill')), el('div', {class:'er0', role:'alert'})], 480)) return;
     let L, vault; try { L = await list(); vault = L.vaults.length ? await readVault(L.vaults[0]) : null; } catch (e) { return snack(e.message, {kind:'e', ms:7000}); }
     const done = await modal((c, d) => {
-      const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf', style:'background:none;margin-top:14px'}, i, el('label', {}, label)); };
       const p1 = F('同步密碼', 'password'), p2 = vault ? null : F('再輸入一次', 'password'), nm = F('這台裝置的名稱', 'text', devGuess), go = btn(vault ? '開始同步' : '建立並開始同步', submit, 'fill');
       async function submit() {
         const pw = p1.firstChild.value, bad = m => { alertIn(m); go.disabled = false; };
@@ -1189,10 +1312,9 @@ const Cloud = (() => {
         go.disabled = true; alertIn('');
         try {
           let v = vault, key;
-          if (v) { key = await derive(pw, unb64(v.salt), v.iter); try { await open(key, 'vault', unb64(v.check)); } catch { return bad('同步密碼不正確'); } }
+          if (v) { key = await checkPw(v, pw); if (!key) return bad('同步密碼不正確'); }
           else {
-            const salt = crypto.getRandomValues(new Uint8Array(16)); key = await derive(pw, salt, ITER);
-            v = {v:1, id:uid(), salt:b64(salt), iter:ITER, check:b64(await seal(key, 'vault', 'ok'))};
+            ({key, vault:v} = await newVault(pw));
             const mine = await putVault(L, v), now = await list(); // 兩台同時建立時，以先建立的為準
             if (now.vaults[0] && now.vaults[0].id !== mine.id) { await drop(mine); return bad('另一台裝置剛建立了同步密碼，請關閉後重新設定並輸入那組密碼'); }
           }
@@ -1236,8 +1358,8 @@ const Cloud = (() => {
 
 /* ---------- 設定頁 ---------- */
 function openSettings() {
-  const work = structuredClone(presets), G = [['surgeons','外科醫師 Surgeons'],['technologists','體外循環技師 Technologists'],['oxygenators','氧合器 Oxygenators'],['procedures','手術項目 Procedures']];
-  const save = async () => { try { await kvSet('presets', work); presets = work; snack('已儲存'); drawHome(); show('home'); } catch (e) { snack('儲存失敗：' + e.message, {kind:'e'}); } };
+  const work = structuredClone(presets), snap = structuredClone(presets), G = [['surgeons','外科醫師 Surgeons'],['technologists','體外循環技師 Technologists'],['oxygenators','氧合器 Oxygenators'],['procedures','手術項目 Procedures']];
+  const save = async () => { try { const p = {...presets, ...merge3(pickP(snap), pickP(work), pickP(presets))}; await kvSet('presets', p); presets = p; chan && chan.postMessage({t:'presets', tab:tabId}); Cloud.kick(); snack('已儲存'); drawHome(); show('home'); } catch (e) { snack('儲存失敗：' + e.message, {kind:'e'}); } };
   const leave = async () => { if (JSON.stringify(work) !== JSON.stringify(presets) && !await confirmDlg('尚未儲存', '清單的修改還沒有儲存，要放棄嗎？', '放棄修改')) return; show('home'); };
   const card = ([k, t]) => { const c = el('div', {class:'card'}); let from = null;
     const draw = () => { const q = el('input', {type:'text', placeholder:' ', autocomplete:'off'}), add = () => { const v = q.value.trim(); if (!v) return; if (work[k].includes(v)) return snack('清單中已有此項目', {kind:'w'}); work[k].push(v); draw(); c.querySelector('.ad input').focus(); }; q.addEventListener('keydown', e => e.key === 'Enter' && add());
@@ -1253,10 +1375,12 @@ function openSettings() {
 /* ---------- 啟動 ---------- */
 if (chan) chan.onmessage = ({data:m}) => {
   if (m.tab === tabId) return;
+  if (m.t === 'presets') kvGet('presets').then(p => { if (p) presets = {...DEFAULTS, ...p}; });
   if (m.t === 'saved' && !$('home').hidden && !multiSel && !document.querySelector('dialog')) renderHome();
   if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('離線開啟功能未啟用', e));
 (async () => {
   try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); Cloud.start(); }
   catch (e) { console.error(e); $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '無法開啟資料庫'), '請確認不是無痕模式，並使用 Chrome 或 Edge 開啟。（' + e.message + '）')); }
