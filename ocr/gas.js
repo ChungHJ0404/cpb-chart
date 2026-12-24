@@ -59,7 +59,7 @@ const GasOCR = (() => {
     if (!window.Tesseract) await script(BASE + 'tesseract.min.js');
     const mk = async p => { const w = await Tesseract.createWorker('eng', 1, {workerPath:BASE + 'worker.min.js', corePath:BASE + 'tesseract-core-simd-lstm.wasm.js', langPath:BASE, workerBlobURL:false, cacheMethod:'none'}); await w.setParameters(p); return w; };
     const digits = {tessedit_pageseg_mode:'7', tessedit_char_whitelist:'0123456789.-'}, s = Tesseract.createScheduler();
-    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits), net || loadNet('digits-1.bin').then(n => { net = n; }), clockNet || loadNet('times-1.bin').then(n => { clockNet = n; })]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
+    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits), net || loadNet('digits-2.bin').then(n => { net = n; }), clockNet || loadNet('times-1.bin').then(n => { clockNet = n; })]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
   }
   async function stop() { const s = sched, m = main; sched = main = null; if (s) await s.terminate(); if (m) await m.terminate(); }
 
@@ -102,31 +102,58 @@ const GasOCR = (() => {
     return null;
   }
   const unit = t => /mm?h[gq9]/i.test(t) ? 'hg' : /mmo/i.test(t) ? 'mol' : /^m?g\/d/i.test(t) ? (/^m/i.test(t) ? 'mg' : 'g') : null;
+  function curve(P) { const m = P.reduce((s, p) => s + p[0], 0) / P.length, A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0]; for (const [v, y] of P) { const r = [1, v - m, (v - m) ** 2 / 20]; for (let i = 0; i < 3; i++) { b[i] += r[i] * y; for (let j = 0; j < 3; j++) A[i][j] += r[i] * r[j]; } } A[2][2] += .02; const c = solve(A, b); return c && (v => c[0] + c[1] * (v - m) + c[2] * (v - m) ** 2 / 20); }
   function locate(words, g) {
     const L = words.map(w => ({...w, k:label(w.text)})).filter(w => w.k && !(w.k === 'CALC' && words.some(q => /^CHEM/i.test(q.text) && Math.abs(q.y - w.y) < w.h && q.x0 > w.x1 && q.x0 - w.x1 < w.h * 3))), right = L.filter(w => !['BLOOD','CHEM','CALC'].includes(w.k)).sort((a, b) => a.x1 - b.x1), groups = [];
     for (const w of right) { const G = groups.at(-1); if (G && w.x1 - G.at(-1).x1 < g.w * .05) G.push(w); else groups.push([w]); }
     const out = [];
-    for (const G0 of groups) {
-      if (new Set(G0.map(w => w.k)).size < 4) continue;
+    /* 斜拍時相鄰的欄位會混在同一群：找到一欄就先拿掉，再從剩下的名稱找下一欄 */
+    for (const G of groups) for (let G0 = G, n = 0; n < 12 && new Set(G0.map(w => w.k)).size >= 4; n++) {
       /* 以中位數斜率配出「列 → 位置」的直線，剔除認錯的名稱 */
       const pts = G0.map(w => ({v:ROWS.indexOf(w.k) + .5, x:w.x1, y:w.y, w})); let best = null;
       for (const a of pts) for (const b of pts) { if (b.v - a.v < 3) continue; const sy = (b.y - a.y) / (b.v - a.v), sx = (b.x - a.x) / (b.v - a.v); if (sy < 6 || Math.abs(sx) > sy * .6) continue; const inl = pts.filter(p => Math.abs(a.y + (p.v - a.v) * sy - p.y) < sy * .4 && Math.abs(a.x + (p.v - a.v) * sx - p.x) < sy * .9); if (!best || inl.length > best.inl.length) best = {inl, sy, sx, a}; }
-      if (!best || best.inl.length < 4) continue;
-      const {sy, sx, a} = best, U = words.map(w => ({...w, u:unit(w.text)})).filter(w => w.u && w.x1 > a.x + sy * 2 && w.x1 < a.x + sy * 11);
+      if (!best || new Set(best.inl.map(p => p.v)).size < 4) break;
+      /* 斜拍時越遠的列越矮：從直線開始，逐步改用曲線把其餘的名稱納進來 */
+      const {a} = best; let fy = v => a.y + (v - a.v) * best.sy, fx = v => a.x + (v - a.v) * best.sx, pitch = () => best.sy;
+      for (let i = 0; i < 4; i++) { const V = best.inl.map(p => p.v), lo = Math.min(...V), hi = Math.max(...V); if (new Set(V).size < 5 || hi - lo < 6) break;
+        const cy = curve(best.inl.map(p => [p.v, p.y])), cx = curve(best.inl.map(p => [p.v, p.x])); if (!cy || !cx) break; const step = v => Math.max(4, cy(v + .5) - cy(v - .5));
+        const inl = pts.filter(p => p.v > lo - 6 && p.v < hi + 6 && Math.abs(cy(p.v) - p.y) < step(p.v) * .35 && Math.abs(cx(p.v) - p.x) < step(p.v) * .8); if (inl.length < best.inl.length) break; fy = cy; fx = cx; pitch = step; const more = inl.length > best.inl.length; best.inl = inl; if (!more) break; }
+      G0 = pts.filter(p => Math.abs(fy(p.v) - p.y) >= pitch(p.v) * .6 || Math.abs(fx(p.v) - p.x) >= pitch(p.v) * 1.5).map(p => p.w);
+      const sy = pitch(9), U = words.map(w => ({...w, u:unit(w.text)})).filter(w => w.u);
       const cand = [];
-      for (let s = -.36; s <= .36; s += .01) { const m = [], seen = new Set(); for (const w of U) { const dx = w.x1 - (a.x + (w.y - a.y) / sy * sx), v = a.v + (w.y - s * dx - a.y) / sy, r = Math.floor(v), k = ROWS[r]; if (k && UNIT[k] === w.u && Math.abs(v - r - .5) < .35) { m.push({v:r + .5, x:w.x1, y:w.y, dx, e:Math.abs(v - r - .5)}); seen.add(r); } }
-        cand.push({s, m, sc:seen.size - m.reduce((t, q) => t + q.e, 0) / Math.max(1, m.length) * 4 - Math.abs(s)}); }
+      for (let s = -.36; s <= .36; s += .01) { let m = []; for (const w of U) { let hit = null; for (let r = 2; r < 24; r++) { if (UNIT[ROWS[r]] !== w.u) continue; const dx = w.x1 - fx(r + .5), h = pitch(r + .5); if (dx < h * 1.5 || dx > h * 11) continue; const e = Math.abs(fy(r + .5) + s * dx - w.y) / h; if (e < .35 && (!hit || e < hit.e)) hit = {v:r + .5, x:w.x1, y:w.y, dx, h, e}; } if (hit) m.push(hit); }
+        /* 右邊可能混到下一欄的單位：依距離分群，取最靠近的一群 */
+        m.sort((p, q) => p.dx / p.h - q.dx / q.h); const C = []; for (const q of m) { const c = C.at(-1); if (c && q.dx / q.h - c.at(-1).dx / c.at(-1).h < .7) c.push(q); else C.push([q]); } const big = Math.max(0, ...C.map(c => c.length)); m = C.find(c => c.length >= 3 && c.length >= big * .5) || [];
+        cand.push({s, m, sc:new Set(m.map(q => q.v)).size - m.reduce((t, q) => t + q.e, 0) / Math.max(1, m.length) * 4 - Math.abs(s)}); }
       cand.sort((p, q) => q.sc - p.sc); const pick = []; for (const c of cand) if (c.m.length >= 3 && pick.length < 5 && pick.every(q => Math.abs(q.s - c.s) > .035)) pick.push(c);
       let top = null;
       for (const bs of pick) {
-        const md = bs.m.map(q => q.dx).sort((p, q) => p - q)[bs.m.length >> 1], um = bs.m.filter(q => Math.abs(q.dx - md) < sy * 1.2); if (um.length < 3) continue;
+        const um = bs.m;
         let P = [...best.inl.map(p => [XL, p.v, p.x, p.y]), ...um.map(p => [XU, p.v, p.x, p.y])], f = fit(P, g.w); if (!f) continue;
-        for (let i = 0; i < 3; i++) { const Q = P.filter(([u, v, x, y]) => { const [X, Y] = f(u, v); return Math.abs(Y - y) < sy * .22 && Math.abs(X - x) < sy * .5; }); if (Q.length < 6 || Q.length === P.length) break; P = Q; f = fit(P, g.w); }
-        if (!f) continue; const h = rows(g, f), n = new Set(P.map(q => q[0] + '/' + q[1])).size, q = h.score + n * .02; if (!top || q > top.q) top = {f:h, sy, x:a.x, n, q, score:h.score};
+        for (let i = 0; i < 3; i++) { const Q = P.filter(([u, v, x, y]) => { const [X, Y] = f(u, v), h = pitch(v); return Math.abs(Y - y) < h * .22 && Math.abs(X - x) < h * .5; }); if (Q.length < 6 || Q.length === P.length) break; const f2 = fit(Q, g.w); if (!f2) break; P = Q; f = f2; }
+        const h = rows(g, f), n = new Set(P.map(q => q[0] + '/' + q[1])).size, q = h.score + n * .02; if (!top || q > top.q) top = {f:h, sy, x:h(XL, 12)[0], n, q, score:h.score};
       }
-      if (top) out.push(top);
+      if (!top) continue; const i = out.findIndex(t => Math.abs(t.x - top.x) < Math.min(t.sy, sy) * 3); if (i < 0) out.push(top); else if (top.q > out[i].q) out[i] = top;
     }
     return out.sort((p, q) => p.x - q.x);
+  }
+
+  /* 各組表格並排在同一個螢幕上、寬度相同：由已找到的表格推算旁邊字太小、讀不到名稱的表格 */
+  function neighbours(found, g) {
+    const all = [...found], grid = f => { const P = []; for (const u of [.1, .34, .66, .97]) for (const v of [1, 7, 13, 19, 23]) P.push([u, v, ...f(u, v)]); return P; };
+    if (found.length < 2) return all;
+    const A = found.reduce((a, b) => b.score + b.n * .05 > a.score + a.n * .05 ? b : a), inv = fit(grid(A.f).map(([u, v, x, y]) => [x / g.w, y / g.w * 24, u, v]), 1); if (!inv) return all;
+    const d = found.map(t => { const [x, y] = t.f(XL, 12); return inv(x / g.w, y / g.w * 24)[0] - XL; }), near = d.map(Math.abs).filter(x => x > .8 && x < 1.35).sort((a, b) => a - b); if (!near.length) return all;
+    let pitch = near[near.length >> 1]; const k = d.map(x => Math.round(x / pitch)); found.forEach((t, i) => { t.k = k[i]; }); if (new Set(k).size < k.length) return all;
+    const far = Math.max(...k.map(Math.abs)); if (far) pitch = d.reduce((s, x, i) => s + x * k[i], 0) / k.reduce((s, q) => s + q * q, 0);
+    /* 自己找到但對得不好的表格，改用其他表格推算的位置（格線較吻合才換） */
+    for (const t of found) { const R = found.filter(q => q !== t && q.score > A.score * .7); if (t.score > A.score * .7 || !R.length) continue; const G = fit(R.flatMap(q => grid(q.f).map(([u, v, x, y]) => [u + (q.k - t.k) * pitch, v, x, y])), g.w); if (!G) continue; const h = rows(g, G); if (h.score > t.score) { t.f = h; t.score = h.score; t.x = h(XL, 12)[0]; } }
+    for (const dir of [-1, 1]) for (let n = 0; n < 10; n++) {
+      const K = all.map(t => t.k), q = dir < 0 ? Math.min(...K) - 1 : Math.max(...K) + 1, G = fit(all.flatMap(t => grid(t.f).map(([u, v, x, y]) => [u + (t.k - q) * pitch, v, x, y])), g.w); if (!G) break;
+      const C = [[XL - .2, 2], [XL - .2, 22], [.69, 2], [.69, 22]].map(p => G(...p)); if (C.some(([x, y]) => !(x > 0 && x < g.w && y > 0 && y < g.h))) break;
+      const h = rows(g, G), row = Math.hypot(...[0, 1].map(i => h(.5, 13)[i] - h(.5, 12)[i])); if (h.score < 2 || row < 12) break; all.push({f:h, sy:row, x:h(XL, 12)[0], n:0, q:0, score:h.score, k:q, guess:true});
+    }
+    return all;
   }
 
   /* 沿著實際的橫線微調每一列的位置（螢幕有弧度、鏡頭有變形時，單純投影會越往下越偏）。
@@ -185,7 +212,8 @@ const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n
     const n = k => o[k] && o[k].v ? +o[k].v : null, bad = (ks, why) => ks.forEach(k => { if (o[k]) { o[k].sure = false; o[k].why = why; } });
     const hb = n('HB'), ht = n('HCT'), ph = n('PH'), pc = n('PCO2'), hc = n('HCO3');
     if (hb && ht && (ht / hb < 2.6 || ht / hb > 3.4)) bad(['HB','HCT'], 'Hgb 與 Hct 對不起來');
-    if (ph && pc && hc && Math.abs(.0312 * pc * 10 ** (ph - 6.1) / hc - 1) > .04) bad(['PH','PCO2','HCO3'], 'pH、PCO2、HCO3 對不起來');
+    const e = ph && pc && hc ? Math.abs(.0312 * pc * 10 ** (ph - 6.1) / hc - 1) : null; if (e > .04) bad(['PH','PCO2','HCO3'], 'pH、PCO2、HCO3 對不起來');
+    return !!(hb && ht && ht / hb >= 2.6 && ht / hb <= 3.4 && e !== null && e <= .04);
   }
   async function read(src, say = () => {}) {
     say('準備辨識程式（第一次需要下載，約 7 MB）…'); await start();
@@ -200,10 +228,10 @@ const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n
     };
     const tilt = () => { const a = found.map(({f}) => { const [x, y] = f(.34, 12), [X, Y] = f(.97, 12); return (Y - y) / (X - x); }).sort((p, q) => p - q); return a.length ? Math.max(-.36, Math.min(.36, a[a.length >> 1])) : 0; };
     await scan(1, 24, 0); if (!found.length) for (const [r, R, k] of [[2, 40, 0], [0, 24, 0], [2, 40, .12], [2, 40, -.12]]) { await scan(r, R, k); if (found.length) break; }
-    if (found.length && (await scan(2, 40, tilt()) || found.some(t => t.n < 20))) await scan(0, 24, tilt());
-    found.sort((p, q) => p.x - q.x);
+    if (found.length && (await scan(2, 40, tilt()) || found.length < 3 || found.some(t => t.n < 20))) await scan(0, 24, tilt());
+    found = neighbours(found, g); found.sort((p, q) => p.x - q.x);
     const out = [];
-    for (const {f, score} of found) {
+    for (const {f, score, guess} of found) {
       say(`讀取第 ${out.length + 1} / ${found.length} 組…`); const o = {};
       /* 用左邊的項目名稱決定每個數字在哪一列；有些表格會少列，讀不出名稱時按正常順序，但 HCO3 一定要對上名稱 */
       await main.setParameters({tessedit_pageseg_mode:'7'}); const seen = {}, where = {};
@@ -214,7 +242,9 @@ const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n
           if (hit === null && k === 'HCO3') { const [x, y, z] = [e - 1, e, e + 1].map(r => look(warp(g, f, .365, .69, r, r + 1))); if (x.conf > .9 && y.conf > .9 && z.conf > .95 && /^\d{2,4}\.\d$/.test(z.text) && +z.text > 55 && /^\d{1,2}\.\d$/.test(y.text) && Math.abs(+x.text) < 20) hit = e; }
           where[k] = {r:hit ?? e, ok:hit !== null}; } }
       await Promise.all(Object.keys(NEED).map(async k => { o[k] = await cell(g, f, where[k].r, k); if (!where[k].ok) { o[k].sure = false; o[k].why = '項目名稱對不上'; } }));
-      cross(o);
+      const fits = cross(o);
+      /* 推算出來的表格：名稱對上五個以上，或 Hgb/Hct 與酸鹼公式都吻合（代表列沒有對錯），才採用 */
+      if (guess && !fits && Object.keys(NEED).filter(k => seen[where[k].r] === k).length < 5) continue;
       const times = {}, temps = {}; const hd = warp(g, f, -.02, 1.02, -2.5, .05); await main.setParameters({tessedit_pageseg_mode:'6'});
       for (const [m, q] of [[norm(hd, 1, 40), .6], [contrast(hd, 1), .5], [norm(hd, 2, 40), .45], [hd, .4], [norm(hd, 3, 30), .35]]) { const t = (await main.recognize(toCanvas(m, 10, q))).data.text;
         const q1 = /20\d\d\D?\d\d\D?\d\d\s*([01]\d|2[0-3])[:.]?([0-5]\d)(?!\d)/.exec(t), v1 = q1 && q1[1] + ':' + q1[2]; if (v1) times[v1] = (times[v1] || 0) + 1;

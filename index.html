@@ -1429,7 +1429,7 @@ if (chan) chan.onmessage = ({data:m}) => {
 /* 背景先下載照片辨識程式（約 7 MB，只下載一次），之後斷網也能用；手機開省流量模式時不預先下載 */
 async function preOCR() {
   if (navigator.connection && navigator.connection.saveData) return;
-  try { const c = await caches.open('cpb-chart-page'); for (const f of ['gas.js','tesseract.min.js','worker.min.js','digits-1.bin','times-1.bin','eng.traineddata.gz','tesseract-core-simd-lstm.wasm.js']) { const u = new URL('ocr/' + f, document.baseURI).pathname; if (f === 'gas.js' || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } } catch (e) { console.warn('辨識程式稍後再下載', e); }
+  try { const c = await caches.open('cpb-chart-page'); for (const f of ['gas.js','tesseract.min.js','worker.min.js','digits-2.bin','times-1.bin','eng.traineddata.gz','tesseract-core-simd-lstm.wasm.js']) { const u = new URL('ocr/' + f, document.baseURI).pathname; if (f === 'gas.js' || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } } catch (e) { console.warn('辨識程式稍後再下載', e); }
 }
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(preOCR, 6000)).catch(e => console.warn('離線開啟功能未啟用', e));
 (async () => {

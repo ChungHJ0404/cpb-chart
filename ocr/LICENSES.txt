@@ -2,4 +2,4 @@ tesseract.min.js, worker.min.js: Tesseract.js (https://github.com/naptha/tessera
 tesseract-core-simd-lstm.wasm.js: tesseract.js-core (https://github.com/naptha/tesseract.js-core), Apache License 2.0
 eng.traineddata.gz: Tesseract tessdata (https://github.com/tesseract-ocr/tessdata_best), Apache License 2.0
 License text: https://www.apache.org/licenses/LICENSE-2.0
-digits-1.bin, times-1.bin: 本專案自行訓練的數字與時間辨識模型（只含模型參數，不含任何照片或病人資料）
+digits-2.bin, times-1.bin: 本專案自行訓練的數字與時間辨識模型（只含模型參數，不含任何照片或病人資料）
