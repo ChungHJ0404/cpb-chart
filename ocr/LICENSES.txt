@@ -1,0 +1,4 @@
+tesseract.min.js, worker.min.js: Tesseract.js (https://github.com/naptha/tesseract.js), Apache License 2.0
+tesseract-core-simd-lstm.wasm.js: tesseract.js-core (https://github.com/naptha/tesseract.js-core), Apache License 2.0
+eng.traineddata.gz: Tesseract tessdata (https://github.com/tesseract-ocr/tessdata_best), Apache License 2.0
+License text: https://www.apache.org/licenses/LICENSE-2.0
