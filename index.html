@@ -99,6 +99,7 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .tr .ib.sm{justify-self:center;font-size:18px}
 .tr .ib.sm.x{font-size:16px;color:#8e9198}.tr .ib.sm.x.on{color:var(--red)}
 .bt{grid-template-columns:166px 30px 1fr 30px 30px 1fr 30px 1fr;margin-right:3px}
+.cn{display:flex;align-items:center;gap:2px;min-width:0}.cn .tf{flex:1}.cn .tf>input{padding:0 8px;font-size:14px}
 .cx{grid-template-columns:160px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
 .cb{grid-template-columns:120px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
 .vo{grid-template-columns:46px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
@@ -267,6 +268,7 @@ const BP_OUT = ['partialBypass','completeBypass','aorticCrossClamping','totalArr
 const ORG = ['SMA','Celiac Trunk','Right Renal Artery','Left Renal Artery'];
 const bgKeys = [['flow','Flow'],['bp','BP'],['temp','Temp'],['svO2','SvO2'],['hgb','Hgb/Hct'],['lac','Lac'],['ca2','Ca2+'],['ph','pH'],['pco2','PCO2'],['po2','PO2'],['hco3','HCO3'],['na','Na'],['k','K'],['act','ACT'],['heparin','Heparin'],['note','Note']];
 const newT = () => ({onTime:'', offTime:''});
+const newBT = () => ({name:'', onTime:'', offTime:''});
 const newP = x => ({onTime:'', offTime:'', flow:'', pressure:'', ...x});
 const newDrug = () => ({drug:'', onTime:'', offTime:'', dosage:'', dosageUnit:'g'});
 const newBG = () => ({id:String(Date.now()) + Math.floor(Math.random() * 1e6), time:'', source:'', flow:'', bp:'', temp:'', svO2:'', hgb:'', hct:'', lac:'', ca2:'', ph:'', pco2:'', po2:'', hco3:'', na:'', k:'', act:'', heparin:'', note:''});
@@ -276,6 +278,7 @@ function newRecord() {
     arterialLine:'', arterialLineUnit:'Fr', ao:false, fa:false, venousLine:'', svc:false, ivc:false, ra:false, fv:false, sacpLine:'', sacpLineUnit:'Fr', sacpRcca:false, sacpLcca:false,
     rcpLine:'', rcpSvc:false, ventingLA:false, ventingLV:false, iabpPreOp:false, iabpPostOp:false, ecmoPreOp:false, ecmoPostOp:false};
   for (const k of ['partialBypass','completeBypass','aorticCrossClamping','totalArrest','lowerBodyIschemia','upperBodyIschemia','ventriculerFibrillation']) r[k] = newT();
+  r.customBypassTimes = []; // 自行新增的 Bypass Times 列（原程式沒有這個欄位）
   return Object.assign(r, {cerebralPerfusionEntries:[newP({type:''})], visceralOrgans:ORG.map(name => ({name, times:[newP()]})),
     cardioplegicType:'', cardioplegicPlegisolHK:'', cardioplegicPlegisolLK:'', cardioplegicHTK:'', cardioplegicBlood:'', cardioplegicEntries:[newP({perfusion:''})],
     primeLR:'', primeNS:'', primeAlbuminType:'', primeAlbumin:'', primeMannitol:'', primePackRBC:'', primeHES:'', addedItems:[],
@@ -292,6 +295,7 @@ function normalize(src) {
     if (typeof base[k] === 'string' && typeof r[k] !== 'string') r[k] = String(r[k]);
   }
   for (const [k] of BP) r[k] = {...newT(), ...r[k]};
+  r.customBypassTimes = r.customBypassTimes.map(x => ({...newBT(), ...x}));
   const fill = (list, mk) => list.length ? list.map(x => ({...mk(), ...x})) : [mk()];
   r.cerebralPerfusionEntries = fill(r.cerebralPerfusionEntries, () => newP({type:''}));
   r.cardioplegicEntries = fill(r.cardioplegicEntries, () => newP({perfusion:''}));
@@ -332,6 +336,7 @@ function age(r) {
 function timeWarnings(r) {
   const w = [], ck = (e, n) => { const t = total(e); if (t && t.warn && !w.includes(n)) w.push(n); };
   for (const [k, n] of BP) ck(r[k], n);
+  r.customBypassTimes.forEach(e => ck(e, e.name.trim() || 'Bypass Times'));
   r.cardioplegicEntries.forEach(e => ck(e, 'Cardioplegic Solution'));
   r.cerebralPerfusionEntries.forEach(e => ck(e, 'Cerebral Perfusion'));
   r.visceralOrgans.forEach(o => o.times.forEach(e => ck(e, o.name)));
@@ -356,7 +361,8 @@ function view(r) {
       ['SACP',unit(r.sacpLine, r.sacpLineUnit),sites([r.sacpRcca,'RCCA'],[r.sacpLcca,'LCCA'])],['RCP',unit(r.rcpLine,'Fr'),sites([r.rcpSvc,'SVC'])],
       ['Venting','',sites([r.ventingLA,'LA'],[r.ventingLV,'LV'])],['IABP','',sites([r.iabpPreOp,'Pre-Op'],[r.iabpPostOp,'Post-Op'])],
       ['ECMO','',sites([r.ecmoPreOp,'Pre-Op'],[r.ecmoPostOp,'Post-Op'])]].filter(x => x[1] || x[2]),
-    bypass:BP_OUT.filter(k => any(r[k], P)).map(k => [BP.find(x => x[0] === k)[1], r[k].onTime, r[k].offTime, totalStr(r[k])]),
+    bypass:BP_OUT.filter(k => any(r[k], P)).map(k => [BP.find(x => x[0] === k)[1], r[k].onTime, r[k].offTime, totalStr(r[k])])
+      .concat(r.customBypassTimes.filter(e => any(e, ['name','onTime','offTime'])).map(e => [e.name.trim(), e.onTime, e.offTime, totalStr(e)])),
     cerebral:r.cerebralPerfusionEntries.filter(e => any(e, [...P,'type'])).map(e => row(e.type, e)),
     visceral:r.visceralOrgans.flatMap(o => o.times.filter(e => any(e, P)).map(e => row(o.name, e))),
     cpType:r.cardioplegicType,
@@ -713,7 +719,7 @@ function totalCell(e) {
 }
 /* 可增減的列：最後一列刪除時改為清空 */
 function removeBtn(list, i, mk, redraw) {
-  return ib('minus', '刪除', () => { const old = list[i], blank = list.length === 1; list.splice(i, 1, ...(blank ? [mk()] : [])); dirty(); redraw();
+  return ib('minus', '刪除', () => { const old = list[i], blank = !!mk && list.length === 1; list.splice(i, 1, ...(blank ? [mk()] : [])); dirty(); redraw();
     const has = Object.entries(old).some(([k, v]) => v && !['id','dosageUnit'].includes(k));
     if (has) snack('已刪除一列', {action:'復原', fn:() => { if (blank) list.splice(0, 1, old); else list.splice(i, 0, old); dirty(); redraw(); }}); }, 'sm red');
 }
@@ -759,7 +765,9 @@ function renderForm() {
       tr('SACP', szU('sacpLine', 'SACP'), ck('sacpRcca','RCCA'), ck('sacpLcca','LCCA')), tr('RCP', szF('rcpLine', 'RCP'), ck('rcpSvc','SVC')), tr('Venting', '', ck('ventingLA','LA'), ck('ventingLV','LV')),
       tr('IABP', '', ck('iabpPreOp','Pre-Op'), ck('iabpPostOp','Post-Op')), tr('ECMO', '', ck('ecmoPreOp','Pre-Op'), ck('ecmoPostOp','Post-Op'))));
   });
-  const bypass = section('Bypass Times', () => BP.map(([k, n]) => el('div', {class:'tr bt'}, el('span', {class:'nm'}, n), ...timeCells(R[k], 'onTime', 'ON'), ...timeCells(R[k], 'offTime', 'OFF'), totalCell(R[k]))));
+  const bypass = section('Bypass Times', redraw => { const L = R.customBypassTimes; return [...BP.map(([k, n]) => el('div', {class:'tr bt'}, el('span', {class:'nm'}, n), ...timeCells(R[k], 'onTime', 'ON'), ...timeCells(R[k], 'offTime', 'OFF'), totalCell(R[k]))),
+    ...L.map((e, i) => el('div', {class:'tr bt cu'}, el('div', {class:'cn'}, TF({obj:e, key:'name', label:'Item'}), removeBtn(L, i, null, redraw)), ...timeCells(e, 'onTime', 'ON'), ...timeCells(e, 'offTime', 'OFF'), totalCell(e))),
+    addLink('Add Bypass Time', () => { L.push(newBT()); dirty(); redraw(); const n = bypass.querySelectorAll('.cn input'); n[n.length - 1].focus(); })]; });
   const cardio = section('Cardioplegic Solution', redraw => {
     const L = R.cardioplegicEntries, mk = () => newP({perfusion:''}), vol = k => g(k, '', {cls:'s', sfx:'ml', num:1, aria:k});
     const vols = {Plegisol:() => [el('span', {}, 'HK'), vol('cardioplegicPlegisolHK'), el('span', {}, 'LK'), vol('cardioplegicPlegisolLK')], HTK:() => [vol('cardioplegicHTK')], Blood:() => [vol('cardioplegicBlood')]}[R.cardioplegicType];
