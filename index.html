@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人工心肺機使用記錄系統</title>
+<style>
+:root{
+  --bg:#f8f9fe; --sec:#d0e4fd; --sectx:#1c4a75; --pri:#36618e; --bd:#73777f; --tx:#191c20; --mut:#74777f;
+  --ro:#f4f6f5; --hd:#edefee; --line:#dfe2e8; --red:#e53935;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 "Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+svg{width:1em;height:1em;fill:currentColor;display:block;flex:none}
+:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+[hidden]{display:none!important}
+
+/* ---------- 共用元件 ---------- */
+.ib{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:24px;color:#43474e;flex:none}
+.ib:hover{background:#0000000f}
+.ib.sm{width:30px;height:30px;font-size:20px}
+.ib.red{color:var(--red)} .ib:disabled{opacity:.35;cursor:default;background:none}
+.btn{height:40px;padding:0 22px;border-radius:20px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn.fill{background:var(--pri);color:#fff}.btn.fill:hover{background:#2d5379}
+.btn.text{color:var(--pri);padding:0 14px}.btn.text:hover{background:#36618e14}
+.btn.danger{color:var(--red)}
+.link{color:var(--pri);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:16px}
+.link:hover{background:#36618e14}.link svg{font-size:18px}
+
+.tf{position:relative;height:40px;border:1px solid var(--bd);border-radius:5px;display:flex;align-items:center;min-width:0;background:var(--bg)}
+.tf>input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;outline:0;padding:0 14px;letter-spacing:.3px;text-overflow:ellipsis}
+.tf>label{position:absolute;left:11px;top:50%;transform:translateY(-50%);padding:0 4px;color:#43474e;pointer-events:none;transition:.12s;white-space:nowrap;letter-spacing:.3px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+.tf>input:focus~label,.tf>input:not(:placeholder-shown)~label,.tf.fl>label{top:0;font-size:12px;line-height:14px;background:linear-gradient(var(--bg),var(--bg)) center/100% 3px no-repeat}
+.tf:focus-within{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.tf:focus-within>label{color:var(--pri)}
+.tf>.sfx{padding-right:12px;color:#43474e;white-space:nowrap}
+.tf>input:placeholder-shown~.sfx{visibility:hidden}
+.tf>.ic{font-size:21px;color:#43474e;margin-right:12px}
+.tf.pick,.tf.pick>input{cursor:pointer}
+.tf.ro{background:var(--ro);border-color:#a5a8ae}
+.tf.ro>input:not(:placeholder-shown)~label{background:linear-gradient(var(--ro),var(--ro)) center/100% 3px no-repeat}
+.tf.warn{background:#feebed;border:2px solid var(--red)}
+.tf.warn>label{background:linear-gradient(#feebed,#feebed) center/100% 3px no-repeat!important}
+.tf>.wi{display:none}.tf.warn>.wi{display:block;color:var(--red);font-size:18px;margin-right:12px}
+.tf>select{flex:1;width:100%;height:100%;border:0;background:none;outline:0;padding:0 8px 0 12px;min-width:0;cursor:pointer}
+.tf>select.unit{flex:none;width:auto;font-size:13px;font-weight:600;padding:0 4px}
+.tf.s{height:34px}.tf.s>input{font-size:14px;padding:0 10px}.tf.s>select{font-size:14px;padding:0 2px 0 6px}
+
+/* ---------- 清單頁 ---------- */
+#home{min-height:100%;display:flex;flex-direction:column;padding-bottom:110px}
+.hh{display:flex;align-items:center;padding:16px 20px 6px;gap:4px}
+.hh h1{font-size:20px;line-height:1.45;margin:0 auto 0 0;font-weight:600}
+.hh .cnt{font-size:14px;color:var(--mut);margin-right:14px}
+.sb{display:flex;gap:10px;padding:0 20px 9px;align-items:center}
+.sb .tf{flex:1;background:#f1f2f7}.sb .tf svg{margin-left:12px;font-size:20px}
+.chip{height:28px;border:1px solid var(--bd);border-radius:14px;color:var(--pri);font-size:13px;font-weight:600;padding:0 12px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.chip.on{background:var(--sec);border-color:var(--pri)}
+table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
+.lst th{background:#ebf1fd;text-align:left;font-weight:600;font-size:15px;height:56px;padding:0 16px;border-top:1px solid #d6dae2;border-bottom:1px solid #d6dae2;cursor:pointer;user-select:none;white-space:nowrap}
+.lst th svg{display:inline-block;vertical-align:-3px;font-size:17px;margin-right:4px}
+.lst td{height:52px;padding:4px 16px;border-bottom:1px solid #c9ccd4;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lst tbody tr{cursor:pointer}.lst tbody tr:hover{background:#eef2fb}.lst tr.sel{background:#e4effc}
+.lst td.nm{font-weight:600}.lst td.nm svg,.lst td.nm input{display:inline-block;vertical-align:-3px;margin-right:8px;color:var(--pri);font-size:17px;width:17px;height:17px;accent-color:var(--pri)}
+.empty{margin:14vh auto;text-align:center;color:var(--mut)}.empty b{display:block;font-size:20px;margin-bottom:6px;font-weight:500}
+.cp{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:#a9acb3;pointer-events:none}
+.fabs{position:fixed;right:16px;bottom:18px;display:flex;gap:12px;transition:bottom .15s}
+body:has(#snk:not([hidden])) .fabs{bottom:62px}
+.fab{height:56px;padding:0 20px;border-radius:16px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:12px;box-shadow:0 3px 7px #0004;background:var(--hd)}
+.fab svg{font-size:23px}.fab.p{background:var(--sec);color:#123a61}
+.fab.g{background:#bdbdbd}.fab.r{background:#ef5350;color:#fff}.fab.t{background:#00897b;color:#fff}.fab.b{background:#1e88e5;color:#fff}
+.fab:disabled{opacity:.5;cursor:default}
+.dot{position:relative}.dot::after{content:"";position:absolute;right:7px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+
+/* ---------- 表單頁 ---------- */
+.bar{position:sticky;top:0;z-index:20;height:56px;background:var(--bg);display:flex;align-items:center;gap:0;padding:0 8px}
+.bar.sc{background:#dde3eb}
+.bar h2{font-size:21px;font-weight:400;margin:0 auto 0 24px;letter-spacing:.3px;white-space:nowrap}
+.bar .st{font-size:13px;color:var(--mut);margin-right:10px;white-space:nowrap}.bar .st.err{color:var(--red);font-weight:600}
+#body{padding:7px 12px 30px}
+.sec>.sh{display:flex;align-items:center;width:100%;height:36px;background:var(--sec);color:var(--sectx);border-radius:5px;font-weight:700;font-size:14.5px;padding:0 10px;text-align:left}
+.sec>.sh svg{margin-left:auto;font-size:24px;transition:.15s}.sec.cl>.sh svg{transform:rotate(180deg)}
+.sec.cl>.sb0{display:none}
+.sb0{padding:7px 0 10px}
+.r{display:flex;gap:7px;margin:0 3px 7px}.r>*{flex:1 1 0}
+.r>.f2{flex-grow:2;flex-basis:7px}
+.ln{width:100%;border-collapse:collapse;font-size:14px}
+.ln th{background:var(--hd);text-align:left;height:36px;padding:0 12px;font-size:14px}
+.ln td{padding:5px 12px;border-bottom:1px solid var(--line)}
+.ln .sz{display:flex;gap:5px;align-items:center;width:166px}.ln .sz .tf{flex:1}.ln .sz .tf.u{flex:0 0 70px}
+.ln .sz small,.fi small,.ub small{color:#9a9da4;font-size:13px}
+.ck{display:inline-flex;align-items:center;gap:7px;width:98px;font-size:14px;cursor:pointer;height:25px}
+.ck input{width:18px;height:18px;accent-color:var(--pri);margin:0}
+.tr{display:grid;align-items:center;gap:0 4px;margin-bottom:6px}
+.tr>.nm{font-size:14px;white-space:nowrap}
+.tr .ib.sm{justify-self:center;font-size:18px}
+.tr .ib.sm.x{font-size:16px;color:#8e9198}.tr .ib.sm.x.on{color:var(--red)}
+.bt{grid-template-columns:166px 30px 1fr 30px 30px 1fr 30px 1fr;margin-right:3px}
+.cx{grid-template-columns:160px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
+.cb{grid-template-columns:120px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
+.vo{grid-template-columns:46px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
+.on{font-size:14px;font-weight:500;margin:6px 0 7px}
+.ty{display:flex;align-items:center;gap:16px;margin:0 4px 8px;font-size:14px}
+.ty button{height:34px;border:1px solid #a5a8ae;border-radius:8px;padding:0 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;color:#43474e}
+.ty button.on{background:#c9dbee;border-color:#c9dbee;color:#123a61;margin:0}
+.vol{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:13px;font-weight:600;min-height:34px}.vol .tf{width:122px}.vol .tf+span{margin-left:16px}
+hr{border:0;border-top:1px solid #c9ccd4;margin:12px 0}
+.fi{display:grid;grid-template-columns:113px 122px auto;align-items:center;gap:5px 7px;font-size:14px;justify-content:start}
+.fi .tf{height:28px}.fi .al{display:flex;align-items:center;gap:4px;justify-content:space-between;padding-right:2px}
+.fi .al select{border:0;background:none;font-size:13px;cursor:pointer;max-width:58px}
+h4{margin:0 0 8px;font-size:14px}
+.ub{display:flex;align-items:center;gap:6px;font-size:14px;flex-wrap:wrap;margin-bottom:8px}.ub>span{width:102px}.ub b{margin-left:4px}
+.ub .c{width:130px;height:46px}.ub .m{width:70px}.ub b+.c+small+.m+small{margin-right:12px}
+.dr{grid-template-columns:140px 40px 132px 34px 108px 60px 36px;justify-content:start}
+.bgw{overflow-x:auto}
+.bg{display:grid;grid-template-columns:1.1fr 1.25fr 1fr 1fr 1fr 1fr 1.35fr repeat(10,1fr) 1.65fr 34px;gap:4px;min-width:1240px;align-items:center;margin-bottom:5px;padding:0 3px}
+.bg.h{background:var(--hd);height:34px;font-weight:700;font-size:13px;text-align:center}
+.bg .tf>input{font-size:14px;padding:0 8px}.bg .tf>.ic{font-size:15px;margin:0 3px 0 0}.bg .tf>select{font-size:13px;padding:0 2px 0 6px}
+.hh2{display:flex;align-items:center;gap:2px}.hh2 .tf{flex:1}
+.cm{border:1px solid var(--bd);border-radius:5px;padding:8px 10px}
+.cm textarea{width:100%;min-height:62px;border:0;background:none;resize:vertical;outline:0;display:block;letter-spacing:.3px}
+.cm:focus-within{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.th{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0}
+.th figure{margin:0;position:relative}.th img{height:96px;max-width:260px;border:1px solid var(--line);border-radius:6px;background:#fff;display:block;object-fit:contain;cursor:zoom-in}
+.th .ib{position:absolute;right:-8px;top:-8px;width:22px;height:22px;font-size:14px;background:var(--red);color:#fff}
+.cm .ib.c{background:var(--hd);font-size:20px;margin-right:4px}
+.dt{display:flex;align-items:center;gap:6px;margin:8px 0}.dt .col{width:28px;height:28px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px #0002}
+.dt .col.on{border-color:#ff9800;box-shadow:0 0 0 1px #ff9800}
+.dt .er{width:33px;height:33px;border-radius:5px;border:1px solid #a5a8ae;font-size:20px;display:inline-flex;align-items:center;justify-content:center;margin:0 8px}.dt .er.on{background:#c9dbee;border-color:var(--pri)}
+.dt input[type=range]{width:90px;accent-color:var(--pri)}
+canvas.dw{width:100%;height:520px;border:1px solid var(--bd);border-radius:5px;background:#fff;display:block;touch-action:none;cursor:crosshair}
+.sg{display:flex;justify-content:flex-end;margin-top:14px}.sg .tf{width:220px}
+
+/* ---------- 設定頁 ---------- */
+.card{background:#eff2f8;border-radius:12px;box-shadow:0 1px 3px #0003;margin:12px 10px 22px;padding:10px 13px 13px}
+.card header{display:flex;align-items:center;border-bottom:1px solid #c9ccd4;padding-bottom:6px;font-weight:700;font-size:15px}.card header .link{margin-left:auto;font-size:13px}
+.it{display:flex;align-items:center;min-height:40px;padding:0 8px;font-size:14.5px;border-radius:6px}.it span{flex:1}.it.ov{box-shadow:inset 0 2px var(--pri)}
+.it .hd{cursor:grab;font-size:22px;color:#43474e;padding:0 4px}
+.ad{display:flex;gap:9px;margin-top:6px}.ad .tf{flex:1}
+
+/* ---------- 對話框 ---------- */
+dialog{border:0;border-radius:26px;background:#e6e9ee;padding:24px;box-shadow:0 8px 30px #0006;color:inherit;max-width:94vw;max-height:92vh}
+dialog::backdrop{background:#0000008a}
+dialog h3{margin:0 0 14px;font-weight:400;font-size:23px;display:flex;align-items:center;gap:10px}
+dialog .ac{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{background:none}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:7px 0;font-size:15px}.kv span{color:#8a8d94}
+.wn{border-top:1px solid #ffb74d;margin-top:12px;padding-top:10px;color:#e07b00;font-size:14px}.wn b{display:flex;gap:8px;align-items:center;font-size:15px}
+.pl{height:360px;overflow:auto;margin-top:8px}.pl label{display:flex;align-items:center;min-height:40px;padding:4px 44px 4px 16px;font-size:15px;cursor:pointer;border-radius:4px;gap:16px}
+.pl label:hover{background:#0000000c}.pl label span{flex:1}.pl input{width:18px;height:18px;accent-color:var(--pri)}
+.wh{display:flex;height:180px;position:relative;font-size:16px}
+.wh::before{content:"";position:absolute;left:0;right:0;top:72px;height:36px;background:#d7e3f1;border-radius:4px}
+.wh ul{list-style:none;margin:0;padding:72px 0;flex:1;overflow-y:scroll;scroll-snap-type:y mandatory;text-align:center;position:relative;scrollbar-width:none}
+.wh ul:first-child{flex:2}.wh ul::-webkit-scrollbar{display:none}
+.wh li{height:36px;line-height:36px;scroll-snap-align:center;cursor:pointer;color:#5d6067}.wh li.on{color:var(--pri);font-weight:700}
+.wt{display:flex;color:var(--pri);font-weight:600;font-size:14px;text-align:center;margin-bottom:4px}.wt span{flex:1}.wt span:first-child{flex:2}
+.tm{display:flex;gap:10px;font-size:46px;align-items:flex-start}.tm input{display:block;margin-bottom:4px;width:96px;height:74px;font-size:44px;text-align:center;border:2px solid transparent;border-radius:9px;background:#dadde2;outline:0}
+.tm input:focus{border-color:var(--pri);background:#d3e4f8}.tm div{font-size:13px;text-align:center}.tm input.bad{border-color:var(--red)}
+.tb{height:280px;overflow:auto}.tb .it{min-height:52px}.tb small{color:var(--mut);display:block}
+#snk{position:fixed;left:0;right:0;bottom:0;background:#2e3135;color:#fff;min-height:48px;display:flex;align-items:center;padding:6px 20px;z-index:50;font-size:15px}
+#snk.w{background:#ef8f00}#snk.e{background:#c62828}#snk button{margin-left:auto;color:#a0cafd;font-weight:600;padding:6px 14px}
+
+@media (max-width:1000px){
+  .r{flex-wrap:wrap}.r>*,.r>.f2{flex:1 1 210px}
+  .sb0{overflow-x:auto}.tr:not(.dr){min-width:960px}
+  .bar h2{margin-left:8px;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .lst th,.lst td{padding:0 8px}
+}
+
+@media (max-width:640px){
+  .bar h2{font-size:16px}.bar .st:not(.err){display:none}.bar .btn{padding:0 12px;font-size:13px}.bar .ib{width:34px}
+  .hh{padding:12px 12px 6px}.hh h1{font-size:16px}.hh .cnt{margin-right:2px}.hh .ib{width:34px}.sb{padding:0 12px 9px}
+  .lst th:nth-child(4),.lst td:nth-child(4),.lst col:nth-child(4),.lst th:nth-child(5),.lst td:nth-child(5),.lst col:nth-child(5){display:none}
+  .lst col:nth-child(1){width:36%!important}.lst col:nth-child(2){width:26%!important}.lst col:nth-child(3){width:28%!important}.lst col:nth-child(6){width:10%!important}
+  .fabs{flex-wrap:wrap;justify-content:flex-end;left:12px}
+}
+
+/* ---------- 列印（對照原程式 PDF 版面）---------- */
+#print{display:none}
+@page{size:A4 portrait;margin:27pt 28pt 34pt;@bottom-right{content:"Page " counter(page) " / " counter(pages);font:8pt "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#b0b0b0;vertical-align:top;padding-top:6pt}}
+@media print{
+  html,body{height:auto;background:#fff}
+  body>*{display:none!important}
+  #print{display:block!important;font:8.5pt/1.35 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#212121;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print table{border-collapse:collapse;width:100%}
+  #print .pg>thead td{padding:0 0 4pt}
+  #print .pg>tbody>tr>td{padding:0}
+  #print .t1{text-align:center;font-size:13pt}
+  #print .t2{text-align:center;font-size:8pt;color:#90a4ae;border-bottom:1.5pt solid #90a4ae;padding:1pt 0 6pt}
+  #print .s{margin-bottom:8pt}
+  #print .st{background:#455a64;color:#fff;font-size:9.5pt;height:20.5pt;padding:0 8pt;display:flex;align-items:center;break-after:avoid;border-top:.6pt solid #90a4ae}
+  #print .s td,#print .s th{height:17.6pt;padding:1pt 5pt;font-weight:400;border-bottom:.4pt solid #b0bec5}
+  #print .s tr{break-inside:avoid}
+  #print .s th{background:#cfd8dc;text-align:center;border:0;padding:1pt 0;white-space:nowrap;letter-spacing:-.1pt;break-after:avoid}
+  #print .c td{text-align:center}
+  #print .c tbody tr:nth-child(odd) td,#print .a tbody tr:nth-child(odd) td{background:#fafafa}
+  #print .g{border:.6pt solid #b0bec5}#print .g td{border:.4pt solid #b0bec5;padding:1pt 3pt 1pt 5pt;font-size:8.2pt;letter-spacing:-.1pt}#print .g i{margin-right:3pt}#print .g tr:last-child td:nth-child(2){letter-spacing:-.18pt}
+  #print .g{table-layout:fixed}
+  #print i{font-style:normal;color:#78909c;margin-right:4pt}
+  #print .sub{background:#eceff1;color:#78909c;height:17.6pt;display:flex;align-items:center;padding:0 5pt;border-bottom:.6pt solid #b0bec5;break-after:avoid}
+  #print .sub b{font-weight:400;color:#212121}
+  #print .bgd td,#print .bgd th{font-size:7pt;padding:1pt 2pt;height:14.5pt}
+  #print .cmt{white-space:pre-wrap;padding:5pt 3pt;overflow-wrap:anywhere}
+  #print img{max-width:320pt;max-height:300pt;display:block;margin:4pt 3pt;break-inside:avoid}
+  #print .sig{text-align:right;padding:6pt 0;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main id="home"></main>
+<main id="form" hidden></main>
+<main id="settings" hidden></main>
+<div id="snk" role="status" hidden></div>
+<div id="print"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   臺中榮民總醫院 人工心肺機使用記錄系統 — 瀏覽器版
+   單一檔案，不需安裝、不需網路；資料只存在這台電腦的這個瀏覽器裡。
+   ===================================================================== */
+
+/* ---------- 預設清單（與原程式相同）---------- */
+const DEFAULTS = {
+  surgeons: [],
+  technologists: [],
+  oxygenators: ['Eurosets Oxygenator','Terumo Oxygenator FX05','Terumo Oxygenator FX15(RE30)','Terumo Oxygenator FX15(RE40)','Terumo Oxygenator FX25'],
+  procedures: ['Open heart for ASD','Open heart for VSD','Open heart for T/F','Open heart for CABG 1','Open heart for CABG 2','Open heart for CABG 3',
+    'Anastomosis of blood vessel','Surgical obliteration for PDA','Surgery for COA','Mitral valve replacement','Aortic valve replacement','Double valve replacement',
+    'Triple valves replacement','Tricuspid valve repair','Tricuspid valver replacement','Pace-maker implantation','Ventricular aneurysm','Thoracic aortic aneurysm',
+    'Abdominal aortic aneurysm','Excision of A-V fistula','A-V fistula','Embolectomy','Thromboendarterectomy patchangioplasty or bypass graft for ASO',
+    'Ligatino of esophageal varices transthoracic or transabdominal','High ligation,stripping & local excision for varicose vein,one leg',
+    'Bil. High ligation, stripping & local excision for varicose veins','Devascularization for esophageal varices','Vascular repair','A-V shunt for hemodialysis',
+    'TGA','TAPVR','Endocardial curhion defect','Open heart for Internal mammary arterycoronary bypass (1) One vessel',
+    'Open heart for Internal mammary arterycoronary bypass (1) Two vessels','Pericardiectomy','Pericardiotomy with exploration',
+    'Exploratory cardiotomy includes removal of foreign body','Valvuloplasty for AV or MV, TV','Repair fistula sinus of valsalva',
+    'Closed mitral or open mitral commissurotomy','Exploration vascular.','Pulmonary ortary banding.','Repair aorto-pulmonary window.',
+    'Excision of canotid tumor or aneurysm.','pulmonary valve commissurotomy','PTA(ANGIOPLASTY)','Arteriography of extremity','Antegrade venography',
+    'Stenting for Iliac vessel','Transcatheter Aortic Valve Implantation(TAVI)','Common carotid artery, one side','Common carotid artery, both side',
+    'Stenting for head &neck vessel (one vessel)','Percutaneous transluminal deployment of veinous device',
+    'Percutaneous transluminal catheter retrieval of vasculer/foreign','Surgery for A type aortic dissection','Intra-operative echo',
+    'Therapeuticcatheterimplantation-Hickmancatherimplantation','T.A.E(trans-arterial embolization)','Coronary artery bypass grafting(CABG)-4 vessels',
+    'Coronary artery bypass grafting(CABG)-5 vessels','Coronary artery bypass grafting(CABG)-6 vessels','Removal of Cardiac Lead from Heart, Percutaneous Approach',
+    'Fontan operation','Hybrid multiple axial intra operative (<6hr)','Open Femoro-femoral bypass, Femoro-popliteal bypass, Axillo-femoral',
+    'Open femoro-infraknee distal bypass, one vessel','Open femoro-infraknee distal bypass, two vessels','Therapeutic catheter implantation — PICC',
+    '(手術費健保給付)Xi Robotic Valvular and/or annuloplasty','(手術費健保給付)Xi Robotic Single valve replacement',
+    '(手術費健保給付)Xi Robotic Repair, atrial septal defect, secundum','(手術費健保給付)Xi Robotic Arrhythmia surgery via atriotomy',
+    '(純手術費)Xi da Vinci simple cardiac surgery','(純手術費)Xi da Vinci moderate cardiac surgery','(純手術費)Xi da Vinci complex cardiac surgery',
+    '(手術費健保給付)SP Robotic Valvular and/or annuloplasty','(手術費健保給付)SP Robotic Single valve replacement',
+    '(手術費健保給付)SP Robotic Repair, atrial septal defect, secundum','(手術費健保給付)SP Robotic Arrhythmia surgery via atriotomy',
+    '(純手術費)SP da Vinci simple cardiac surgery','(純手術費)SP da Vinci moderate cardiac surgery','(純手術費)SP da Vinci complex cardiac surgery','A-V shunt'],
+};
+let presets = structuredClone(DEFAULTS);
+
+/* ---------- 資料模型（欄位名稱與原程式 JSON 相同，可互相匯入）---------- */
+const pad = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const day = s => (s || '').slice(0, 10);
+const BP = [['partialBypass','Partial Bypass'],['completeBypass','Complete Bypass'],['aorticCrossClamping','Aortic Cross-Clamping'],
+  ['ventriculerFibrillation','Ventricular Fibrillation'],['totalArrest','Total Arrest'],['lowerBodyIschemia','Lower Body Ischemia'],['upperBodyIschemia','Upper Body Ischemia']];
+const BP_OUT = ['partialBypass','completeBypass','aorticCrossClamping','totalArrest','lowerBodyIschemia','upperBodyIschemia','ventriculerFibrillation'];
+const ORG = ['SMA','Celiac Trunk','Right Renal Artery','Left Renal Artery'];
+const bgKeys = [['flow','Flow'],['bp','BP'],['temp','Temp'],['svO2','SvO2'],['hgb','Hgb/Hct'],['lac','Lac'],['ca2','Ca2+'],['ph','pH'],['pco2','PCO2'],['po2','PO2'],['hco3','HCO3'],['na','Na'],['k','K'],['act','ACT'],['heparin','Heparin'],['note','Note']];
+const newT = () => ({onTime:'', offTime:''});
+const newP = x => ({onTime:'', offTime:'', flow:'', pressure:'', ...x});
+const newDrug = () => ({drug:'', onTime:'', offTime:'', dosage:'', dosageUnit:'g'});
+const newBG = () => ({id:String(Date.now()) + Math.floor(Math.random() * 1e6), time:'', source:'', flow:'', bp:'', temp:'', svO2:'', hgb:'', hct:'', lac:'', ca2:'', ph:'', pco2:'', po2:'', hco3:'', na:'', k:'', act:'', heparin:'', note:''});
+function newRecord() {
+  const r = {name:'', medicalRecordNo:'', dateOfBirth:null, ward:'', bed:'', gender:'', heightCm:'', weightKg:'', bloodType:'', rh:'',
+    date:isoDay(new Date()) + 'T00:00:00.000', flowRatePerM2:'2-3', flowRateCcMinOverride:'', ciUnit:'l/min/m²', diagnosis:'', procedures:[], surgeons:[], technologists:[], oxygenators:[],
+    arterialLine:'', arterialLineUnit:'Fr', ao:false, fa:false, venousLine:'', svc:false, ivc:false, ra:false, fv:false, sacpLine:'', sacpLineUnit:'Fr', sacpRcca:false, sacpLcca:false,
+    rcpLine:'', rcpSvc:false, ventingLA:false, ventingLV:false, iabpPreOp:false, iabpPostOp:false, ecmoPreOp:false, ecmoPostOp:false};
+  for (const k of ['partialBypass','completeBypass','aorticCrossClamping','totalArrest','lowerBodyIschemia','upperBodyIschemia','ventriculerFibrillation']) r[k] = newT();
+  return Object.assign(r, {cerebralPerfusionEntries:[newP({type:''})], visceralOrgans:ORG.map(name => ({name, times:[newP()]})),
+    cardioplegicType:'', cardioplegicPlegisolHK:'', cardioplegicPlegisolLK:'', cardioplegicHTK:'', cardioplegicBlood:'', cardioplegicEntries:[newP({perfusion:''})],
+    primeLR:'', primeNS:'', primeAlbuminType:'', primeAlbumin:'', primeMannitol:'', primePackRBC:'', primeHES:'', addedItems:[],
+    fiLR:'', fiNS:'', fiAlbuminType:'', fiAlbumin:'', fiMannitol:'', fiPackRBC:'', fiWholeBlood:'', fiHES:'',
+    urinePreCpbColor:'', urinePreCpbMl:'', urineDuringCpbColor:'', urineDuringCpbMl:'', ultraFiltration:'',
+    antiDrugEntries:[newDrug()], monitoringData:[newBG()], comment:'', commentImages:[], signature:'', deletedAt:null});
+}
+/* 匯入的資料可能缺欄位：以空白記錄補齊，但保留所有原有欄位 */
+function normalize(src) {
+  const base = newRecord(), r = {...base, ...src};
+  for (const k in base) {
+    if (r[k] == null && base[k] !== null) r[k] = base[k];
+    if (Array.isArray(base[k]) && !Array.isArray(r[k])) r[k] = base[k];
+    if (typeof base[k] === 'string' && typeof r[k] !== 'string') r[k] = String(r[k]);
+  }
+  for (const [k] of BP) r[k] = {...newT(), ...r[k]};
+  const fill = (list, mk) => list.length ? list.map(x => ({...mk(), ...x})) : [mk()];
+  r.cerebralPerfusionEntries = fill(r.cerebralPerfusionEntries, () => newP({type:''}));
+  r.cardioplegicEntries = fill(r.cardioplegicEntries, () => newP({perfusion:''}));
+  r.antiDrugEntries = fill(r.antiDrugEntries, newDrug);
+  r.monitoringData = fill(r.monitoringData, newBG);
+  const extra = r.visceralOrgans.filter(o => !ORG.includes(o.name));
+  r.visceralOrgans = [...ORG.map(n => r.visceralOrgans.find(o => o.name === n) || {name:n, times:[]}), ...extra].map(o => ({...o, times:fill(o.times || [], newP)}));
+  return r;
+}
+
+/* ---------- 計算 ---------- */
+const mins = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function total(e) {
+  const a = mins(e.onTime), b = mins(e.offTime);
+  if (a === null || b === null) return null;
+  return {min: b < a ? b - a + 1440 : b - a, warn: b < a};
+}
+const totalStr = e => { const t = total(e); return t ? t.min + ' min' : ''; };
+const num = s => { const n = parseFloat(s); return isFinite(n) && n > 0 ? n : null; };
+function bsa(r) { const h = num(r.heightCm), w = num(r.weightKg); return h && w ? Math.sqrt(h * w / 3600) : null; }
+const isKg = r => /kg/i.test(r.ciUnit);
+const ciUnitLabel = r => isKg(r) ? 'ml/min/kg' : 'L/min/m²';
+function flowCalc(r) {
+  const base = isKg(r) ? num(r.weightKg) : bsa(r);
+  if (!base || !r.flowRatePerM2.trim()) return '';
+  const parts = r.flowRatePerM2.split(/[-~–]/).map(x => x.trim()).filter(Boolean).map(Number);
+  if (!parts.length || parts.some(x => !isFinite(x))) return '';
+  return parts.map(x => Math.round(x * base * (isKg(r) ? 1 : 1000))).join('-');
+}
+const flowOf = r => r.flowRateCcMinOverride || flowCalc(r);
+function age(r) {
+  if (!r.dateOfBirth) return '';
+  const [y, m, d] = day(r.dateOfBirth).split('-').map(Number), n = new Date();
+  let a = n.getFullYear() - y;
+  if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d)) a--;
+  return a < 0 ? '' : String(a);
+}
+function timeWarnings(r) {
+  const w = [], ck = (e, n) => { const t = total(e); if (t && t.warn && !w.includes(n)) w.push(n); };
+  for (const [k, n] of BP) ck(r[k], n);
+  r.cardioplegicEntries.forEach(e => ck(e, 'Cardioplegic Solution'));
+  r.cerebralPerfusionEntries.forEach(e => ck(e, 'Cerebral Perfusion'));
+  r.visceralOrgans.forEach(o => o.times.forEach(e => ck(e, o.name)));
+  return w.map(n => n + '：OFF 早於 ON');
+}
+
+/* ---------- 報表共用資料：HTML／純文字／列印都由這裡取值 ---------- */
+const any = (o, ks) => ks.some(k => String(o[k] || '').trim());
+const join = (sep, ...xs) => xs.filter(Boolean).join(sep);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const unit = (v, u) => v ? v + ' ' + u : '';
+function view(r) {
+  const P = ['onTime','offTime','flow','pressure'], b = bsa(r), sites = (...a) => a.filter(x => x[0]).map(x => x[1]).join(', ');
+  const row = (n, e) => [n, e.onTime, e.offTime, totalStr(e), e.flow, e.pressure];
+  const fl = (p, wb) => [['L-R',r[p+'LR'],'ml'],['N/S',r[p+'NS'],'ml'],['Albumin',r[p+'Albumin'],'ml',r[p+'AlbuminType']],['Mannitol 20%',r[p+'Mannitol'],'ml'],['Pack RBC',r[p+'PackRBC'],'unit'],
+    ...(wb ? [['Whole Blood',r[p+'WholeBlood'],'unit']] : []),['HES',r[p+'HES'],'ml']].filter(x => x[1]);
+  return {
+    date:day(r.date), dob:day(r.dateOfBirth), age:age(r), bsa:b ? b.toFixed(2) + ' M²' : '',
+    blood:join(' ', r.bloodType, r.rh && 'RH' + r.rh), ci:r.flowRatePerM2 ? r.flowRatePerM2 + ' ' + ciUnitLabel(r) : '', flow:unit(flowOf(r), 'ml/min'),
+    lines:[['Arterial Line',unit(r.arterialLine, r.arterialLineUnit),sites([r.ao,'AO'],[r.fa,'FA'])],
+      ['Venous Line',unit(r.venousLine,'Fr'),sites([r.svc,'SVC'],[r.ivc,'IVC'],[r.ra,'RA'],[r.fv,'FV'])],
+      ['SACP',unit(r.sacpLine, r.sacpLineUnit),sites([r.sacpRcca,'RCCA'],[r.sacpLcca,'LCCA'])],['RCP',unit(r.rcpLine,'Fr'),sites([r.rcpSvc,'SVC'])],
+      ['Venting','',sites([r.ventingLA,'LA'],[r.ventingLV,'LV'])],['IABP','',sites([r.iabpPreOp,'Pre-Op'],[r.iabpPostOp,'Post-Op'])],
+      ['ECMO','',sites([r.ecmoPreOp,'Pre-Op'],[r.ecmoPostOp,'Post-Op'])]].filter(x => x[1] || x[2]),
+    bypass:BP_OUT.filter(k => any(r[k], P)).map(k => [BP.find(x => x[0] === k)[1], r[k].onTime, r[k].offTime, totalStr(r[k])]),
+    cerebral:r.cerebralPerfusionEntries.filter(e => any(e, [...P,'type'])).map(e => row(e.type, e)),
+    visceral:r.visceralOrgans.flatMap(o => o.times.filter(e => any(e, P)).map(e => row(o.name, e))),
+    cpType:r.cardioplegicType,
+    cpVol:(r.cardioplegicType === 'Plegisol' ? [['HK',r.cardioplegicPlegisolHK],['LK',r.cardioplegicPlegisolLK]] : r.cardioplegicType === 'HTK' ? [['Volume',r.cardioplegicHTK]]
+      : r.cardioplegicType === 'Blood' ? [['Volume',r.cardioplegicBlood]] : []).filter(x => x[1]).map(x => [x[0], x[1] + ' ml']),
+    cardio:r.cardioplegicEntries.filter(e => any(e, [...P,'perfusion'])).map(e => row(e.perfusion, e)),
+    prime:fl('prime', false), intake:fl('fi', true),
+    urinePre:join('|', r.urinePreCpbColor, unit(r.urinePreCpbMl,'ml')), urineDur:join('|', r.urineDuringCpbColor, unit(r.urineDuringCpbMl,'ml')), uf:unit(r.ultraFiltration,'ml'),
+    drugs:r.antiDrugEntries.filter(d => any(d, ['drug','onTime','dosage'])).map(d => [d.drug, d.onTime, unit(d.dosage, d.dosageUnit)]),
+    bg:r.monitoringData.filter(m => any(m, ['time','source','hct',...bgKeys.map(x => x[0])])).map(m => [m.time, m.source, ...bgKeys.map(([k]) => k === 'hgb' ? (m.hgb || m.hct ? m.hgb + '/' + m.hct : '') : m[k])]),
+  };
+}
+const albName = (x, sp) => x[0] + (x[3] ? `${sp}(${x[3]})` : '');
+
+/* ---------- 純文字（貼到 CMS）---------- */
+function plainText(r) {
+  const v = view(r), L = ['臺中榮民總醫院 人工心肺機使用記錄表', 'CARDIOPULMONARY BYPASS CHART'], RULE = '─'.repeat(33);
+  const kv = (...ps) => ps.filter(p => p[1]).map(p => p[0] + '：' + p[1]).join('  |  ');
+  const sec = (t, ls) => { ls = ls.filter(x => x !== null && x !== ''); if (ls.length) L.push('', `【${t}】`, RULE, ...ls); };
+  const span = (n, on, off, tot) => `${n}：${on} → ${off}` + (tot ? `  (${tot})` : '');
+  const perf = x => span(x[0], x[1], x[2], x[3]) + (x[4] ? '  Flow ' + x[4] : '') + (x[5] ? '  Pressure ' + x[5] : '');
+  sec('Patient Information', [kv(['Name',r.name],['MRN',r.medicalRecordNo]), kv(['Date',v.date],['Gender',r.gender]), kv(['DOB',v.dob],['Age',v.age]), kv(['Ward',r.ward],['Bed',r.bed]),
+    kv(['Height',unit(r.heightCm,'cm')],['Weight',unit(r.weightKg,'kg')]), kv(['BSA',v.bsa],['Blood Type',v.blood]), kv(['CI',v.ci],['Perfusion Flow',v.flow])]);
+  sec('Surgery Information', [kv(['Diagnosis',r.diagnosis]), kv(['Procedure',r.procedures.join(', ')]), kv(['Surgeons',r.surgeons.join(', ')]), kv(['Technologists',r.technologists.join(', ')]), kv(['Oxygenator',r.oxygenators.join(', ')])]);
+  sec('Lines & Cannulation', v.lines.map(x => x[0] + (x[1] ? ` (${x[1]})` : '') + (x[2] ? ' → ' + x[2] : '')));
+  sec('Bypass Times', v.bypass.map(x => span((x[0] === 'Aortic Cross-Clamping' ? 'Aortic Cross-Clamp' : x[0]).padEnd(24), x[1], x[2], x[3])));
+  sec('Cerebral Perfusion', v.cerebral.map(perf));
+  sec('Visceral Organ Perfusion', v.visceral.map(perf));
+  sec('Cardioplegic Solution', [v.cpType && 'Type：' + v.cpType, ...v.cpVol.map(x => x[0] + '：' + x[1]),
+    ...v.cardio.map(x => x[0] + '：' + join('　', (x[1] || x[2]) && `${x[1]} → ${x[2]}` + (x[3] ? `  (${x[3]})` : ''), x[4] && 'Flow ' + x[4], x[5] && 'Pressure ' + x[5]))]);
+  const amt = x => `${albName(x, '')} ${x[1]} ${x[2]}`;
+  if (v.prime.length || v.intake.length) {
+    L.push('', '【Prime】', RULE, ...v.prime.map(amt));
+    if (v.intake.length) { if (v.prime.length) L.push(''); L.push('Fluid Intake：', ...v.intake.map(amt)); }
+  }
+  const ur = join('　', v.urinePre && 'Pre CPB：' + v.urinePre.replace('|', ' '), v.urineDur && 'During CPB：' + v.urineDur.replace('|', ' '));
+  sec('Fluid Balance', [ur && 'Urine Output　' + ur, v.uf && 'Ultra Filtration：' + v.uf]);
+  sec('Drug', v.drugs.map(d => d[0] + '：' + join('　', d[1], d[2])));
+  const heads = ['Time','Source',...bgKeys.map(x => x[1])];
+  if (v.bg.length) sec('Blood Gas Data', [v.bg.map(m => m.map((c, i) => c && heads[i] + '：' + c).filter(Boolean).join('　')).join('\n\n')]);
+  if (r.comment.trim()) L.push('【Comments】', r.comment, '');
+  if (r.signature) L.push('Signature：' + r.signature);
+  return L.join('\n').trimEnd();
+}
+
+/* ---------- 匯出 HTML（沿用原程式樣板）---------- */
+const mime = b64 => b64.startsWith('/9j/') ? 'jpeg' : b64.startsWith('R0lG') ? 'gif' : b64.startsWith('UklG') ? 'webp' : 'png';
+const imgSrc = b64 => 'data:image/' + mime(b64) + ';base64,' + b64.replace(/[^A-Za-z0-9+/=]/g, '');
+const REPORT_CSS = `body { font-family: "Noto Sans TC", Arial, sans-serif; font-size: 13px; color: #222; max-width: 900px; margin: 0 auto; padding: 24px; }
+h1 { text-align: center; font-size: 17px; margin-bottom: 2px; }
+.subtitle { text-align: center; font-size: 11px; color: #888; margin-bottom: 12px; }
+hr { border: none; border-top: 1px solid #90a4ae; margin-bottom: 16px; }
+.section-title { background-color: #546e7a; color: #fff; font-weight: bold; font-size: 12px; padding: 4px 10px; margin-top: 14px; margin-bottom: 0; }
+.section-body { border-left: 1px solid #b0bec5; border-right: 1px solid #b0bec5; border-bottom: 1px solid #b0bec5; padding: 8px 10px; }
+.row { display: flex; border-bottom: 1px solid #eceff1; padding: 3px 0; }
+.row:last-child { border-bottom: none; }
+.lbl { color: #546e7a; font-weight: bold; min-width: 120px; }
+.val { color: #222; }
+.sub-label { color: #546e7a; font-weight: bold; font-size: 12px; margin: 8px 0 4px 0; }
+.info-grid { display:grid; grid-template-columns:1fr 1fr; }
+.row { display:flex; border-bottom:1px solid #eceff1; padding:4px 8px; align-items:baseline; }
+.row:last-child { border-bottom:none; }
+.lbl { color:#546e7a; font-weight:bold; min-width:90px; flex-shrink:0; }
+.val { color:#222; }
+.sig { text-align: right; color: #546e7a; font-weight: bold; margin-top: 6px; }
+.copy-btn { display:block; margin: 0 auto 16px auto; padding: 10px 28px; background:#546e7a; color:#fff; border:none; border-radius:6px; font-size:14px; font-weight:bold; cursor:pointer; letter-spacing:1px; }
+.copy-btn:hover { background:#37474f; }
+.copy-btn.copied { background:#388e3c; }`;
+const REPORT_JS = `function copyForCms() {
+  var btn = document.getElementById("copy-btn");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(_plainText).then(function() {
+      btn.textContent = "已複製！貼到 CMS 即可"; btn.className = "copy-btn copied";
+      setTimeout(function(){ btn.textContent = "複製純文字（貼到 CMS）"; btn.className = "copy-btn"; }, 2500);
+    });
+  } else {
+    var ta = document.createElement("textarea");
+    ta.value = _plainText; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+    btn.textContent = "已複製！貼到 CMS 即可"; btn.className = "copy-btn copied";
+    setTimeout(function(){ btn.textContent = "複製純文字（貼到 CMS）"; btn.className = "copy-btn"; }, 2500);
+  }
+}`;
+const PF = ['ON','OFF','Total','Flow (ml/min)','Pressure (mmHg)'];
+const BGH = () => ['Time','Source',...bgKeys.map(x => x[1])];
+const jsStr = s => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '').replace(/\n/g, '\\n').replace(/<\//g, '<\\/').replace(/<!(?=--)/g, '<\\!').replace(/\u2028|\u2029/g, ' ') + "'";
+function reportHTML(r) {
+  const v = view(r), o = [], w = s => o.push(s);
+  const row = (l, x) => x ? `<div class="row"><span class="lbl">${l}：</span><span class="val">${esc(x)}</span></div>` : '';
+  const table = (heads, rows) => {
+    const c = (t, x) => t === 'th' ? `<th style="text-align:left; padding:3px 8px; font-weight:bold; white-space:nowrap;">${esc(x)}</th>` : `<td style="padding:3px 8px; white-space:nowrap;">${esc(x)}</td>`;
+    w(`<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse; font-size:12px; font-family:'Courier New', Courier, monospace; width:auto; margin:0;">`);
+    w('<tr style="background:#eceff1;">' + heads.map(h => c('th', h)).join('') + '</tr>');
+    rows.forEach((x, i) => w((i % 2 ? '<tr style="background:#fafafa;">' : '<tr>') + x.map(y => c('td', y)).join('') + '</tr>'));
+    w('</table>'); w('');
+  };
+  const sec = (t, f) => { w(`<div class="section-title">${esc(t)}</div>`); w('<div class="section-body">'); f(); w('</div>'); };
+  w('<!DOCTYPE html>'); w('<html lang="zh-TW"><head><meta charset="UTF-8">'); w(`<title>CPB Chart - ${esc(r.name)}</title>`);
+  w('<style>'); w(REPORT_CSS); w('</style>'); w('<script>'); w('var _plainText = ' + jsStr(plainText(r)) + ';'); w(REPORT_JS); w('<\/script>');
+  w('</head><body>'); w('<h1>臺中榮民總醫院　人工心肺機使用記錄表</h1>'); w('<div class="subtitle">CARDIOPULMONARY BYPASS CHART</div>'); w('<hr>');
+  w('<button id="copy-btn" class="copy-btn" onclick="copyForCms()">複製純文字（貼到 CMS）</button>');
+  w('<div class="section-title">Patient Information</div>'); w('<div class="section-body" style="padding:0;"><div class="info-grid">');
+  [['Name',r.name],['MRN',r.medicalRecordNo],['Date',v.date],['Gender',r.gender],['DOB',v.dob],['Age',v.age],['Ward',r.ward],['Bed',r.bed]].forEach(x => w(row(...x)));
+  [['Height',unit(r.heightCm,'cm')],['Weight',unit(r.weightKg,'kg')],['BSA',v.bsa],['Blood Type',v.blood],['CI',v.ci],['Perfusion Flow',v.flow]].forEach(x => x[1] && w(row(...x)));
+  w('</div></div>');
+  const su = [['Diagnosis',r.diagnosis],['Procedure',r.procedures.join(', ')],['Surgeons',r.surgeons.join(', ')],['Technologists',r.technologists.join(', ')],['Oxygenator',r.oxygenators.join(', ')]].filter(x => x[1]);
+  if (su.length) sec('Surgery Information', () => su.forEach(x => w(row(...x))));
+  if (v.lines.length) sec('Lines & Cannulation', () => table(['Type','Size','Site'], v.lines));
+  if (v.bypass.length) sec('Bypass Times', () => table(['','ON','OFF','Total'], v.bypass));
+  if (v.cerebral.length) sec('Cerebral Perfusion', () => table(['',...PF], v.cerebral));
+  if (v.visceral.length) sec('Visceral Organ Perfusion', () => table(['',...PF], v.visceral));
+  if (v.cpType || v.cardio.length) sec('Cardioplegic Solution', () => { if (v.cpType) w(row('Type', v.cpType)); v.cpVol.forEach(x => w(row(...x))); if (v.cardio.length) table(['Perfusion',...PF], v.cardio); });
+  const amt = l => l.map(x => [albName(x, ' '), x[1] + ' ' + x[2]]);
+  if (v.prime.length || v.intake.length) sec('Prime', () => { if (v.prime.length) table(['Item','Amount'], amt(v.prime)); if (v.intake.length) { w('<div class="sub-label">Fluid Intake</div>'); table(['Item','Amount'], amt(v.intake)); } });
+  if (v.urinePre || v.urineDur || v.uf) sec('Fluid Balance', () => table(['','Pre CPB','During CPB'], [...(v.urinePre || v.urineDur ? [['Urine Output', v.urinePre.replace('|','  '), v.urineDur.replace('|','  ')]] : []), ...(v.uf ? [['Ultra Filtration', v.uf, '']] : [])]));
+  if (v.drugs.length) sec('Drug', () => table(['Drug','Time','Dosage'], v.drugs));
+  if (v.bg.length) sec('Blood Gas Data', () => table(BGH(), v.bg));
+  if (r.comment.trim() || r.commentImages.length || r.signature) sec('Comments & Signature', () => {
+    if (r.comment.trim()) w(`<p style="margin: 4px 0; font-size: 13px;${r.comment.includes('\n') ? ' white-space: pre-wrap;' : ''}">${esc(r.comment)}</p>`);
+    if (r.commentImages.length) { w('<div style="margin: 8px 0;">'); r.commentImages.forEach(i => w(`<img src="${imgSrc(i)}" style="max-width:500px; display:block; margin-bottom:8px;" border="0">`)); w('</div>'); }
+    if (r.signature) w(`<div class="sig">Signature　${esc(r.signature)}</div>`);
+  });
+  w('<div style="text-align:center; color:#90a4ae; font-size:11px; margin-top:24px; border-top: 1px solid #eceff1; padding-top:8px;">');
+  w(`臺中榮民總醫院　人工心肺機使用記錄　${esc(r.name)}　${v.date}`); w('</div>'); w('</body></html>');
+  return o.join('\n');
+}
+
+/* ---------- 列印／另存 PDF ---------- */
+function printHTML(r) {
+  const v = view(r);
+  const f = (l, x) => `<td>${l && x ? `<i>${l}</i>${esc(x)}` : ''}</td>`;
+  const sec = (t, h) => `<div class="s"><div class="st">${esc(t)}</div>${h}</div>`;
+  const tb = (ws, heads, rows, cls = 'c') => `<table class="${cls}">${ws ? '<colgroup>' + ws.map(x => `<col style="width:${x}%">`).join('') + '</colgroup>' : ''}<thead><tr>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(x => '<tr>' + x.map(y => `<td>${esc(y)}</td>`).join('') + '</tr>').join('')}</tbody></table>`;
+  const W5 = [33.35,13.33,13.33,13.33,13.33,13.33], h = [];
+  h.push(sec('Patient Information', `<table class="g"><tr>${f('Name',r.name)}${f('MRN',r.medicalRecordNo)}${f('Date',v.date)}${f('Gender',r.gender)}</tr><tr>${f('DOB',v.dob)}${f('Age',v.age)}${f('Ward',r.ward)}${f('Bed',r.bed)}</tr><tr>${f('Height',unit(r.heightCm,'cm'))}${f('Weight',unit(r.weightKg,'kg'))}${f('BSA',v.bsa)}${f('Blood Type',v.blood)}</tr><tr>${f('CI',v.ci)}${f('Perfusion Flow',v.flow)}<td></td><td></td></tr></table>`));
+  if (r.diagnosis || r.procedures.length || r.surgeons.length || r.technologists.length || r.oxygenators.length)
+    h.push(sec('Surgery Information', `<table class="g"><tr>${f('Diagnosis',r.diagnosis)}<td></td></tr><tr>${f('Procedure',r.procedures.join(', '))}<td></td></tr><tr>${f('Surgeons',r.surgeons.join(', '))}${f('Technologists',r.technologists.join(', '))}</tr><tr>${f('Oxygenator',r.oxygenators.join(', '))}<td></td></tr></table>`));
+  if (v.lines.length) h.push(sec('Lines & Cannulation', tb([40,20,40], ['Type','Size','Site'], v.lines)));
+  if (v.bypass.length) h.push(sec('Bypass Times', tb([45.5,18.2,18.2,18.1], ['','ON','OFF','Total'], v.bypass)));
+  if (v.cerebral.length) h.push(sec('Cerebral Perfusion', tb(W5, ['',...PF], v.cerebral)));
+  if (v.visceral.length) h.push(sec('Visceral Organ Perfusion', tb(W5, ['',...PF], v.visceral)));
+  if (v.cpType || v.cardio.length) h.push(sec('Cardioplegic Solution', (v.cpType ? `<div class="sub"><i>Type</i><b>${esc(v.cpType)}</b></div>` : '')
+    + (v.cpVol.length ? `<table><tr><td>${v.cpVol.map(x => `<i>${x[0]}</i>${esc(x[1])}`).join('　')}</td></tr></table>` : '') + (v.cardio.length ? tb([28.55,14.29,14.29,14.29,14.29,14.29], ['Perfusion',...PF], v.cardio) : '')));
+  const amt = l => tb([75,25], ['Item','Amount'], l.map(x => [albName(x, ' '), x[1] + ' ' + x[2]]), 'a');
+  if (v.prime.length || v.intake.length) h.push(sec('Prime', (v.prime.length ? amt(v.prime) : '') + (v.intake.length ? '<div class="sub">Fluid Intake</div>' + amt(v.intake) : '')));
+  if (v.urinePre || v.urineDur || v.uf) h.push(sec('Fluid Balance', tb([23,38.5,38.5], ['','Pre CPB','During CPB'], [...(v.urinePre || v.urineDur ? [['Urine Output', v.urinePre.replace('|',' '), v.urineDur.replace('|',' ')]] : []), ...(v.uf ? [['Ultra Filtration', v.uf, '']] : [])])));
+  if (v.drugs.length) h.push(sec('Drug', tb([50,25,25], ['Drug','Time','Dosage'], v.drugs)));
+  if (v.bg.length) h.push(sec('Blood Gas Data', tb(null, BGH().map(x => x === 'Source' ? 'Src' : x), v.bg, 'c bgd')));
+  if (r.comment.trim() || r.commentImages.length || r.signature) h.push(sec('Comments & Signature', (r.comment.trim() ? `<div class="cmt">${esc(r.comment)}</div>` : '')
+    + r.commentImages.map(i => `<img src="${imgSrc(i)}">`).join('') + (r.signature ? `<div class="sig"><i>Signature</i>${esc(r.signature)}</div>` : '')));
+  return `<table class="pg"><thead><tr><td><div class="t1">臺中榮民總醫院&nbsp; 人工心肺機使用記錄表</div><div class="t2">CARDIOPULMONARY BYPASS CHART</div></td></tr></thead><tbody><tr><td>${h.join('')}</td></tr></tbody></table>`;
+}
+const fileBase = r => ('CPB_' + (r.name.trim() || '未命名') + '_' + day(r.date).replace(/-/g, '')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+async function printRecord(r) {
+  const box = document.getElementById('print'), t = document.title;
+  box.innerHTML = printHTML(r);
+  await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+  document.title = fileBase(r);
+  const done = new Promise(res => addEventListener('afterprint', res, {once:true}));
+  window.print();
+  await Promise.race([done, new Promise(res => setTimeout(res, 120000))]);
+  document.title = t; box.innerHTML = '';
+}
+
+/* ---------- 儲存（IndexedDB）---------- */
+let db;
+const openDB = () => new Promise((ok, no) => {
+  const q = indexedDB.open('cpb_chart', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('records', {keyPath:'id'}); q.result.createObjectStore('kv'); };
+  q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+});
+const tx = (store, mode, fn) => new Promise((ok, no) => {
+  const t = db.transaction(store, mode), q = fn(t.objectStore(store));
+  t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
+});
+const putRec = x => tx('records', 'readwrite', s => s.put(x));
+const delRec = id => tx('records', 'readwrite', s => s.delete(id));
+const allRecs = () => tx('records', 'readonly', s => s.getAll());
+const kvGet = k => tx('kv', 'readonly', s => s.get(k));
+const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const chan = 'BroadcastChannel' in window ? new BroadcastChannel('cpb_chart') : null;
+const tabId = uid();
+
+/* ---------- 介面小工具 ---------- */
+const I = {
+  back:'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z', save:'M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z',
+  down:'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z', code:'M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z',
+  pdf:'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM10 7h8v2h-8V7zm0 4h8v2h-8v-2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z',
+  up:'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z', cal:'M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z',
+  clock:'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+  timer:'M15 1H9v2h6V1zm4.03 6.39 1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM13 14h-2V8h2v6z',
+  x:'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z', minus:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z',
+  add:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', addc:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z',
+  del:'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4z',
+  gear:'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  cloud:'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
+  imp:'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-1 10-4-4h3v-3h2v3h3l-4 4z',
+  find:'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  person:'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  list:'M22 7h-9v2h9V7zm0 8h-9v2h9v-2zM5.54 11 2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 11zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 19z',
+  cam:'M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
+  img:'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
+  undo:'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
+  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  warn:'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z', check:'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', drag:'M20 9H4v2h16V9zM4 15h16v-2H4v2z',
+  hist:'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.05 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  eraser:'M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4 4 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zM4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z',
+  arrD:'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z', arrU:'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+};
+const ico = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', I[n]); s.append(p); return s; };
+function el(tag, p, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in p || {}) { const v = p[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
+  e.append(...kids.flat().filter(x => x != null && x !== false)); return e;
+}
+const $ = id => document.getElementById(id);
+const ib = (icon, title, onclick, cls = '') => el('button', {type:'button', class:'ib ' + cls, title, 'aria-label':title, onclick}, ico(icon));
+const btn = (t, onclick, cls = 'text', icon) => el('button', {type:'button', class:'btn ' + cls, onclick}, icon && ico(icon), t);
+
+let snkT;
+function snack(msg, {action, fn, kind = '', ms = 4000} = {}) {
+  const s = $('snk'); clearTimeout(snkT); s.className = kind; s.hidden = false;
+  s.replaceChildren(el('span', {}, msg)); if (action) s.append(el('button', {type:'button', onclick:() => { s.hidden = true; fn(); }}, action));
+  snkT = setTimeout(() => s.hidden = true, action ? 8000 : ms);
+}
+/* 對話框：回傳 Promise，按 Esc 或取消得到 undefined */
+function modal(build, width) {
+  return new Promise(res => {
+    let val; const d = el('dialog', {}); if (width) d.style.width = width + 'px';
+    const close = v => { val = v; d.close(); };
+    d.append(...[build(close, d)].flat()); d.addEventListener('close', () => { d.remove(); res(val); });
+    document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready'));
+  });
+}
+const confirmDlg = (title, text, ok, danger) => modal(c => [el('h3', {}, title), el('div', {style:'white-space:pre-line'}, text), el('div', {class:'ac'}, btn('取消', () => c(false)), btn(ok, () => c(true), danger ? 'fill' : 'fill'))], 420);
+
+/* ---------- 表單元件 ---------- */
+function TF(o) {
+  const i = el('input', {type:'text', placeholder:' ', readOnly:!!(o.ro || o.pick), tabIndex:o.ro ? -1 : 0, autocomplete:'off', spellcheck:false, inputMode:o.num ? 'decimal' : 'text', 'aria-label':o.label || o.aria || ''});
+  i.value = o.get ? o.get() : (o.obj[o.key] ?? '');
+  const b = el('div', {class:'tf' + (o.ro ? ' ro' : '') + (o.pick ? ' pick' : '') + (o.cls ? ' ' + o.cls : '')}, i, o.label && el('label', {}, o.label), o.sfx && el('span', {class:'sfx'}, o.sfx));
+  if (o.icon) { const s = ico(o.icon); s.classList.add('ic'); b.append(s); }
+  if (o.pick) { b.addEventListener('click', o.pick); i.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.pick(); } }); }
+  else if (!o.ro) i.addEventListener('input', () => { o.set ? o.set(i.value) : o.obj[o.key] = i.value; dirty(); o.on && o.on(); });
+  b.inp = i; b.sync = () => { i.value = o.get ? o.get() : (o.obj[o.key] ?? ''); };
+  return b;
+}
+function SEL(o) {
+  const cur = o.obj[o.key] || '', opts = o.opts.slice(); if (cur && !opts.includes(cur)) opts.push(cur);
+  const s = el('select', {'aria-label':o.label || o.aria || '', onchange:() => { o.obj[o.key] = s.value; dirty(); o.on && o.on(); }}, opts.map(x => el('option', {value:x}, x)));
+  s.value = cur;
+  return el('div', {class:'tf fl' + (o.cls ? ' ' + o.cls : '')}, s, o.label && el('label', {}, o.label));
+}
+const nowStr = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function pickTime(cur) {
+  const [h0, m0] = (mins(cur) !== null ? cur : nowStr()).split(':');
+  return modal((close, d) => {
+    const mk = v => el('input', {type:'text', inputMode:'numeric', value:pad(+v), onfocus:e => e.target.select()});
+    const h = mk(h0), m = mk(m0), good = (x, n) => /^\d{1,2}$/.test(x.value) && +x.value < n;
+    const ok = () => { const a = good(h, 24), b = good(m, 60); h.classList.toggle('bad', !a); m.classList.toggle('bad', !b); if (a && b) close(pad(+h.value) + ':' + pad(+m.value)); else (a ? m : h).focus(); };
+    h.addEventListener('input', () => { const t = h.value.replace(/\D/g, ''); h.value = t.slice(0, 2); if (t.length > 2) { m.value = t.slice(2, 4); m.focus(); m.setSelectionRange(9, 9); } else if (t.length === 2 && good(h, 24)) m.focus(); });
+    m.addEventListener('input', () => { m.value = m.value.replace(/\D/g, '').slice(0, 2); });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } if (e.key === ':' && e.target === h) { e.preventDefault(); m.focus(); } });
+    d.addEventListener('ready', () => h.focus());
+    return [el('div', {style:'font-size:14px;margin-bottom:16px'}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', ok))];
+  });
+}
+/* 民國日期滾輪 */
+function pickDate(cur, def) {
+  const [y0, m0, d0] = (cur || def).split('-').map(Number), Y = new Date().getFullYear();
+  return modal((close, d) => {
+    const v = {y:y0, m:m0, d:d0}, foot = el('div', {style:'text-align:center;color:#8a8d94;font-size:14px;margin-top:10px'});
+    const wheel = (key, a, b, lab) => {
+      const u = el('ul', {tabIndex:0}); let t;
+      u.fill = (hi) => { u.replaceChildren(...Array.from({length:hi - a + 1}, (_, i) => el('li', {onclick:e => u.go(a + i, true)}, lab(a + i)))); u.hi = hi; };
+      u.mark = () => [...u.children].forEach((li, i) => li.classList.toggle('on', a + i === v[key]));
+      u.go = (n, smooth) => u.scrollTo({top:(n - a) * 36, behavior:smooth ? 'smooth' : 'instant'});
+      u.addEventListener('scroll', () => { clearTimeout(t); const n = Math.min(u.hi, Math.max(a, a + Math.round(u.scrollTop / 36))); if (n !== v[key]) { v[key] = n; upd(); } });
+      u.addEventListener('keydown', e => { const k = {ArrowUp:-1, ArrowDown:1, PageUp:-10, PageDown:10}[e.key]; if (k) { e.preventDefault(); u.go(Math.min(u.hi, Math.max(a, v[key] + k))); } });
+      u.fill(b); return u;
+    };
+    const roc = y => y > 1911 ? y - 1911 : '前' + (1912 - y);
+    const uy = wheel('y', 1900, Math.max(Y + 1, y0), y => `${y}（${roc(y)}）`), um = wheel('m', 1, 12, x => x), ud = wheel('d', 1, 31, x => x);
+    const upd = () => {
+      const last = new Date(v.y, v.m, 0).getDate(); if (ud.hi !== last) { const keep = Math.min(v.d, last); ud.fill(last); v.d = keep; ud.go(keep); }
+      uy.mark(); um.mark(); ud.mark(); foot.textContent = `民國 ${roc(v.y)} 年 ${pad(v.m)} 月 ${pad(v.d)} 日`;
+    };
+    d.addEventListener('ready', () => { const s = {...v}; uy.go(s.y); um.go(s.m); ud.go(s.d); Object.assign(v, s); upd(); uy.focus(); });
+    return [el('h3', {}, '選擇日期（民國）'), el('div', {class:'wt'}, el('span', {}, '年'), el('span', {}, '月'), el('span', {}, '日')), el('div', {class:'wh'}, uy, um, ud), foot,
+      el('div', {class:'ac'}, btn('取消', () => close()), btn('確定', () => close(`${v.y}-${pad(v.m)}-${pad(v.d)}`), 'fill'))];
+  }, 420);
+}
+/* 多選清單 */
+function pickMulti(title, key, chosen, search) {
+  const sel = [...chosen], extra = chosen.filter(x => !presets[key].includes(x));
+  return modal(close => {
+    const list = el('div', {class:'pl'}), q = el('input', {type:'text', placeholder:' ', autocomplete:'off'});
+    const draw = () => { const f = search ? q.value.trim().toLowerCase() : ''; list.replaceChildren(...[...presets[key], ...extra].filter(x => !f || x.toLowerCase().includes(f)).map(x => el('label', {}, el('span', {}, x), el('input', {type:'checkbox', checked:sel.includes(x), onchange:e => { const i = sel.indexOf(x); if (e.target.checked) { if (i < 0) sel.push(x); } else if (i >= 0) sel.splice(i, 1); }})))); };
+    const add = () => { const x = q.value.trim(); if (!x) return; if (!presets[key].includes(x) && !extra.includes(x)) extra.push(x); if (!sel.includes(x)) sel.push(x); q.value = ''; draw(); list.scrollTop = presets[key].includes(x) ? list.scrollTop : 1e6; };
+    q.addEventListener('input', () => search && draw()); q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    draw();
+    const b = ib('addc', '新增自訂項目', add); b.style.color = '#1e88e5';
+    return [el('h3', {}, title), el('div', {style:'display:flex;gap:6px;align-items:center'}, el('div', {class:'tf', style:'flex:1;background:none'}, q, el('label', {}, search ? '搜尋或輸入自訂項目...' : '輸入自訂項目...')), b), list,
+      el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', () => { if (q.value.trim() && !search) add(); close(sel); }))];
+  }, search ? 560 : 400);
+}
+
+/* ---------- 表單頁 ---------- */
+let R = null, recId = null, saveT = null, pending = false, backupDue = false, sync = [], drawState = null, statusEl;
+const recalc = () => sync.forEach(f => f());
+function setStatus(t, err) { if (statusEl) { statusEl.textContent = t; statusEl.className = 'st' + (err ? ' err' : ''); } }
+function dirty() { pending = backupDue = true; setStatus('儲存中…'); clearTimeout(saveT); saveT = setTimeout(flush, 350); }
+let flushing = Promise.resolve();
+function flush() {
+  clearTimeout(saveT);
+  if (!pending || !R) return flushing;
+  pending = false; const data = {id:recId, rec:structuredClone(R)};
+  return flushing = flushing.then(() => putRec(data)).then(() => { if (!pending) setStatus('已自動儲存 ' + nowStr()); chan && chan.postMessage({t:'saved', id:data.id, tab:tabId}); return true; })
+    .catch(e => { pending = true; console.error(e); setStatus('⚠ 儲存失敗，請立即按「下載」匯出 JSON', true); return false; });
+}
+addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
+addEventListener('beforeunload', e => { if (pending || (drawState && drawState.unsaved())) { flush(); e.preventDefault(); } });
+
+function show(id) { for (const x of ['home','form','settings']) $(x).hidden = x !== id; scrollTo(0, 0); }
+async function openForm(item) {
+  R = item ? normalize(item.rec) : newRecord(); recId = item ? item.id : uid(); pending = backupDue = false; sync = [];
+  renderForm(); show('form');
+  chan && chan.postMessage({t:'open', id:recId, tab:tabId});
+}
+async function closeForm() {
+  if (drawState && drawState.unsaved() && !await confirmDlg('繪圖尚未儲存', '繪圖還沒有存成圖片，離開後會消失。\n要放棄這張繪圖嗎？', '放棄繪圖')) return;
+  if (await flush() === false && !await confirmDlg('儲存失敗', '這筆記錄無法寫入瀏覽器，離開會遺失剛才的修改。\n建議先取消，按「下載」匯出 JSON。', '仍要離開')) return;
+  await backupCurrent(); R = null; drawState = null; await renderHome(); show('home');
+}
+function section(title, build) {
+  const body = el('div', {class:'sb0'}), s = el('section', {class:'sec'}), h = el('button', {type:'button', class:'sh', 'aria-expanded':'true', onclick:() => { const c = s.classList.toggle('cl'); h.setAttribute('aria-expanded', String(!c)); }}, title, ico('up'));
+  const own = []; // 本區塊登記的同步函式，重繪時一併換掉
+  const redraw = () => { sync = sync.filter(f => !own.includes(f)); own.length = 0; const n = sync.length; body.replaceChildren(...[build(redraw)].flat()); own.push(...sync.slice(n)); recalc(); };
+  s.append(h, body); redraw(); return s;
+}
+/* [碼表][時間欄][×] */
+function timeCells(e, key, label, after) {
+  const f = TF({obj:e, key, label, icon:'clock', pick:async () => { const t = await pickTime(e[key]); if (t) put(t); }});
+  const clr = ib('x', '清除時間', () => put(''), 'sm x');
+  const put = t => { e[key] = t; f.sync(); mark(); dirty(); recalc(); after && after(); };
+  const mark = () => { clr.classList.toggle('on', !!e[key]); clr.tabIndex = e[key] ? 0 : -1; }; mark();
+  return [ib('timer', '記錄當前時間', () => put(nowStr()), 'sm'), f, clr];
+}
+function totalCell(e) {
+  const f = TF({ro:true, label:'Total Time', get:() => totalStr(e)}); const w = ico('warn'); w.classList.add('wi'); f.append(w);
+  sync.push(() => { f.sync(); const t = total(e), bad = !!(t && t.warn); f.classList.toggle('warn', bad); f.title = bad ? 'OFF 早於 ON，請確認時間是否正確' : ''; }); return f;
+}
+/* 可增減的列：最後一列刪除時改為清空 */
+function removeBtn(list, i, mk, redraw) {
+  return ib('minus', '刪除', () => { const old = list[i], blank = list.length === 1; list.splice(i, 1, ...(blank ? [mk()] : [])); dirty(); redraw();
+    const has = Object.entries(old).some(([k, v]) => v && !['id','dosageUnit'].includes(k));
+    if (has) snack('已刪除一列', {action:'復原', fn:() => { if (blank) list.splice(0, 1, old); else list.splice(i, 0, old); dirty(); redraw(); }}); }, 'sm red');
+}
+const addLink = (t, fn) => el('button', {type:'button', class:'link', onclick:fn}, ico('add'), t);
+const perfRow = (cls, first, list, i, mk, redraw) => { const e = list[i]; return el('div', {class:'tr ' + cls}, first, ...timeCells(e, 'onTime', 'ON'), ...timeCells(e, 'offTime', 'OFF'), totalCell(e),
+  TF({obj:e, key:'flow', label:'Flow', sfx:'ml/min', num:1}), TF({obj:e, key:'pressure', label:'Pressure', sfx:'mmHg', num:1}), removeBtn(list, i, mk, redraw)); };
+
+function renderForm() {
+  const g = (key, label, o) => TF({obj:R, key, label, ...o});
+  const multi = (key, label, search) => { const f = TF({label, get:() => R[key].join(', '), pick:async () => { const v = await pickMulti(label, key, R[key], search); if (v) { R[key] = v; f.sync(); f.title = v.join('\n'); dirty(); } }}); f.title = R[key].join('\n'); f.classList.add('sel'); f.append(el('span', {style:'margin-right:14px;border:5px solid transparent;border-top-color:#43474e;border-bottom:0'})); return f; };
+  const dateF = (key, label, def) => { const f = TF({label, icon:'cal', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
+  statusEl = el('span', {class:'st'});
+  const bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), el('h2', {}, '人工心肺機使用記錄表'), statusEl,
+    ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
+    ib('down', '匯出 JSON', () => download(fileBase(R) + '.json', JSON.stringify(R, null, 2), 'application/json')),
+    ib('code', '匯出 HTML', () => exportOne('HTML')), el('span', {style:'width:6px'}), btn('Export PDF', () => exportOne('PDF'), 'fill', 'pdf'));
+
+  const patient = section('Patient Information', () => {
+    const ageF = TF({ro:true, label:'Age', get:() => age(R)}), bsaF = TF({ro:true, label:'BSA (M²)', get:() => { const b = bsa(R); return b ? b.toFixed(2) : ''; }});
+    const flow = TF({label:'Perfusion Flow (ml/min)', get:() => flowOf(R), set:v => { R.flowRateCcMinOverride = v; }});
+    flow.inp.addEventListener('blur', () => flow.sync());
+    sync.push(() => { ageF.sync(); bsaF.sync(); if (document.activeElement !== flow.inp) flow.sync(); });
+    const ci = g('flowRatePerM2', 'CI', {on:recalc});
+    const u = el('select', {class:'unit', 'aria-label':'CI 單位', onchange:() => { R.ciUnit = u.value; dirty(); recalc(); }}, el('option', {value:'l/min/m²'}, 'L/min/m²'), el('option', {value:'ml/min/kg'}, 'ml/min/kg'));
+    u.value = isKg(R) ? 'ml/min/kg' : 'l/min/m²'; ci.append(u);
+    return [
+      el('div', {class:'r'}, g('name', 'Name'), g('medicalRecordNo', 'Medical Record No.'), dateF('date', 'Date', () => isoDay(new Date()))),
+      el('div', {class:'r'}, Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick f2'}), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
+      el('div', {class:'r', style:'margin-bottom:0'}, g('weightKg', 'Weight (kg)', {num:1, on:recalc}), g('heightCm', 'Height (cm)', {num:1, on:recalc}), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-']}), ci, flow)];
+  });
+  const surgery = section('Surgery Information', () => [el('div', {class:'r', style:'margin:0 0 7px'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r', style:'margin:0 0 7px'}, multi('procedures', 'Procedure', true)),
+    el('div', {class:'r', style:'margin-bottom:0'}, multi('surgeons', 'Surgeons'), multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
+  const lines = section('Lines & Cannulation', () => {
+    const ck = (k, t) => el('label', {class:'ck'}, el('input', {type:'checkbox', checked:!!R[k], onchange:e => { R[k] = e.target.checked; dirty(); }}), t);
+    const tr = (n, size, ...cks) => el('tr', {}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
+    const szU = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), SEL({obj:R, key:k + 'Unit', opts:['Fr','mm'], cls:'s u', aria:n + ' 單位'})), szF = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), el('small', {}, 'Fr'));
+    return el('table', {class:'ln'}, el('thead', {}, el('tr', {}, el('th', {style:'width:106px;min-width:106px'}, 'Item'), el('th', {style:'width:180px'}, 'Size'), el('th', {}, 'Site'))), el('tbody', {},
+      tr('Arterial Line', szU('arterialLine', 'Arterial Line'), ck('ao','AO'), ck('fa','FA')), tr('Venous Line', szF('venousLine', 'Venous Line'), ck('svc','SVC'), ck('ivc','IVC'), ck('ra','RA'), ck('fv','FV')),
+      tr('SACP', szU('sacpLine', 'SACP'), ck('sacpRcca','RCCA'), ck('sacpLcca','LCCA')), tr('RCP', szF('rcpLine', 'RCP'), ck('rcpSvc','SVC')), tr('Venting', '', ck('ventingLA','LA'), ck('ventingLV','LV')),
+      tr('IABP', '', ck('iabpPreOp','Pre-Op'), ck('iabpPostOp','Post-Op')), tr('ECMO', '', ck('ecmoPreOp','Pre-Op'), ck('ecmoPostOp','Post-Op'))));
+  });
+  const bypass = section('Bypass Times', () => BP.map(([k, n]) => el('div', {class:'tr bt'}, el('span', {class:'nm'}, n), ...timeCells(R[k], 'onTime', 'ON'), ...timeCells(R[k], 'offTime', 'OFF'), totalCell(R[k]))));
+  const cardio = section('Cardioplegic Solution', redraw => {
+    const L = R.cardioplegicEntries, mk = () => newP({perfusion:''}), vol = k => g(k, '', {cls:'s', sfx:'ml', num:1, aria:k});
+    const vols = {Plegisol:() => [el('span', {}, 'HK'), vol('cardioplegicPlegisolHK'), el('span', {}, 'LK'), vol('cardioplegicPlegisolLK')], HTK:() => [vol('cardioplegicHTK')], Blood:() => [vol('cardioplegicBlood')]}[R.cardioplegicType];
+    return [el('div', {class:'ty'}, el('b', {}, 'Type:'), ['Plegisol','HTK','Blood'].map(t => el('button', {type:'button', class:R.cardioplegicType === t ? 'on' : '', 'aria-pressed':String(R.cardioplegicType === t), onclick:() => { R.cardioplegicType = R.cardioplegicType === t ? '' : t; dirty(); redraw(); }}, R.cardioplegicType === t && ico('check'), t))),
+      vols && el('div', {class:'vol'}, vols()), el('hr'),
+      ...L.map((e, i) => perfRow('cx', SEL({obj:e, key:'perfusion', label:'Perfusion', opts:['','Antegrade','Retrograde']}), L, i, mk, redraw)), addLink('Add Cardioplegic', () => { L.push(mk()); dirty(); redraw(); })].filter(Boolean);
+  });
+  const cerebral = section('Cerebral Perfusion', redraw => { const L = R.cerebralPerfusionEntries, mk = () => newP({type:''});
+    return [...L.map((e, i) => perfRow('cb', SEL({obj:e, key:'type', label:'Type', opts:['','SACP','RCP']}), L, i, mk, redraw)), addLink('Add Cerebral Perfusion', () => { L.push(mk()); dirty(); redraw(); })]; });
+  const visceral = section('Visceral Organ Perfusion', redraw => R.visceralOrgans.flatMap(o => [el('div', {class:'on'}, o.name),
+    ...o.times.map((e, i) => perfRow('vo', null, o.times, i, newP, redraw)), addLink('Add ' + o.name, () => { o.times.push(newP()); dirty(); redraw(); })]));
+  const prime = section('Prime', () => {
+    const grid = (p, wb) => el('div', {class:'fi'}, [['LR','L-R','ml'],['NS','N/S','ml'],['Albumin','Albumin','ml'],['Mannitol','Mannitol 20%','ml'],['PackRBC','Pack RBC','unit'],wb && ['WholeBlood','Whole Blood','unit'],['HES','HES','ml']].filter(Boolean).flatMap(([k, n, u]) => {
+      let lab = el('span', {}, n);
+      if (k === 'Albumin') { const s = el('select', {'aria-label':'Albumin 濃度', onchange:() => { R[p + 'AlbuminType'] = s.value; dirty(); }}, ['','20%','25%'].map(x => el('option', {value:x}, x))); s.value = R[p + 'AlbuminType']; lab = el('span', {class:'al'}, n, s); }
+      return [lab, g(p + k, '', {cls:'s', num:1, aria:n}), el('small', {}, u)]; }));
+    return [grid('prime', false), el('hr'), el('h4', {}, 'Fluid Intake'), grid('fi', true)];
+  });
+  const balance = section('Fluid Balance', () => [el('div', {class:'ub'}, el('span', {}, 'Urine Output'),
+    ...[['Pre CPB','urinePreCpb'],['During CPB','urineDuringCpb']].flatMap(([t, k]) => [el('b', {}, t), SEL({obj:R, key:k + 'Color', opts:['','Yellow','Red','Pink'], cls:'c', aria:t + ' 顏色'}), el('small', {}, 'Color'), g(k + 'Ml', '', {cls:'s m', num:1, aria:t + ' ml'}), el('small', {}, 'ml')])),
+    el('div', {class:'ub', style:'margin:0'}, el('span', {}, 'Ultra filtration'), Object.assign(g('ultraFiltration', '', {cls:'s', num:1, aria:'Ultra filtration'}), {style:'width:122px'}), el('small', {}, 'ml'))]);
+  const drug = section('Drug', redraw => { const L = R.antiDrugEntries;
+    return [...L.map((e, i) => el('div', {class:'tr dr'}, TF({obj:e, key:'drug', label:'Drug'}), ...timeCells(e, 'onTime', 'Time'), TF({obj:e, key:'dosage', label:'Dosage', num:1}), SEL({obj:e, key:'dosageUnit', opts:['g','U'], cls:'', aria:'劑量單位'}), removeBtn(L, i, newDrug, redraw))),
+      addLink('Add Drug', () => { L.push(newDrug()); dirty(); redraw(); })]; });
+  const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
+    const rows = L.map((e, i) => { const c = (k, n) => TF({obj:e, key:k, aria:n}); const t = TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); } }});
+      return el('div', {class:'bg'}, t, SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), '/', c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
+    return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); })]; });
+  const comments = section('Comments', () => commentUI());
+
+  const sg = el('div', {class:'sg'}, SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]}));
+  $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(), sg));
+}
+addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => b.classList.toggle('sc', scrollY > 4)), {passive:true});
+
+/* ---------- 註解、圖片、相機、繪圖 ---------- */
+let redrawThumbs = () => {};
+function commentUI() {
+  const ta = el('textarea', {placeholder:'Enter comments...', value:R.comment, 'aria-label':'Comments'}), th = el('div', {class:'th'});
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(62, ta.scrollHeight) + 'px'; };
+  ta.addEventListener('input', () => { R.comment = ta.value; dirty(); fit(); }); setTimeout(fit);
+  redrawThumbs = () => th.replaceChildren(...R.commentImages.map((b, i) => el('figure', {}, el('img', {src:imgSrc(b), alt:'附圖 ' + (i + 1), onclick:() => modal(c => [el('img', {src:imgSrc(b), alt:'', style:'max-width:86vw;max-height:74vh;display:block;background:#fff'}), el('div', {class:'ac'}, btn('關閉', () => c()))])}),
+    ib('x', '刪除圖片', () => { const [old] = R.commentImages.splice(i, 1); dirty(); redrawThumbs(); snack('已刪除圖片', {action:'復原', fn:() => { R.commentImages.splice(i, 0, old); dirty(); redrawThumbs(); }}); })))); redrawThumbs();
+  const file = el('input', {type:'file', accept:'image/*', multiple:true, hidden:true, onchange:async () => { for (const f of file.files) { try { addImage(await shrink(await createImageBitmap(f))); } catch { snack('無法讀取圖片：' + f.name, {kind:'e'}); } } file.value = ''; }});
+  return el('div', {class:'cm'}, ta, th, ib('cam', '拍照', camera, 'c'), ib('img', '選擇圖片', () => file.click(), 'c'), file);
+}
+function addImage(b64) { if (!R) return; R.commentImages.push(b64); dirty(); redrawThumbs(); }
+function shrink(src, max = 1800) {
+  const w = src.width || src.videoWidth, h = src.height || src.videoHeight, k = Math.min(1, max / Math.max(w, h)), c = el('canvas', {width:Math.round(w * k), height:Math.round(h * k)}), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .9).split(',')[1];
+}
+async function camera() {
+  if (!navigator.mediaDevices) return snack('無法開啟相機', {kind:'e'});
+  let stream, cams = [], n = 0; const v = el('video', {autoplay:true, muted:true, playsInline:true, style:'width:640px;max-width:80vw;background:#000;border-radius:8px;display:block'});
+  const stop = () => stream && stream.getTracks().forEach(t => t.stop());
+  const start = async () => { stop(); stream = await navigator.mediaDevices.getUserMedia({video:cams.length ? {deviceId:{exact:cams[n].deviceId}} : {width:{ideal:1920}}}); v.srcObject = stream; };
+  try { await start(); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { stop(); return snack(e.name === 'NotFoundError' ? '找不到相機裝置' : '無法開啟相機（請確認瀏覽器已允許使用相機）', {kind:'e'}); }
+  const shot = await modal(c => [el('h3', {}, '拍照'), v, el('div', {class:'ac'}, cams.length > 1 && btn('切換相機', async () => { n = (n + 1) % cams.length; try { await start(); } catch { snack('無法開啟相機', {kind:'e'}); } }), btn('取消', () => c()), btn('拍照', () => v.videoWidth && c(shrink(v)), 'fill', 'cam'))]);
+  stop(); if (shot) addImage(shot);
+}
+function drawUI() {
+  const cv = el('canvas', {class:'dw', 'aria-label':'繪圖區'}), x = cv.getContext('2d'), S = []; let color = '#000000', size = 2, erase = false, cur = null, saved = true;
+  const cols = ['#000000','#f44336','#2196f3','#4caf50'].map((c, i) => el('button', {type:'button', class:'col' + (i ? '' : ' on'), style:'background:' + c, title:['黑','紅','藍','綠'][i], 'aria-label':'筆色 ' + ['黑','紅','藍','綠'][i], onclick:e => { color = c; erase = false; er.classList.remove('on'); cols.forEach(b => b.classList.toggle('on', b === e.currentTarget)); }}));
+  const er = el('button', {type:'button', class:'er', title:'橡皮擦', 'aria-label':'橡皮擦', onclick:() => { erase = !erase; er.classList.toggle('on', erase); }}, ico('eraser'));
+  const bU = ib('undo', '復原', () => { S.pop(); saved = !S.length; paint(); }), bC = ib('del', '清除畫布', () => { S.length = 0; saved = true; paint(); }), bS = ib('save', '儲存繪圖為圖片', () => { const c = el('canvas', {width:cv.width, height:cv.height}), y = c.getContext('2d'); y.fillStyle = '#fff'; y.fillRect(0, 0, c.width, c.height); y.drawImage(cv, 0, 0); addImage(c.toDataURL('image/png').split(',')[1]); saved = true; paint(); snack('繪圖已加入 Comments'); });
+  const paint = () => { const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(devicePixelRatio || 1, 2); if (!w) return; if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
+    x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.lineCap = x.lineJoin = 'round';
+    for (const s of S) { x.strokeStyle = s.c; x.lineWidth = s.w; x.beginPath(); s.p.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); if (s.p.length === 1) x.lineTo(s.p[0][0] + .1, s.p[0][1]); x.stroke(); }
+    bU.disabled = bC.disabled = !S.length; bS.disabled = !S.length || saved; };
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { if (e.button) return; cv.setPointerCapture(e.pointerId); cur = {c:erase ? '#ffffff' : color, w:erase ? size * 6 + 8 : size, p:[pos(e)]}; S.push(cur); saved = false; paint(); });
+  cv.addEventListener('pointermove', e => { if (cur) { cur.p.push(pos(e)); paint(); } });
+  for (const t of ['pointerup','pointercancel']) cv.addEventListener(t, () => { cur = null; });
+  new ResizeObserver(paint).observe(cv); drawState = {unsaved:() => !saved};
+  return el('div', {}, el('h4', {style:'margin-top:4px'}, 'Drawing'), el('div', {class:'dt'}, cols, er, el('span', {style:'font-size:13px'}, 'Size:'), el('input', {type:'range', min:1, max:20, value:2, 'aria-label':'筆粗', oninput:e => { size = +e.target.value; }}), el('span', {style:'flex:1'}), bU, bC, bS), cv);
+}
+
+/* ---------- 匯出、備份、匯入 ---------- */
+function download(name, data, type) { const u = URL.createObjectURL(new Blob([data], {type:type + ';charset=utf-8'})), a = el('a', {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+async function exportOne(kind) {
+  await flush(); const w = timeWarnings(R), rows = [['病人姓名',R.name || '（未填）'],['病歷號',R.medicalRecordNo || '（未填）'],['手術日期',day(R.date)],['診斷',R.diagnosis || '（未填）'],['術式',R.procedures.join(', ') || '（未填）']];
+  if (total(R.completeBypass)) rows.push(['完全體外循環時間', totalStr(R.completeBypass)]); if (total(R.aorticCrossClamping)) rows.push(['主動脈阻斷時間', totalStr(R.aorticCrossClamping)]);
+  const ok = await modal(c => [el('h3', {}, ico('pdf'), `匯出 ${kind} 確認`), el('div', {class:'kv'}, rows.flatMap(([a, b]) => [el('span', {}, a), el('div', {}, b)])),
+    w.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '時間警告'), w.map(t => el('div', {}, '• ' + t))) : '', el('div', {class:'ac'}, btn('取消', () => c()), btn('確認匯出 ' + kind, () => c(true), 'fill'))], 450);
+  if (!ok) return;
+  if (kind === 'HTML') { download(fileBase(R) + '.html', reportHTML(R), 'text/html'); snack('已匯出 ' + fileBase(R) + '.html'); } else await printRecord(R);
+}
+const canDir = 'showDirectoryPicker' in window;
+async function dirHandle(ask) {
+  const h = await kvGet('backupDir').catch(() => null); if (!h) return null;
+  try { let p = await h.queryPermission({mode:'readwrite'}); if (p !== 'granted' && ask) p = await h.requestPermission({mode:'readwrite'}); if (p !== 'granted') return null; for await (const _ of h.keys()) break; return h; }
+  catch (e) { if (e.name === 'NotFoundError') snack('備份資料夾不存在，請重新設定', {kind:'w'}); return null; }
+}
+async function writeFile(dir, name, data) { const f = await (await dir.getFileHandle(name, {create:true})).createWritable(); await f.write(data); await f.close(); }
+async function backupCurrent() {
+  if (!backupDue || !R) return false;
+  const rec = structuredClone(R), id = recId;
+  try { const d = await dirHandle(true); if (!d) return false; await writeFile(d, `${fileBase(rec)}_${id.slice(-6)}.json`, JSON.stringify(rec, null, 2)); backupDue = false; return true; }
+  catch (e) { console.error(e); snack('記錄已存在瀏覽器，但寫入備份資料夾失敗：' + e.message, {kind:'w', ms:7000}); return false; }
+}
+async function chooseDir() { try { const h = await showDirectoryPicker({id:'cpbbackup', mode:'readwrite'}); await kvSet('backupDir', h); snack('備份資料夾：' + h.name); return h; } catch (e) { if (e.name !== 'AbortError') snack('無法使用該資料夾：' + e.message, {kind:'e'}); else snack('未選擇資料夾', {kind:'w'}); return null; } }
+async function backupDialog() {
+  const h = canDir ? await kvGet('backupDir') : null, live = items.filter(x => !x.rec.deletedAt);
+  const act = await modal(c => [el('h3', {}, '備份'), el('div', {style:'font-size:15px;line-height:1.7'},
+      '記錄存在這台電腦的這個瀏覽器裡。清除瀏覽器資料或換電腦時記錄會不見，請設定備份資料夾，或定期下載備份。',
+      el('div', {style:'margin-top:10px;font-weight:600'}, !canDir ? '這個瀏覽器不支援備份資料夾，請改用 Chrome 或 Edge，或使用下載備份。' : h ? '備份資料夾：' + h.name : '尚未設定備份資料夾')),
+    el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('關閉', () => c()), btn('下載全部記錄（JSON）', () => c('all')), canDir && btn(h ? '更換備份資料夾' : '選擇備份資料夾', () => c('dir'), 'fill'))], 560);
+  if (act === 'all') { if (!live.length) return snack('尚無記錄'); download(`CPB_全部備份_${isoDay(new Date()).replace(/-/g, '')}.json`, JSON.stringify(live.map(x => x.rec), null, 2), 'application/json'); }
+  if (act === 'dir') { const d = await chooseDir(); if (d) { try { for (const x of live) await writeFile(d, `${fileBase(x.rec)}_${x.id.slice(-6)}.json`, JSON.stringify(x.rec, null, 2)); snack(`已備份 ${live.length} 筆記錄到「${d.name}」，之後離開表單時會自動備份`); } catch (e) { snack('備份失敗：' + e.message, {kind:'e'}); } } }
+}
+/* 可讀：單筆 JSON、多筆陣列、原程式的 shared_preferences.json（含預設清單） */
+function parseImport(text) {
+  const j = JSON.parse(text.replace(/^\uFEFF/, '')); let list = null;
+  if (Array.isArray(j)) list = j; else if (j && typeof j === 'object') { const k = Object.keys(j).find(x => /cpb_records$/.test(x)); if (k) list = typeof j[k] === 'string' ? JSON.parse(j[k]) : j[k]; else if ('medicalRecordNo' in j || 'monitoringData' in j) list = [j]; }
+  if (!Array.isArray(list) || !list.length || !list.every(r => r && typeof r === 'object' && ('medicalRecordNo' in r || 'name' in r))) throw new Error('檔案格式錯誤');
+  return list.map(normalize);
+}
+async function importFiles(files) {
+  let ok = 0, dup = 0; const bad = [], strip = r => { const c = normalize(r); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); }, seen = new Set((await allRecs()).map(x => strip(x.rec)));
+  for (const f of files) { try { for (const r of parseImport(await f.text())) { const k = strip(r); if (seen.has(k)) { dup++; continue; } seen.add(k); await putRec({id:uid(), rec:r}); ok++; } } catch (e) { console.error(e); bad.push(f.name); } }
+  await renderHome();
+  if (bad.length) snack(`匯入失敗：檔案格式錯誤（${bad.join('、')}）` + (ok ? `；其他 ${ok} 筆已匯入` : ''), {kind:'e', ms:8000}); else snack(`匯入成功：${ok} 筆` + (dup ? `，略過重複 ${dup} 筆` : ''));
+}
+
+/* ---------- 清單頁 ---------- */
+let items = [], query = '', sortKey = 'date', sortDir = -1, range = null, multiSel = null;
+const COLS = [['name','姓名',16.5],['medicalRecordNo','病歷號',11],['date','日期',12.5],['diagnosis','診斷',39],['surgeons','手術醫師',16]];
+const cell = (r, k) => k === 'date' ? day(r.date) : k === 'surgeons' ? r.surgeons.join(', ') : r[k];
+function filtered() {
+  const q = query.trim().toLowerCase();
+  return items.filter(({rec:r}) => !r.deletedAt && (!q || [r.name, r.medicalRecordNo, r.diagnosis].some(x => x.toLowerCase().includes(q))) && (!range || (day(r.date) >= range[0] && day(r.date) <= range[1])))
+    .sort((a, b) => cell(a.rec, sortKey).localeCompare(cell(b.rec, sortKey), 'zh-Hant') * sortDir);
+}
+async function renderHome() {
+  items = (await allRecs()).map(x => ({id:x.id, rec:normalize(x.rec)}));
+  const old = items.filter(x => x.rec.deletedAt && Date.now() - new Date(x.rec.deletedAt) > 30 * 864e5); for (const x of old) await delRec(x.id); items = items.filter(x => !old.includes(x));
+  drawHome();
+}
+function drawHome() {
+  const live = items.filter(x => !x.rec.deletedAt).length, trash = items.length - live;
+  const file = el('input', {type:'file', accept:'.json,application/json', multiple:true, hidden:true, onchange:() => importFiles([...file.files])});
+  const q = el('input', {type:'text', placeholder:'搜尋病患姓名、病歷號、診斷...', value:query, 'aria-label':'搜尋', autocomplete:'off', oninput:() => { query = q.value; body(); }});
+  const tb = el('tbody'), host = el('div'), fabs = el('div', {class:'fabs'});
+  const table = el('table', {class:'lst'}, el('colgroup', {}, COLS.map(c => el('col', {style:`width:${c[2]}%`})), el('col', {style:'width:5%'})), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } drawHome(); }}, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'), t)), el('th', {style:'cursor:default'}))), tb);
+  const body = () => {
+    const L = filtered();
+    tb.replaceChildren(...L.map(x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
+      return el('tr', {class:on ? 'sel' : '', tabIndex:0, onclick:go, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) go(); }}, COLS.map(([k], i) => el('td', {class:i ? '' : 'nm', title:cell(r, k)}, !i && (multiSel ? el('input', {type:'checkbox', checked:on, tabIndex:-1, style:'pointer-events:none'}) : ico('person')), cell(r, k) || (i ? '' : '未命名'))),
+        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))); }));
+    host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
+    const n = multiSel ? multiSel.size : 0, chosen = () => items.filter(x => multiSel.has(x.id)), F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
+    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？`, '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) await printRecord(x.rec); }, !n)]
+      : [F('','list','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
+  };
+  $('home').replaceChildren(
+    el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : ''), file),
+    el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; drawHome(); }, 'sm')),
+    host, fabs);
+  body();
+}
+async function pickRange() {
+  const v = await modal((c, d) => { const a = el('input', {type:'date', value:range ? range[0] : ''}), b = el('input', {type:'date', value:range ? range[1] : ''}); const st = 'height:42px;border:1px solid #73777f;border-radius:5px;padding:0 10px;background:none';
+    a.style = b.style = st; return [el('h3', {}, '選擇日期範圍'), el('div', {style:'display:flex;align-items:center;gap:10px'}, a, '～', b), el('div', {class:'ac'}, btn('取消', () => c()), btn('確定', () => { let x = a.value || '0000-01-01', y = b.value || '9999-12-31'; if (!a.value && !b.value) return c('clear'); if (x > y) [x, y] = [y, x]; c([x, y]); }, 'fill'))]; });
+  if (v) { range = v === 'clear' ? null : v; drawHome(); }
+}
+async function trashItems(list) {
+  const n = new Date(), at = new Date(n - n.getTimezoneOffset() * 6e4).toISOString().replace('Z', ''); for (const x of list) { x.rec.deletedAt = at; await putRec({id:x.id, rec:x.rec}); } drawHome();
+  snack('已移至垃圾桶，30 天內可復原', {action:'復原', fn:async () => { for (const x of list) { x.rec.deletedAt = null; await putRec({id:x.id, rec:x.rec}); } renderHome(); }});
+}
+async function trashDialog() {
+  await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。`, '永久刪除全部')) { for (const x of t) await delRec(x.id); items = items.filter(x => !t.includes(x)); draw(); drawHome(); } }, 'text danger');
+    const del = () => items.filter(x => x.rec.deletedAt);
+    const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt)) / 864e5))} 天`)),
+      btn('復原', async () => { r.deletedAt = null; await putRec({id:x.id, rec:r}); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。`, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
+    draw(); return [el('h3', {style:'margin-bottom:4px'}, '垃圾桶'), el('div', {style:'font-size:13px;color:#8a8d94;margin-bottom:8px'}, '以下記錄將在 30 天後永久刪除'), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
+}
+async function batchHTML(list) {
+  if (canDir) {
+    let d = await dirHandle(true);
+    if (!d) { if (!await confirmDlg('設定自動備份資料夾', '請先設定備份資料夾，HTML 檔案將儲存到該資料夾。', '立即設定')) return; d = await chooseDir(); if (!d) return; }
+    try { const used = {}; for (const x of list) { const b = fileBase(x.rec), n = used[b] = (used[b] || 0) + 1; await writeFile(d, b + (n > 1 ? `_${n}` : '') + '.html', reportHTML(x.rec)); } snack(`已匯出 ${list.length} 個 HTML 檔案至備份資料夾`); multiSel = null; drawHome(); } catch (e) { snack('儲存檔案失敗: ' + e.message, {kind:'e'}); }
+  } else { for (const x of list) { download(fileBase(x.rec) + '.html', reportHTML(x.rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } multiSel = null; drawHome(); }
+}
+
+/* ---------- 設定頁 ---------- */
+function openSettings() {
+  const work = structuredClone(presets), G = [['surgeons','外科醫師 Surgeons'],['technologists','體外循環技師 Technologists'],['oxygenators','氧合器 Oxygenators'],['procedures','手術項目 Procedures']];
+  const save = async () => { try { await kvSet('presets', work); presets = work; snack('已儲存'); drawHome(); show('home'); } catch (e) { snack('儲存失敗：' + e.message, {kind:'e'}); } };
+  const leave = async () => { if (JSON.stringify(work) !== JSON.stringify(presets) && !await confirmDlg('尚未儲存', '清單的修改還沒有儲存，要放棄嗎？', '放棄修改')) return; show('home'); };
+  const card = ([k, t]) => { const c = el('div', {class:'card'}); let from = null;
+    const draw = () => { const q = el('input', {type:'text', placeholder:' ', autocomplete:'off'}), add = () => { const v = q.value.trim(); if (!v) return; if (work[k].includes(v)) return snack('清單中已有此項目', {kind:'w'}); work[k].push(v); draw(); c.querySelector('.ad input').focus(); }; q.addEventListener('keydown', e => e.key === 'Enter' && add());
+      c.replaceChildren(el('header', {}, t, el('button', {type:'button', class:'link', onclick:async () => { if (await confirmDlg('恢復預設值', '確定要恢復為原始預設清單嗎？', '確定')) { work[k] = [...DEFAULTS[k]]; draw(); } }}, ico('hist'), '恢復預設')),
+        ...work[k].map((x, i) => { const h = el('span', {class:'hd', draggable:true, title:'拖曳排序', style:'flex:none'}, ico('drag')); const row = el('div', {class:'it'}, el('span', {}, x), ib('edit', '編輯', async () => { const v = await modal((cl, d) => { const n = el('input', {type:'text', placeholder:' ', value:x}); n.addEventListener('keydown', e => e.key === 'Enter' && n.value.trim() && cl(n.value.trim())); return [el('h3', {}, '編輯項目'), el('div', {class:'tf', style:'background:none'}, n), el('div', {class:'ac'}, btn('取消', () => cl()), btn('確定', () => n.value.trim() && cl(n.value.trim()), 'fill'))]; }, 480); if (v) { work[k][i] = v; draw(); } }, 'sm'), ib('minus', '刪除', () => { work[k].splice(i, 1); draw(); }, 'sm red'), h);
+          h.addEventListener('dragstart', e => { from = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x); }); row.addEventListener('dragover', e => { if (from !== null) { e.preventDefault(); row.classList.add('ov'); } }); row.addEventListener('dragleave', () => row.classList.remove('ov')); row.addEventListener('drop', e => { e.preventDefault(); if (from === null) return; const [m] = work[k].splice(from, 1); work[k].splice(from < i ? i - 1 : i, 0, m); from = null; draw(); }); h.addEventListener('dragend', () => { from = null; }); return row; }),
+        el('div', {class:'ad'}, el('div', {class:'tf', style:'background:none'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
+    draw(); return c; };
+  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定 — 預設清單'), ib('save', '儲存', save)), ...G.map(card), el('div', {style:'padding:0 12px 24px'}, el('button', {type:'button', class:'btn text', style:'width:100%;justify-content:center;border:1px solid #73777f', onclick:save}, ico('check'), '儲存並返回')));
+  show('settings');
+}
+
+/* ---------- 啟動 ---------- */
+if (chan) chan.onmessage = ({data:m}) => {
+  if (m.tab === tabId) return;
+  if (m.t === 'saved' && !$('home').hidden && !multiSel && !document.querySelector('dialog')) renderHome();
+  if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
+  if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
+};
+(async () => {
+  try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); }
+  catch (e) { console.error(e); $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '無法開啟資料庫'), '請確認不是無痕模式，並使用 Chrome 或 Edge 開啟。（' + e.message + '）')); }
+})();
+</script>
+</body>
+</html>
