@@ -1426,7 +1426,12 @@ if (chan) chan.onmessage = ({data:m}) => {
   if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };
-if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('離線開啟功能未啟用', e));
+/* 背景先下載照片辨識程式（約 7 MB，只下載一次），之後斷網也能用；手機開省流量模式時不預先下載 */
+async function preOCR() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  try { const c = await caches.open('cpb-chart-page'); for (const f of ['gas.js','tesseract.min.js','worker.min.js','digits-1.bin','eng.traineddata.gz','tesseract-core-simd-lstm.wasm.js']) { const u = new URL('ocr/' + f, document.baseURI).pathname; if (f === 'gas.js' || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } } catch (e) { console.warn('辨識程式稍後再下載', e); }
+}
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(preOCR, 6000)).catch(e => console.warn('離線開啟功能未啟用', e));
 (async () => {
   try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); Cloud.start(); }
   catch (e) { console.error(e); $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '無法開啟資料庫'), '請確認不是無痕模式，並使用 Chrome 或 Edge 開啟。（' + e.message + '）')); }

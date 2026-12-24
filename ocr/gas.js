@@ -7,14 +7,45 @@ const GasOCR = (() => {
   const NEED = {HB:'hgb', HCT:'hct', PCO2:'pco2', PH:'ph', PO2:'po2', SO2:'svO2', CA:'ca2', K:'k', LAC:'lac', NA:'na', HCO3:'hco3'}, DEC = {PH:3, CA:2, K:2, HCT:0};
   const UNIT = {HB:'g', PCO2:'hg', PO2:'hg', CA:'mol', CL:'mol', GLU:'mg', K:'mol', LAC:'mol', MG:'mol', NA:'mol', A:'hg', BEB:'mol', BEECF:'mol', HCO3:'mol', PF:'hg', SBC:'mol'};
   const W = 900, RH = 104, XL = 308 / W, XU = 877 / W;
-  let sched = null, main = null;
+  let sched = null, main = null, net = null;
+  /* --- 專門看血氣數字的小型模型（卷積網路 + CTC），與 Tesseract 互相核對 --- */
+  const NH = 48, NW = 140, CH = '0123456789.-', LAYERS = [[3,3,1,16],[3,3,16,32],[3,3,32,48],[3,3,48,64],[3,3,64,80],[1,5,80,80],[1,3,80,13]], POOL = [[2,2],[2,1],[2,1],[2,1]];
+  async function loadNet() {
+    const r = await fetch(BASE + 'digits-1.bin'); if (!r.ok) throw new Error('辨識程式下載失敗，請確認網路'); const dv = new DataView(await r.arrayBuffer()); let o = 0;
+    const take = n => { const k = dv.getFloat32(o, true); o += 4; const a = new Float32Array(n); for (let i = 0; i < n; i++, o += 2) a[i] = dv.getInt16(o, true) * k; return a; };
+    net = LAYERS.map(s => ({s, w:take(s[0] * s[1] * s[2] * s[3]), b:take(s[3])}));
+  }
+  function forward(x) { // x: NH×NW，回傳每個橫向位置的機率
+    let h = NH, w = NW, d = x;
+    net.forEach(({s:[kh, kw, ci, co], w:K, b}, L) => {
+      const py = L < 4 ? 1 : 0, px = L < 4 ? 1 : kw >> 1, H = h + 2 * py - kh + 1, o = new Float32Array(co * H * w);
+      for (let c = 0; c < co; c++) { const oc = c * H * w; o.fill(b[c], oc, oc + H * w);
+        for (let i = 0; i < ci; i++) for (let ky = 0; ky < kh; ky++) for (let kx = 0; kx < kw; kx++) { const v = K[((ky * kw + kx) * ci + i) * co + c], dx = kx - px, x0 = Math.max(0, -dx), x1 = Math.min(w, w - dx);
+          for (let y = 0; y < H; y++) { const sy = y + ky - py; if (sy < 0 || sy >= h) continue; const a = i * h * w + sy * w + dx, q = oc + y * w; for (let X = x0; X < x1; X++) o[q + X] += v * d[a + X]; } } }
+      if (L < 6) for (let i = 0; i < o.length; i++) if (o[i] < 0) o[i] = 0;
+      h = H; d = o;
+      if (POOL[L]) { const [a, e] = POOL[L], h2 = h / a | 0, w2 = w / e | 0, p = new Float32Array(co * h2 * w2); for (let c = 0; c < co; c++) for (let y = 0; y < h2; y++) for (let X = 0; X < w2; X++) { let m = -Infinity; for (let j = 0; j < a; j++) for (let k = 0; k < e; k++) m = Math.max(m, d[c * h * w + (y * a + j) * w + X * e + k]); p[c * h2 * w2 + y * w2 + X] = m; } d = p; h = h2; w = w2; }
+    });
+    let text = '', prev = 0; const lp = [], ids = [];
+    for (let X = 0; X < w; X++) { let m = 0, z = 0; for (let c = 0; c < 13; c++) if (d[c * w + X] > d[m * w + X]) m = c; for (let c = 0; c < 13; c++) z += Math.exp(d[c * w + X] - d[m * w + X]); lp.push(Array.from({length:13}, (_, c) => Math.exp(d[c * w + X] - d[m * w + X]) / z)); if (m && m !== prev) { text += CH[m - 1]; ids.push(m); } prev = m; }
+    /* 把握程度：所有能組成這串數字的對齊方式的機率總和（CTC 前向演算法） */
+    const L = [0, ...ids.flatMap(c => [c, 0])]; let a = L.map((c, i) => i < 2 ? lp[0][c] : 0);
+    for (let X = 1; X < w; X++) a = L.map((c, i) => (a[i] + (i ? a[i - 1] : 0) + (i > 1 && c && c !== L[i - 2] ? a[i - 2] : 0)) * lp[X][c]);
+    const conf = a.at(-1) + (a.length > 1 ? a.at(-2) : 0);
+    return {text, conf};
+  }
+  function look(raw) { // 縮成模型的大小，背景 0、筆畫 1
+    const o = new Float32Array(NH * NW), fx = raw.w / NW, fy = raw.h / NH;
+    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) { let s = 0, n = 0; for (let j = y * fy | 0; j < Math.min(raw.h, Math.ceil((y + 1) * fy)); j++) for (let i = x * fx | 0; i < Math.min(raw.w, Math.ceil((x + 1) * fx)); i++) { s += raw.d[j * raw.w + i]; n++; } o[y * NW + x] = s / n; }
+    const q = o.slice().sort(), bg = q[q.length >> 1], k = Math.max(bg - q[q.length * .015 | 0], 8); for (let i = 0; i < o.length; i++) o[i] = Math.max(-.5, Math.min(1.3, (bg - o[i]) / k)); return forward(o);
+  }
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('辨識程式下載失敗，請確認網路')); }; document.head.append(s); });
   async function start() {
     if (sched) return;
     if (!window.Tesseract) await script(BASE + 'tesseract.min.js');
     const mk = async p => { const w = await Tesseract.createWorker('eng', 1, {workerPath:BASE + 'worker.min.js', corePath:BASE + 'tesseract-core-simd-lstm.wasm.js', langPath:BASE, workerBlobURL:false, cacheMethod:'none'}); await w.setParameters(p); return w; };
     const digits = {tessedit_pageseg_mode:'7', tessedit_char_whitelist:'0123456789.-'}, s = Tesseract.createScheduler();
-    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits)]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
+    const [m, a, b] = await Promise.all([mk({tessedit_pageseg_mode:'11'}), mk(digits), mk(digits), net || loadNet()]); s.addWorker(a); s.addWorker(b); main = m; sched = s;
   }
   async function stop() { const s = sched, m = main; sched = main = null; if (s) await s.terminate(); if (m) await m.terminate(); }
 
@@ -68,16 +99,38 @@ const GasOCR = (() => {
       for (const a of pts) for (const b of pts) { if (b.v - a.v < 3) continue; const sy = (b.y - a.y) / (b.v - a.v), sx = (b.x - a.x) / (b.v - a.v); if (sy < 6 || Math.abs(sx) > sy * .6) continue; const inl = pts.filter(p => Math.abs(a.y + (p.v - a.v) * sy - p.y) < sy * .4 && Math.abs(a.x + (p.v - a.v) * sx - p.x) < sy * .9); if (!best || inl.length > best.inl.length) best = {inl, sy, sx, a}; }
       if (!best || best.inl.length < 4) continue;
       const {sy, sx, a} = best, U = words.map(w => ({...w, u:unit(w.text)})).filter(w => w.u && w.x1 > a.x + sy * 2 && w.x1 < a.x + sy * 11);
-      let bs = null;
-      for (let s = -.3; s <= .3; s += .01) { const m = [], seen = new Set(); for (const w of U) { const dx = w.x1 - (a.x + (w.y - a.y) / sy * sx), v = a.v + (w.y - s * dx - a.y) / sy, r = Math.floor(v), k = ROWS[r]; if (k && UNIT[k] === w.u && Math.abs(v - r - .5) < .35) { m.push({v:r + .5, x:w.x1, y:w.y, dx, e:Math.abs(v - r - .5)}); seen.add(r); } }
-        const sc = seen.size - m.reduce((t, q) => t + q.e, 0) * .5 - Math.abs(s); if (!bs || sc > bs.sc) bs = {sc, m}; }
-      if (!bs || bs.m.length < 3) continue;
-      const md = bs.m.map(q => q.dx).sort((p, q) => p - q)[bs.m.length >> 1], um = bs.m.filter(q => Math.abs(q.dx - md) < sy * 1.2); if (um.length < 3) continue;
-      let P = [...best.inl.map(p => [XL, p.v, p.x, p.y]), ...um.map(p => [XU, p.v, p.x, p.y])], f = fit(P, g.w); if (!f) continue;
-      for (let i = 0; i < 3; i++) { const Q = P.filter(([u, v, x, y]) => { const [X, Y] = f(u, v); return Math.abs(Y - y) < sy * .22 && Math.abs(X - x) < sy * .5; }); if (Q.length < 6 || Q.length === P.length) break; P = Q; f = fit(P, g.w); }
-      if (f) out.push({f, sy, x:a.x, n:P.length});
+      const cand = [];
+      for (let s = -.36; s <= .36; s += .01) { const m = [], seen = new Set(); for (const w of U) { const dx = w.x1 - (a.x + (w.y - a.y) / sy * sx), v = a.v + (w.y - s * dx - a.y) / sy, r = Math.floor(v), k = ROWS[r]; if (k && UNIT[k] === w.u && Math.abs(v - r - .5) < .35) { m.push({v:r + .5, x:w.x1, y:w.y, dx, e:Math.abs(v - r - .5)}); seen.add(r); } }
+        cand.push({s, m, sc:seen.size - m.reduce((t, q) => t + q.e, 0) / Math.max(1, m.length) * 4 - Math.abs(s)}); }
+      cand.sort((p, q) => q.sc - p.sc); const pick = []; for (const c of cand) if (c.m.length >= 3 && pick.length < 5 && pick.every(q => Math.abs(q.s - c.s) > .035)) pick.push(c);
+      let top = null;
+      for (const bs of pick) {
+        const md = bs.m.map(q => q.dx).sort((p, q) => p - q)[bs.m.length >> 1], um = bs.m.filter(q => Math.abs(q.dx - md) < sy * 1.2); if (um.length < 3) continue;
+        let P = [...best.inl.map(p => [XL, p.v, p.x, p.y]), ...um.map(p => [XU, p.v, p.x, p.y])], f = fit(P, g.w); if (!f) continue;
+        for (let i = 0; i < 3; i++) { const Q = P.filter(([u, v, x, y]) => { const [X, Y] = f(u, v); return Math.abs(Y - y) < sy * .22 && Math.abs(X - x) < sy * .5; }); if (Q.length < 6 || Q.length === P.length) break; P = Q; f = fit(P, g.w); }
+        if (!f) continue; const h = rows(g, f), n = new Set(P.map(q => q[0] + '/' + q[1])).size, q = h.score + n * .02; if (!top || q > top.q) top = {f:h, sy, x:a.x, n, q, score:h.score};
+      }
+      if (top) out.push(top);
     }
     return out.sort((p, q) => p.x - q.x);
+  }
+
+  /* 沿著實際的橫線微調每一列的位置（螢幕有弧度、鏡頭有變形時，單純投影會越往下越偏）。
+     左右兩段各自追蹤：找一條平滑的偏移曲線，讓每一列的分界都落在橫線上。 */
+  function rows(g, f, again = true) {
+    let total = 0; const N = 25, S = 50, off = [[.375, .64], [.68, .95]].map(([u0, u1]) => {
+      const w = 60, V0 = -.6, h = Math.round((N + 1.2) * S), a = new Float32Array(w * h), line = new Float32Array(h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [px, py] = f(u0 + (u1 - u0) * x / w, V0 + y / S), X = Math.max(0, Math.min(g.w - 1.001, px)), Y = Math.max(0, Math.min(g.h - 1.001, py)), i = X | 0, j = Y | 0, p = X - i, q = Y - j, k = j * g.w + i; a[y * w + x] = py < 0 || py > g.h - 1 ? 0 : (g.d[k] * (1 - p) + g.d[k + 1] * p) * (1 - q) + (g.d[k + g.w] * (1 - p) + g.d[k + g.w + 1] * p) * q; }
+      const t = new Float32Array(w);
+      for (let y = 6; y < h - 6; y++) { for (let x = 0; x < w; x++) { let m = 255; for (let d = -1; d <= 1; d++) m = Math.min(m, a[(y + d) * w + x]); const r = Math.min(a[(y - 6) * w + x], a[(y + 6) * w + x]); t[x] = r > 1 ? (r - m) / r : 0; } line[y] = Math.max(0, Math.min(.35, t.slice().sort()[w * .35 | 0])); }
+      const D = 41, M = 20, at = (r, d) => line[Math.round((r + (d - M) * .02 - V0) * S)] || 0; let c = Array.from({length:D}, (_, d) => -Math.abs(d - M) * .004), back = [];
+      for (let r = 0; r < N; r++) { const n = [], b = []; for (let d = 0; d < D; d++) { let m = -1e9, k = d; for (let e = Math.max(0, d - 6); e <= Math.min(D - 1, d + 6); e++) { const v = c[e] - (d - e) ** 2 * .004; if (v > m) { m = v; k = e; } } n.push(m + at(r, d)); b.push(k); } c = n; back.push(b); }
+      total += Math.max(...c); let d = c.indexOf(Math.max(...c)); const o = []; for (let r = N - 1; r >= 0; r--) { o[r] = (d - M) * .02; d = back[r][d]; } return o;
+    });
+    const at = (o, v) => { const r = Math.max(0, Math.min(N - 1.001, v)), i = r | 0; return o[i] + (o[i + 1] - o[i]) * (r - i); };
+    /* 第一次先用追蹤到的格線重算投影，再追蹤一次，斜拍時更準 */
+    if (again) { const P = []; for (let r = 1; r < 24; r++) off.forEach((o, i) => { const u = i ? .815 : .5075; P.push([u, r, ...f(u, r + o[r])]); for (const q of [i ? .95 : .375]) P.push([q, r, ...f(q, r + o[r])]); }); const h = fit(P, g.w); if (h) return rows(g, h, false); }
+    return Object.assign((u, v) => { const t = Math.max(-1.6, Math.min(1.6, (u - .5075) / .3075)); return f(u, v + at(off[0], v) * (1 - t) + at(off[1], v) * t); }, {score:total});
   }
 
   /* 單格的對比拉開：背景取中位數、筆畫取最暗的 1.5% */
@@ -106,10 +159,13 @@ const GasOCR = (() => {
     /* 三種不同的處理方式各讀一次，三次相同才算數 */
     const R = await Promise.all([[a, .45], [b, .7], [e, .55]].map(async ([m, q]) => { const {data} = await sched.addJob('recognize', toCanvas(m, 27, q)), t = data.text.replace(/\s/g, ''), d = t.replace(/\D/g, ''), dot = /\.(\d+)$/.exec(t); if (dot && dot[1].length !== D) odd = true;
       return d.length > D && d.length < 6 ? String(+d.slice(0, d.length - D)) + (D ? '.' + d.slice(-D) : '') : ''; }));
-    const n = {}; R.forEach(x => { if (x) n[x] = (n[x] || 0) + 1; }); const v = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
-    if (a.count > v.replace('.', '').length) odd = true; // 看得到的字比讀出來的多
-    return {v, sure:n[v] === 3 && !odd, img:toCanvas(warp(g, f, 0, .97, r - .02, r + 1.02), 0, .34).toDataURL('image/jpeg', .85)};
+    const n = {}; R.forEach(x => { if (x) n[x] = (n[x] || 0) + 1; }); const tv = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+    if (a.count > tv.replace('.', '').length) odd = true; // 看得到的字比讀出來的多
+    const nn = look(warp(g, f, .365, .69, r, r + 1)), okay = (D ? new RegExp(`^\\d{1,3}\\.\\d{${D}}$`) : /^\d{2,3}$/).test(nn.text), v = okay ? nn.text : tv, sure = okay && judge(nn, n, tv, odd);
+    return {v, sure, dbg:[nn.text, nn.conf, R.join('/'), odd], img:toCanvas(warp(g, f, 0, .97, r - .02, r + 1.02), 0, .34).toDataURL('image/jpeg', .85)};
   }
+  /* 模型與 Tesseract 要互相支持才算準 */
+const judge = (nn, n, tv, odd) => tv && n[tv] >= 2 && tv !== nn.text ? false : n[nn.text] ? nn.conf > .9 : nn.conf > .99;
   /* 項目間的關係：血比容約為血紅素三倍；pH、PCO2、HCO3 需符合酸鹼公式 */
   function cross(o) {
     const n = k => o[k] && o[k].v ? +o[k].v : null, bad = (ks, why) => ks.forEach(k => { if (o[k]) { o[k].sure = false; o[k].why = why; } });
@@ -119,19 +175,44 @@ const GasOCR = (() => {
   }
   async function read(src, say = () => {}) {
     say('準備辨識程式（第一次需要下載，約 7 MB）…'); await start();
-    say('尋找表格…'); let found = [], g = gray(src, 2600);
-    for (const [r, R] of [[1, 24], [2, 40], [0, 24]]) { const {data} = await main.recognize(toCanvas(norm(g, r, R)), {}, {blocks:true, text:false}); const words = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words))).map(w => ({text:w.text.replace(/^[|\[\]{}()_—~.,:;'"“‘\\\/]+|[|\[\]{}()_—~.,:;'"”’\\\/]+$/g, ''), x0:w.bbox.x0, x1:w.bbox.x1, y:(w.bbox.y0 + w.bbox.y1) / 2, h:w.bbox.y1 - w.bbox.y0}));
-      const F = locate(words, g); if (F.length > found.length || (F.length === found.length && F.reduce((s, x) => s + x.n, 0) > found.reduce((s, x) => s + x.n, 0))) found = F; else if (found.length && F.length === found.length) break; }
+    say('尋找表格…'); let found = []; const pool = [], g = gray(src, 2600);
+    /* 讀整張找項目名稱；先直接讀，再依找到的傾斜程度扶正後重讀，各次找到的表格合併 */
+    const scan = async (r, R, k) => {
+      let m = norm(g, r, R); if (k) { const d = new Float32Array(m.d.length).fill(255); for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const t = y + k * (x - g.w / 2), j = Math.floor(t), q = t - j; if (j >= 0 && j < g.h - 1) d[y * g.w + x] = m.d[j * g.w + x] * (1 - q) + m.d[(j + 1) * g.w + x] * q; } m = {...m, d}; }
+      const {data} = await main.recognize(toCanvas(m), {}, {blocks:true, text:false});
+      const words = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words))).map(w => ({text:w.text.replace(/^[|\[\]{}()_—~.,:;'"“‘\\\/]+|[|\[\]{}()_—~.,:;'"”’\\\/]+$/g, ''), x0:w.bbox.x0, x1:w.bbox.x1, y:(w.bbox.y0 + w.bbox.y1) / 2 + k * ((w.bbox.x0 + w.bbox.x1) / 2 - g.w / 2), h:w.bbox.y1 - w.bbox.y0}));
+      const had = found.length; pool.push(...words); const now = locate(pool, g);
+      for (const t of found) if (!now.some(q => Math.abs(q.x - t.x) < t.sy * 3)) now.push(t); found = now; return found.length > had;
+    };
+    const tilt = () => { const a = found.map(({f}) => { const [x, y] = f(.34, 12), [X, Y] = f(.97, 12); return (Y - y) / (X - x); }).sort((p, q) => p - q); return a.length ? Math.max(-.36, Math.min(.36, a[a.length >> 1])) : 0; };
+    await scan(1, 24, 0); if (!found.length) for (const [r, R, k] of [[2, 40, 0], [0, 24, 0], [2, 40, .12], [2, 40, -.12]]) { await scan(r, R, k); if (found.length) break; }
+    if (found.length && (await scan(2, 40, tilt()) || found.some(t => t.n < 20))) await scan(0, 24, tilt());
+    found.sort((p, q) => p.x - q.x);
     const out = [];
-    for (const {f} of found) {
+    for (const {f, score} of found) {
       say(`讀取第 ${out.length + 1} / ${found.length} 組…`); const o = {};
-      await Promise.all(Object.keys(NEED).map(async k => { o[k] = await cell(g, f, ROWS.indexOf(k), k); }));
+      /* 用左邊的項目名稱決定每個數字在哪一列；有些表格會少列，讀不出名稱時按正常順序，但 HCO3 一定要對上名稱 */
+      await main.setParameters({tessedit_pageseg_mode:'7'}); const seen = {}, where = {};
+      const name = async r => { if (!(r in seen)) { seen[r] = null; for (const [m, q] of [[contrast(warp(g, f, .03, .352, r + .04, r + .96), 1), .5], [norm(warp(g, f, .03, .352, r + .04, r + .96), 2, 40), .4]]) { const t = label((await main.recognize(toCanvas(m, 20, q))).data.text.replace(/\s/g, '')); if (t) { seen[r] = t; break; } } } return seen[r]; };
+      for (const k of Object.keys(NEED)) { const e = ROWS.indexOf(k), n = await name(e); if (n === k) where[k] = {r:e, ok:true}; else if (!n && k !== 'HCO3' && score > 3) where[k] = {r:e, ok:true}; else { const d = [-1, -2, 1]; let hit = null; for (const q of d) if (await name(e + q) === k) { hit = e + q; break; }
+          /* BE-ECF 的下一列一定是 HCO3 */
+          if (hit === null && k === 'HCO3') for (const q of [0, -1, -2]) if (await name(e + q - 1) === 'BEECF') { hit = e + q; break; }
+          if (hit === null && k === 'HCO3') { const [x, y, z] = [e - 1, e, e + 1].map(r => look(warp(g, f, .365, .69, r, r + 1))); if (x.conf > .9 && y.conf > .9 && z.conf > .95 && /^\d{2,4}\.\d$/.test(z.text) && +z.text > 55 && /^\d{1,2}\.\d$/.test(y.text) && Math.abs(+x.text) < 20) hit = e; }
+          where[k] = {r:hit ?? e, ok:hit !== null}; } }
+      await Promise.all(Object.keys(NEED).map(async k => { o[k] = await cell(g, f, where[k].r, k); if (!where[k].ok) { o[k].sure = false; o[k].why = '項目名稱對不上'; } }));
       cross(o);
-      let tp = null; const times = {}; const hd = warp(g, f, -.02, 1.02, -2.5, .05); await main.setParameters({tessedit_pageseg_mode:'6'});
-      for (const [m, q] of [[norm(hd, 1, 40), .6], [contrast(hd, 1), .5], [norm(hd, 2, 40), .45]]) { const t = (await main.recognize(toCanvas(m, 10, q))).data.text;
-        const q1 = /20\d\d\D?\d\d\D?\d\d\s*([01]\d|2[0-3])[:.]?([0-5]\d)(?!\d)/.exec(t); if (q1) { const v = q1[1] + ':' + q1[2]; times[v] = (times[v] || 0) + 1; } tp = tp || /(\d{2})[.,]?(\d{2})\s*d/i.exec(t); }
+      const times = {}, temps = {}; const hd = warp(g, f, -.02, 1.02, -2.5, .05); await main.setParameters({tessedit_pageseg_mode:'6'});
+      const tall = {time:{}, temp:[]}, mid = a => a.sort((p, q) => p - q)[a.length >> 1], low = a => a.sort((p, q) => p - q)[(a.length - 1) >> 2];
+      for (const [m, q] of [[norm(hd, 1, 40), .6], [contrast(hd, 1), .5], [norm(hd, 2, 40), .45], [hd, .4], [norm(hd, 3, 30), .35]]) { const {data} = await main.recognize(toCanvas(m, 10, q), {}, {blocks:true, text:true}), t = data.text;
+        const q1 = /20\d\d\D?\d\d\D?\d\d\s*([01]\d|2[0-3])[:.]?([0-5]\d)(?!\d)/.exec(t), v1 = q1 && q1[1] + ':' + q1[2]; if (v1) times[v1] = (times[v1] || 0) + 1;
+        const q2 = /(\d{2})[.,]?(\d{2})\s*d/i.exec(t); if (q2) { const v = String(+(q2[1] + '.' + q2[2])); temps[v] = (temps[v] || 0) + 1; }
+        for (const w of (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)))) { const h = (w.bbox.y1 - w.bbox.y0) / q; if (v1 && w.text.replace(/\D/g, '').endsWith(v1.replace(':', ''))) (tall.time[v1] ||= []).push(h); else if (/^\d\d[.,:]\d\d$/.test(w.text)) tall.temp.push(h); } }
       await main.setParameters({tessedit_pageseg_mode:'11'});
-      out.push({time:Object.keys(times).length === 1 && Object.values(times)[0] > 1 ? Object.keys(times)[0] : '', temp:tp ? String(+(tp[1] + '.' + tp[2])) : '', head:toCanvas(warp(g, f, -.02, 1.02, -2.4, .05), 0, .34).toDataURL('image/jpeg', .85), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], c]))});
+      /* 時間至少三次、溫度至少兩次讀到一樣，而且比其他讀法多，才算數 */
+      const agree = (c, n) => { const q = Object.entries(c).sort((a, b) => b[1] - a[1]); return q.length && q[0][1] >= n && (!q[1] || q[0][1] >= q[1][1] * 3) ? q[0][0] : ''; };
+      /* 時間列被捲動遮住上半截時，17 會看成 11；字比正常矮就不採用 */
+      let time = agree(times, 3); const th = time && tall.time[time]; if (!th || !th.length || mid(th) < 39 || (tall.temp.length && mid(th) < low(tall.temp) * .82)) time = '';
+      out.push({time, temp:agree(temps, 2), head:toCanvas(warp(g, f, -.02, 1.02, -2.4, .05), 0, .34).toDataURL('image/jpeg', .85), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], c]))});
     }
     return out;
   }
