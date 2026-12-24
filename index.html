@@ -87,8 +87,10 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .gl{display:flex;flex-wrap:wrap}
 .gp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}.gp:empty{display:none}
 .gc{border:1px solid var(--bd);border-radius:10px;padding:10px;min-width:0}.gc.off>:not(.gu){opacity:.35}.gc .gu{display:flex;align-items:center;gap:8px;min-height:32px}.gc .gu input{width:20px;height:20px;accent-color:var(--pri)}
-.gc img{display:block;min-width:0;max-width:100%;border-radius:3px}.gc .ghd{width:100%;margin:4px 0 8px}
-.gc>label:not(.gu){display:grid;grid-template-columns:minmax(0,1fr) 44px 74px;gap:6px;align-items:center;margin-bottom:4px;font-size:13px}.gc>label img{width:100%}
+.gc img{display:block;min-width:0;max-width:100%;border-radius:3px}
+.gc>label:not(.gu){display:grid;grid-template-columns:minmax(0,1fr) 44px 74px;gap:6px;align-items:center;margin-bottom:4px;font-size:13px}.gc>label img{width:100%}.zm{display:block;width:100%;min-width:0;padding:0;border:0;background:none;cursor:zoom-in}.zm+.g3{margin-top:0}.gc>.zm{margin:4px 0 8px}.gc>.zm img{width:100%}
+.gz{position:relative;margin-top:10px}.gz img{display:block;width:100%;border-radius:6px}.gz i{position:absolute;left:0;right:0;top:35.3%;height:29.4%;border:2px solid #ef6c00;border-radius:4px;pointer-events:none}.gz i[hidden]{display:none}
+.gzi{display:flex;gap:10px;margin-top:12px}.gzi label{flex:1;min-width:0;font-size:13px;color:var(--mut)}.gzi input{display:block;width:100%;min-width:0;height:48px;margin-top:4px;border:1px solid var(--bd);border-radius:6px;padding:0 10px;background:#fff;font-size:22px}.gzi input:disabled{background:#0000000d;color:#0006}.gzi .q{border-color:#ef6c00;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8}
 .gc input[type=text],.gc input[type=time],.gc select{width:100%;min-width:0;height:36px;border:1px solid var(--bd);border-radius:5px;padding:0 6px;background:#fff;font-size:16px}.gc input:disabled{background:#0000000d;color:#0006}
 .gc .q{border-color:#ef6c00!important;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8!important}.g3{display:grid;grid-template-columns:1.25fr 1.15fr .8fr;gap:6px;margin-bottom:8px;font-size:12px}.gn{color:var(--mut)}
 .er0{color:var(--red);font-size:14px;font-weight:600;margin-top:8px}.er0:empty{display:none}
@@ -903,29 +905,68 @@ addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => 
 /* ---------- 拍照填入血氣資料（辨識程式在 ocr/，在本機執行，照片不上傳也不保存）---------- */
 const GP = [['hgb','Hgb'],['hct','Hct'],['pco2','PCO2'],['ph','pH'],['po2','PO2'],['svO2','SvO2'],['ca2','Ca2+'],['k','K'],['lac','Lac'],['na','Na'],['hco3','HCO3']];
 function gasPhotoBtn(redraw) {
-  const file = el('input', {type:'file', accept:'image/*', hidden:true, 'aria-label':'血氣照片', onchange:() => { const f = file.files[0]; file.value = ''; if (f) gasPhoto(f, redraw); }});
+  const file = el('input', {type:'file', accept:'image/*', multiple:true, hidden:true, 'aria-label':'血氣照片', onchange:() => { const f = [...file.files]; file.value = ''; if (f.length) gasPhoto(f, redraw); }});
   return el('span', {}, el('button', {type:'button', class:'link', onclick:() => file.click()}, ico('cam'), '拍照填入'), file);
 }
-async function gasPhoto(f, redraw) {
-  let open = true;
+/* 把幾串資料依時間合成一串，每一串原有的先後都不變（螢幕上的各組由左到右就是時間先後）。
+   手術可能跨過午夜：把時間看成一圈，從最長的空檔之後開始排，23:13、00:00、00:57 就不會變成 00:00 在前；差不多長時，原本的第一筆仍排第一。
+   沒有時間的跟在同一串的前一筆後面。排不出來（例如表單原本就不是照時間排）時傳回 null */
+function byClock(seqs) {
+  const min = e => { const m = /^(\d{1,2}):(\d{2})$/.exec(e.time || ''); return m ? m[1] * 60 + +m[2] : null; }, all = [...new Set(seqs.flat())], A = all.filter(e => min(e) !== null).sort((a, b) => min(a) - min(b)), n = A.length;
+  const starts = A.map((e, i) => [i, (min(e) - min(A[(i + n - 1) % n]) + 1440) % 1440 + (e === all.find(x => A.includes(x)) ? 180 : 0)]).sort((a, b) => b[1] - a[1]);
+  let out = n ? null : [];
+  for (const [i] of starts) { const o = [...A.slice(i), ...A.slice(0, i)]; if (seqs.every(s => { const p = s.map(e => o.indexOf(e)).filter(x => x >= 0); return p.every((x, k) => !k || x > p[k - 1]); })) { out = o; break; } }
+  if (out) for (const s of seqs) s.forEach((e, i) => { if (out.includes(e)) return; const next = s.find(x => out.includes(x)); out.splice(i ? out.indexOf(s[i - 1]) + 1 : next ? out.indexOf(next) : out.length, 0, e); });
+  return out;
+}
+/* 多張照片拍到同一組時合併：時間相同（或其中一張沒讀到時間），而且數值對得上才算同一組。兩張讀法不同的格子留空，請使用者看 */
+function mergeGas(photos) {
+  const out = [], seqs = [];
+  for (const groups of photos) { const old = [...out], seq = []; seqs.push(seq);
+    for (const p of groups) {
+      const q = old.find(q => { if (q.time && p.time && q.time !== p.time) return false; let same = 0, diff = 0; for (const [k] of GP) { const a = q.cells[k], b = p.cells[k]; if (a.sure && b.sure) a.v === b.v ? same++ : diff++; } return same >= (q.time && p.time ? 3 : 6) && diff <= 1; });
+      if (!q) { out.push(p); seq.push(p); continue; }
+      old.splice(old.indexOf(q), 1); seq.push(q);
+      for (const [k] of GP) { const a = q.cells[k], b = p.cells[k]; if (b.sure && !a.sure) q.cells[k] = b; else if (a.sure && b.sure && a.v !== b.v) a.sure = false; }
+      if (!q.time && p.time || !q.temp && p.temp) { q.head = p.head; q.zoom = p.zoom; } q.time ||= p.time; if (q.temp && p.temp && q.temp !== p.temp) q.temp = ''; else q.temp ||= p.temp;
+    } }
+  return byClock(seqs) || out;
+}
+/* 點照片放大核對，可以直接在這裡改數字；S 是這一組的所有格子 */
+function gasZoom(S, i) {
+  return modal((close, d) => {
+    d.style.maxWidth = '96vw'; const h = el('h3', {}), img = el('img', {}), mark = el('i', {}), pic = el('div', {class:'gz'}, img, mark), slot = el('div', {class:'gzi'});
+    const prev = btn('上一格', () => go(i - 1)), nxt = btn('下一格', () => go(i + 1)), ok = btn('完成', () => close(), 'fill'); ok.autofocus = true; // 手機上才不會一打開就跳出鍵盤
+    const go = n => { i = n; const {name, zoom, row, fields} = S[i]; h.textContent = name; img.src = zoom(); img.alt = '放大的照片：' + name; mark.hidden = !row; prev.disabled = !i; nxt.disabled = i === S.length - 1;
+      slot.replaceChildren(...fields.map(([n, x]) => { const c = el('input', {type:x.type, inputMode:x.inputMode, value:x.value, disabled:x.disabled, 'aria-label':'放大核對 ' + n}), q = () => c.classList.toggle('q', x.classList.contains('q')); c.addEventListener('input', () => { x.value = c.value; x.dispatchEvent(new Event('input')); q(); }); c.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (i === S.length - 1) return ok.focus(); go(i + 1); const x = slot.querySelector('input:enabled'); if (x) { x.focus(); x.select(); } else nxt.focus(); }); q(); return el('label', {}, x.disabled ? n + '（選 Venous 才會填入）' : n, c); })); };
+    go(i); return [h, pic, slot, el('div', {class:'ac'}, prev, nxt, ok)];
+  }, 620);
+}
+async function gasPhoto(files, redraw) {
+  let open = true; const turn = gasPhoto.turn = (gasPhoto.turn || 0) + 1;
   const res = await modal((close, d) => {
-    d.style.maxWidth = '96vw'; const box = el('div', {class:'gp'}), msg = el('div', {role:'status', style:'line-height:1.7'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; go.hidden = true;
+    d.style.maxWidth = '96vw'; const box = el('div', {class:'gp'}), msg = el('div', {role:'status', style:'line-height:1.7'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
     const card = p => {
-      const dup = p.time && R.monitoringData.some(m => m.time === p.time), use = el('input', {type:'checkbox', checked:!dup, onchange:() => upd()}), tm = el('input', {type:'time', value:p.time, 'aria-label':'Time', oninput:() => upd()});
+      const dup = p.time && R.monitoringData.some(m => m.time === p.time), twin = p.time && all.some(q => q !== p && q.time === p.time), use = el('input', {type:'checkbox', checked:!dup, onchange:() => upd()}), tm = el('input', {type:'time', value:p.time, 'aria-label':'Time', oninput:() => upd()});
       const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()}), I = {};
-      const rows = GP.map(([k, n]) => { const c = p.cells[k], sure = c.sure && !limitWarn(k, c.v), i = I[k] = el('input', {type:'text', inputMode:'decimal', value:sure ? c.v : '', 'aria-label':n, oninput:() => upd()}); return el('label', {}, el('img', {src:c.img, alt:'照片中的 ' + n}), el('span', {}, n), i); });
-      const o = {use, node:el('section', {class:'gc'}, el('label', {class:'gu'}, use, el('b', {}, '填入這一組'), dup && el('small', {}, `（表單已有 ${p.time} 的資料）`)), el('img', {class:'ghd', src:p.head, alt:'照片中的時間與體溫'}),
+      const pic = (src, alt, name) => el('button', {type:'button', class:'zm', title:'點一下放大', 'aria-label':'放大' + alt, onclick:e => { e.preventDefault(); const S = [{name:'Time／Temp', zoom:p.zoom || (() => p.head), fields:[['Time', tm], ['Temp', tp]]}, ...GP.map(([k, n]) => ({name:n, zoom:p.cells[k].zoom || (() => p.cells[k].img), row:true, fields:[[n, I[k]]]}))]; gasZoom(S, Math.max(0, S.findIndex(s => s.name === name))); }}, el('img', {src, alt}));
+      const rows = GP.map(([k, n]) => { const c = p.cells[k], sure = c.sure && !limitWarn(k, c.v), i = I[k] = el('input', {type:'text', inputMode:'decimal', value:sure ? c.v : '', 'aria-label':n, oninput:() => upd()}); return el('label', {}, pic(c.img, '照片中的 ' + n, n), el('span', {}, n), i); });
+      const o = {use, node:el('section', {class:'gc'}, el('label', {class:'gu'}, use, el('b', {}, '填入這一組'), dup ? el('small', {}, `（表單已有 ${p.time} 的資料）`) : twin && el('small', {}, '（另一組時間相同，請確認）')), pic(p.head, '照片中的時間與體溫', 'Time／Temp'),
           el('div', {class:'g3'}, el('label', {}, 'Time', tm), el('label', {}, 'Source', src), el('label', {}, 'Temp', tp)), rows, el('small', {class:'gn'}, 'SO2 只有選 Venous 時才會填入 SvO2。')),
         value:() => ({...newBG(), time:tm.value, source:src.value, temp:tp.value.trim(), ...Object.fromEntries(GP.map(([k]) => [k, k === 'svO2' && src.value !== 'Venous' ? '' : I[k].value.trim()]))}),
         check:() => { let n = 0; I.svO2.disabled = src.value !== 'Venous'; for (const [i, k] of [[tm, ''], [src, ''], [tp, 'temp'], ...GP.map(([k]) => [I[k], k])]) { const bad = !i.disabled && (!i.value.trim() || !!limitWarn(k, i.value)); i.classList.toggle('q', bad); if (bad) n++; } o.node.classList.toggle('off', !use.checked); return use.checked ? n : 0; }};
       return o;
     };
-    const upd = () => { const n = cards.reduce((t, c) => t + c.check(), 0), k = cards.filter(c => c.use.checked).length; go.disabled = !k; msg.replaceChildren(el('b', {}, '請逐一對照左邊的照片，確認數字正確。'), el('br'), n ? `橘框 ${n} 格需要您看一下：空白是看不準，請自行輸入。` : '沒有待確認的欄位。'); };
+    const lost = [], upd = () => { const n = cards.reduce((t, c) => t + c.check(), 0), k = cards.filter(c => c.use.checked).length; go.disabled = !k; msg.replaceChildren(el('b', {}, '請逐一對照左邊的照片，確認數字正確。'), '點照片可以放大。', el('br'), ...lost.flatMap(t => [t, el('br')]), n ? `橘框 ${n} 格需要您看一下：空白是看不準，請自行輸入。` : '沒有待確認的欄位。'); };
     (async () => {
       try {
         if (typeof GasOCR === 'undefined') await new Promise((ok, no) => { const s = el('script', {src:'ocr/gas.js', onload:ok, onerror:() => { s.remove(); no(new Error('辨識程式下載失敗，請確認網路')); }}); document.head.append(s); });
-        const out = await GasOCR.read(await createImageBitmap(f), t => { msg.textContent = t; }); if (!open) return;
-        if (!out.length) { msg.textContent = '找不到血氣表格。請正對螢幕、讓整個表格入鏡，避開反光再拍一次。'; return; }
+        const found = []; let n = 0;
+        for (const f of files) { n++; const at = files.length > 1 ? `第 ${n} / ${files.length} 張：` : '';
+          let im; try { im = await createImageBitmap(f); const out = await GasOCR.read(im, t => { if (!open) throw new Error('已取消'); msg.textContent = at + t; }); if (!open) return; if (out.length) found.push(out); else if (files.length > 1) lost.push(`第 ${n} 張找不到血氣表格，沒有讀取。`); }
+          catch (e) { if (!open) { if (turn === gasPhoto.turn) GasOCR.stop().catch(() => {}); return; } if (files.length === 1) throw e; console.error(e); lost.push(`第 ${n} 張無法辨識，沒有讀取。`); }
+          finally { if (im) im.close(); } }
+        const out = all = mergeGas(found); if (!out.length) { msg.textContent = '找不到血氣表格。請正對螢幕、讓整個表格入鏡，避開反光再拍一次。'; return; }
         cards.push(...out.map(card)); box.append(...cards.map(c => c.node)); go.hidden = false; upd();
       } catch (e) { if (open) { console.error(e); msg.textContent = '無法辨識：' + (e.message || e); } }
     })();
@@ -934,9 +975,9 @@ async function gasPhoto(f, redraw) {
   open = false; if (typeof GasOCR !== 'undefined') GasOCR.stop().catch(() => {});
   if (!res || !res.length || !R) return;
   const L = R.monitoringData, blank = e => Object.entries(e).every(([k, v]) => k === 'id' || !v), before = [...L];
-  if (L.length === 1 && blank(L[0])) L.length = 0;
-  L.push(...res.sort((a, b) => a.time.localeCompare(b.time))); dirty(); redraw();
-  snack(`已填入 ${res.length} 組血氣資料`, {action:'復原', fn:() => { for (const x of res) { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); } if (!L.length) L.push(...before); dirty(); redraw(); }});
+  while (L.length && blank(L.at(-1))) L.pop();
+  const after = byClock([[...L], res]) || [...L, ...res]; L.splice(0, L.length, ...after); dirty(); redraw(); // 依時間插入；表單原有的先後不變
+  snack(`已填入 ${res.length} 組血氣資料`, {action:'復原', fn:() => { if (L.length === after.length && L.every((e, i) => e === after[i])) L.splice(0, L.length, ...before); else { for (const x of res) { const i = L.indexOf(x); if (i >= 0) L.splice(i, 1); } if (!L.length) L.push(...before); } dirty(); redraw(); }});
 }
 
 /* ---------- 註解、圖片、相機、繪圖 ---------- */
@@ -1426,10 +1467,15 @@ if (chan) chan.onmessage = ({data:m}) => {
   if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };
-/* 背景先下載照片辨識程式（約 7 MB，只下載一次），之後斷網也能用；手機開省流量模式時不預先下載 */
+/* 背景先下載照片辨識程式（約 5 MB，只下載一次），之後斷網也能用；手機開省流量模式時不預先下載 */
 async function preOCR() {
   if (navigator.connection && navigator.connection.saveData) return;
-  try { const c = await caches.open('cpb-chart-page'); for (const f of ['gas.js','tesseract.min.js','worker.min.js','digits-3.bin','times-1.bin','temps-1.bin','eng.traineddata.gz','tesseract-core-simd-lstm.wasm.js']) { const u = new URL('ocr/' + f, document.baseURI).pathname; if (f === 'gas.js' || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } } catch (e) { console.warn('辨識程式稍後再下載', e); }
+  const path = f => new URL('ocr/' + f, document.baseURI).pathname, need = ['gas.js','tesseract.min.js','worker.min.js','digits-3.bin','times-1.bin','temps-1.bin','names-1.traineddata.gz','tesseract-core-simd-lstm.wasm.js'].map(path);
+  try {
+    const c = await caches.open('cpb-chart-page'); let all = true;
+    for (const u of need) if (u === need[0] || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); else all = false; }
+    if (all) for (const k of await c.keys()) { const u = new URL(k.url).pathname; if (u.includes('/ocr/') && !need.includes(u)) await c.delete(k); } // 換過版本的舊檔
+  } catch (e) { console.warn('辨識程式稍後再下載', e); }
 }
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(preOCR, 6000)).catch(e => console.warn('離線開啟功能未啟用', e));
 (async () => {

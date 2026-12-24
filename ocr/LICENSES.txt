@@ -1,5 +1,6 @@
 tesseract.min.js, worker.min.js: Tesseract.js (https://github.com/naptha/tesseract.js), Apache License 2.0
 tesseract-core-simd-lstm.wasm.js: tesseract.js-core (https://github.com/naptha/tesseract.js-core), Apache License 2.0
-eng.traineddata.gz: Tesseract tessdata (https://github.com/tesseract-ocr/tessdata_best), Apache License 2.0
+names-1.traineddata.gz: Tesseract tessdata_fast 的英文模型 (https://github.com/tesseract-ocr/tessdata_fast)，為縮小檔案移除其中的字典, Apache License 2.0
 License text: https://www.apache.org/licenses/LICENSE-2.0
 digits-3.bin, times-1.bin, temps-1.bin: 本專案自行訓練的數字、時間與溫度辨識模型（只含模型參數，不含任何照片或病人資料）
+gas.js 內的 CONV、conv.ts: 本專案自行撰寫的運算程式與其原始碼
