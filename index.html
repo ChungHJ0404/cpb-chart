@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>人工心肺機使用記錄系統</title>
-<style>
+<style id="css">
 :root{
   --bg:#f8f9fe; --sec:#d0e4fd; --sectx:#1c4a75; --pri:#36618e; --bd:#73777f; --tx:#191c20; --mut:#74777f;
   --ro:#f4f6f5; --hd:#edefee; --line:#dfe2e8; --red:#e53935;
@@ -79,6 +79,7 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .cb0{display:flex;align-items:center;gap:8px;margin:0 20px 9px;font-size:13px;color:#43474e;text-align:left;align-self:flex-start;padding:4px 0}
 .cb0 i{width:9px;height:9px;border-radius:50%;background:#a5a8ae;flex:none}.cb0.ok i{background:#2e7d32}.cb0.run i{background:var(--pri)}.cb0.warn i{background:#ef6c00}.cb0.err i{background:var(--red)}
 @media (max-width:640px){#home .cb0{margin-left:12px}}
+.cb0.in{align-self:center;margin:0 14px 0 0;color:var(--mut);white-space:nowrap}.cb0.in.warn{color:#b34700}.cb0.in.err{color:var(--red)}.tt{display:contents}.ver{display:block;margin-top:18px;text-align:center;color:var(--mut)}
 .cb0.warn,.cb0.err{font-weight:600}.cb0 span{text-decoration:underline;text-decoration-color:#0003;text-underline-offset:3px}
 .lst tr.cf,.lst tbody tr.cf:hover{background:#fff4e0;cursor:default}.lst tr.cf td{height:auto;padding:0;white-space:normal}
 .cf button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 16px;font-size:14px;font-weight:600;color:#8a4b00;text-align:left}.cf svg{font-size:18px}
@@ -191,10 +192,16 @@ dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{back
 @media (max-width:1000px){
   .r{flex-wrap:wrap}.r>*,.r>.f2{flex:1 1 210px}
   .sb0{overflow-x:auto}.tr:not(.dr){min-width:960px}
-  .bar h2{margin-left:8px;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .bar h2{margin-left:8px;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis}.lg{display:none}
   .lst th,.lst td{padding:0 8px}
 }
 
+/* 手機：同步狀態放在標題下方第二行，不增加上方列的高度；點標題那一塊也算 */
+@media (max-width:767px){
+  .tt{display:flex;flex-direction:column;flex:1;min-width:0;margin-left:8px}.tt h2{margin:0;line-height:20px}.cb0.in{position:relative;align-self:flex-start;margin:0;padding:0;gap:5px;font-size:11.5px;line-height:15px;max-width:100%}
+  .cb0.in span{overflow:hidden;text-overflow:ellipsis}.cb0.in i{width:7px;height:7px}.cb0.in::after{content:'';position:absolute;inset:-22px 0 -9px}
+}
+@media (max-width:374px){.cb0.in i{display:none}}
 @media (max-width:640px){
   .bar h2{font-size:16px}.bar .st:not(.err){display:none}.bar .btn{padding:0 12px;font-size:13px}.bar .ib{width:34px}
   .hh{padding:12px 12px 6px}.hh h1{font-size:16px}.hh .cnt{margin-right:2px}.hh .ib{width:34px}.sb{padding:0 12px 9px}
@@ -264,7 +271,7 @@ dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{back
 <div id="snk" role="status" hidden></div>
 <div id="print"></div>
 
-<script>
+<script id="app">
 'use strict';
 /* =====================================================================
    臺中榮民總醫院 人工心肺機使用記錄系統 — 瀏覽器版
@@ -337,21 +344,24 @@ function newRecord() {
 }
 /* 匯入的資料可能缺欄位：以空白記錄補齊，但保留所有原有欄位 */
 function normalize(src) {
-  const base = newRecord(), r = {...base, ...src};
+  const base = newRecord(), r = {...base, ...src}, obj = x => !!x && typeof x === 'object', text = x => typeof x === 'string';
   for (const k in base) {
     if (r[k] == null && base[k] !== null) r[k] = base[k];
     if (Array.isArray(base[k]) && !Array.isArray(r[k])) r[k] = base[k];
-    if (typeof base[k] === 'string' && typeof r[k] !== 'string') r[k] = String(r[k]);
+    if (text(base[k]) && !text(r[k])) r[k] = String(r[k]);
+    if (base[k] === null && !text(r[k])) r[k] = null;
   }
-  for (const [k] of BP) r[k] = {...newT(), ...r[k]};
-  r.customBypassTimes = r.customBypassTimes.map(x => ({...newBT(), ...x}));
-  const fill = (list, mk) => list.length ? list.map(x => ({...mk(), ...x})) : [mk()];
+  for (const k of ['procedures','surgeons','technologists','oxygenators','commentImages']) r[k] = r[k].filter(text);
+  const one = (x, mk) => { const b = mk(), y = {...b, ...x}; for (const k in b) if (!text(y[k])) y[k] = y[k] == null ? '' : String(y[k]); return y; };
+  for (const [k] of BP) r[k] = one(obj(r[k]) ? r[k] : {}, newT);
+  r.customBypassTimes = r.customBypassTimes.filter(obj).map(x => one(x, newBT));
+  const fill = (list, mk) => { const L = (Array.isArray(list) ? list : []).filter(obj); return L.length ? L.map(x => one(x, mk)) : [mk()]; };
   r.cerebralPerfusionEntries = fill(r.cerebralPerfusionEntries, () => newP({type:''}));
   r.cardioplegicEntries = fill(r.cardioplegicEntries, () => newP({perfusion:''}));
   r.antiDrugEntries = fill(r.antiDrugEntries, newDrug);
   r.monitoringData = fill(r.monitoringData, newBG);
-  const extra = r.visceralOrgans.filter(o => !ORG.includes(o.name));
-  r.visceralOrgans = [...ORG.map(n => r.visceralOrgans.find(o => o.name === n) || {name:n, times:[]}), ...extra].map(o => ({...o, times:fill(o.times || [], newP)}));
+  const organs = r.visceralOrgans.filter(o => obj(o) && text(o.name)), extra = organs.filter(o => !ORG.includes(o.name));
+  r.visceralOrgans = [...ORG.map(n => organs.find(o => o.name === n) || {name:n, times:[]}), ...extra].map(o => ({...o, times:fill(o.times, newP)}));
   return r;
 }
 
@@ -601,6 +611,112 @@ async function printRecord(r) {
   document.title = t; box.innerHTML = '';
 }
 
+/* ---------- 合併兩台裝置的修改 ----------
+   B 是兩邊分開修改之前的內容，M 是這台，T 是另一台。
+   只有一邊改過的格子，用改過的；兩邊改成不同內容的才算衝突，記在 hit，由 mineFirst 決定先放哪一邊的。
+   可增減的列：兩邊新增的都保留；一邊刪除、另一邊修改時保留修改；分不清是不是同一列時不混在一起，改請使用者選。 */
+const PART = [['Patient Information', /^(name|medicalRecordNo|date|ward|bed|gender|heightCm|weightKg|bloodType|rh$|flowRate|ciUnit)/], ['Surgery Information', /^(diagnosis|procedures|surgeons|technologists|oxygenators)/],
+  ['Lines & Cannulation', /^(arterial|venous|sacp|rcp|venting|iabp|ecmo|(ao|fa|svc|ivc|ra|fv)$)/], ['Bypass Times', /^(partialBypass|completeBypass|aortic|totalArrest|lowerBody|upperBody|ventriculer|customBypass)/],
+  ['Cardioplegic Solution', /^cardioplegic/], ['Cerebral Perfusion', /^cerebral/], ['Visceral Organ Perfusion', /^visceral/], ['Prime', /^(prime|fi[A-Z]|addedItems)/], ['Fluid Balance', /^(urine|ultra)/],
+  ['Drug', /^antiDrug/], ['Blood Gas Data', /^monitoring/], ['Comments', /^comment/], ['Signature', /^signature/]];
+const partOf = k => (PART.find(p => p[1].test(k)) || ['其他'])[0];
+const eqJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* 照片只比對指紋，不必把整張照片存兩份 */
+const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+const photoMark = s => s[0] === '#' ? s : `#${s.length}.${hash(s)}`;
+const ROWS = ['customBypassTimes','cardioplegicEntries','cerebralPerfusionEntries','antiDrugEntries','monitoringData'], WITH = {flowRatePerM2:'ciUnit', arterialLine:'arterialLineUnit', sacpLine:'sacpLineUnit', dosage:'dosageUnit', primeAlbumin:'primeAlbuminType', fiAlbumin:'fiAlbuminType'}; // 數值和單位要一起看
+function mix(B, M, T, mineFirst) {
+  const hit = new Set(), none = v => v == null || v === '', str = v => typeof v === 'string';
+  const clash = (part, m, t) => { hit.add(part); return mineFirst ? m : t; };
+  const like = (a, b) => eqJ(a, b) || (str(a) && str(b) && (a.trim() === b.trim() || (/\d\.\d/.test(a + ' ' + b) && !!a.trim() && !!b.trim() && +a === +b))); // 7.4 和 7.40 算一樣；病歷號 0012 和 12 不算
+  const cell = (b, m, t, part) => like(m, t) || like(t, b) ? m : like(m, b) ? t : none(m) ? t : none(t) ? m : clash(part, m, t);
+  const fields = (b, m, t, part) => { const r = {};
+    for (const k of new Set([...Object.keys(m), ...Object.keys(t)])) {
+      if (k in r) continue; const p = part || partOf(k), u = WITH[k];
+      if (k === 'id') r.id = m.id ?? t.id;
+      else if (u) { const v = x => [x[k], x[u]], w = eqJ(v(m), v(t)) || eqJ(v(t), v(b)) ? m : eqJ(v(m), v(b)) ? t : clash(p, m, t); r[k] = w[k]; r[u] = w[u]; }
+      else if (Object.values(WITH).includes(k) && Object.keys(WITH).some(x => WITH[x] === k && (x in m || x in t))) continue; // 單位跟著數值處理
+      else r[k] = cell(b[k], m[k], t[k], p);
+    } return r; };
+
+  /* --- 可增減的列 --- */
+  const KEY = ['onTime','drug','name'], WEAK = ['type','perfusion','dosageUnit'];
+  const blank = e => Object.entries(e).every(([k, v]) => !v || k === 'id' || k === 'dosageUnit'), full = L => L.filter(e => !blank(e));
+  const bare = e => JSON.stringify(Object.keys(e).filter(k => k !== 'id' && !none(e[k])).sort().map(k => [k, e[k]]));
+  /* side 的每一列原本是 base 的哪一列：有代號的看代號，其餘依內容與先後順序 */
+  const pair = (base, side) => { const to = new Map(), b = base.filter(x => !x.id), s = side.filter(x => !x.id), n = b.length, m = s.length;
+    for (const x of side) { const y = x.id && base.find(y => y.id === x.id); if (y) to.set(x, y); }
+    const near = (x, y) => bare(x) === bare(y) ? 99 : Object.keys(x).reduce((t, k) => t + (none(x[k]) || x[k] !== y[k] || WEAK.includes(k) ? 0 : KEY.includes(k) ? 3 : 1), 0), best = Array.from({length:n + 1}, () => Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) { const v = near(b[i], s[j]); best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], v && best[i + 1][j + 1] + v); }
+    for (let i = 0, j = 0; i < n && j < m;) { const v = near(b[i], s[j]); if (v && best[i][j] === best[i + 1][j + 1] + v) to.set(s[j++], b[i++]); else if (best[i][j] === best[i + 1][j]) i++; else j++; }
+    return to; };
+  const row = (b, m, t, part) => bare(m) === bare(t) || bare(t) === bare(b) ? m : bare(m) === bare(b) ? {...t, ...(m.id && {id:m.id})}
+    : !b.id && KEY.some(k => !none(b[k]) && (m[k] !== b[k] || t[k] !== b[k])) ? clash(part, m, t) : fields(b, m, t, part);
+  /* 兩台各自填了同一組血氣（例如拍同一張照片）：時間相同、數值沒有矛盾，就當成同一組 */
+  const twin = (x, y) => bare(x) === bare(y) || (!!x.time && x.time === y.time && Object.keys(x).filter(k => k !== 'id' && !none(x[k]) && x[k] === y[k]).length > 3 && Object.keys(x).every(k => k === 'id' || none(x[k]) || none(y[k]) || like(x[k], y[k])));
+  const rows = (B, M, T, part) => {
+    const more = M.slice(M.findLastIndex(e => !blank(e)) + 1).slice(B.length - full(B).length); // 這台剛按「新增」、還沒填的空白列留著
+    if (eqJ(M, T) || eqJ(full(T).map(bare), full(B).map(bare))) return M; if (eqJ(full(M).map(bare), full(B).map(bare))) return [...T, ...more];
+    const b = full(B), m = full(M), t = full(T), pm = pair(b, m), pt = pair(b, t), of = (p, x) => [...p].find(e => e[1] === x)?.[0], end = new Map(); // 兩邊的列 → 合併後的列
+    for (const x of b) { const p = of(pm, x), q = of(pt, x), v = p && q ? row(x, p, q, part) : p && bare(p) !== bare(x) ? p : q && bare(q) !== bare(x) ? q : null; if (v) { if (p) end.set(p, v); if (q) end.set(q, v); } }
+    const fresh = m.filter(x => !pm.has(x)); fresh.forEach(x => end.set(x, x));
+    for (const x of t) if (!pt.has(x)) { const y = fresh.find(y => end.get(y) === y && ((x.id && x.id === y.id) || twin(x, y))), v = !y ? x : x.id && x.id === y.id ? fields({}, y, x, part) : {...x, ...Object.fromEntries(Object.entries(y).filter(e => !none(e[1])))}; end.set(x, v); if (y) end.set(y, v); }
+    const seq = L => L.map(x => end.get(x)).filter(Boolean), out = seq(m), mineNew = new Set(fresh.map(x => end.get(x)));
+    t.forEach((x, i) => { const v = end.get(x); if (!v || out.includes(v)) return; let p = -1; for (let j = i - 1; j >= 0 && p < 0; j--) p = out.indexOf(end.get(t[j])); p++; while (p < out.length && mineNew.has(out[p])) p++; out.splice(p, 0, v); });
+    return [...(part === 'Blood Gas Data' && byClock([seq(m), seq(t)]) || out), ...more];
+  };
+
+  /* --- 其他欄位 --- */
+  const set = (b, m, t) => [...m.filter(x => t.includes(x) || !b.includes(x)), ...t.filter(x => !m.includes(x) && !b.includes(x))], has = (a, b) => b.every(x => a.includes(x));
+  const text = (b, m, t) => { if (like(m, t) || like(t, b)) return m; if (like(m, b)) return t; const ln = s => s.split('\n').map(x => x.trim()).filter(Boolean), x = ln(b), y = ln(m), z = ln(t);
+    return has(y, z) ? m : has(z, y) ? t : has(y, x) && has(z, x) ? m.trimEnd() + '\n' + t.split('\n').filter(l => l.trim() && !y.includes(l.trim())).join('\n') : clash('Comments', m, t); }; // 兩邊都只是加寫：全部留下
+  const pics = (b, m, t) => { const at = new Map([...t, ...m].map(x => [photoMark(x), x])); return set(b.map(photoMark), m.map(photoMark), t.map(photoMark)).map(x => at.get(x)); };
+  const gist = r => JSON.stringify(Object.keys(r).filter(k => k !== 'deletedAt').sort().map(k => [k, k === 'commentImages' ? r[k].map(photoMark) : ROWS.includes(k) ? full(r[k]).map(bare) : r[k]]));
+  const bin = (b, m, t) => none(m) === none(t) ? m : !none(b) ? null : gist(none(m) ? M : T) !== gist(B) ? null : m || t; // 一邊丟進垃圾桶、另一邊還在修改：留著
+  const out = {}, plain = {b:{}, m:{}, t:{}};
+  for (const k of new Set([...Object.keys(M), ...Object.keys(T)])) { const b = B[k], m = M[k], t = T[k], p = partOf(k);
+    if (k === 'deletedAt') out[k] = bin(b, m, t);
+    else if (k === 'comment') out[k] = text(b, m, t);
+    else if (k === 'commentImages') out[k] = pics(b, m, t);
+    else if (['procedures','surgeons','technologists'].includes(k)) out[k] = set(b, m, t); // 可以填多個的，兩邊填的都留下
+    else if (k === 'oxygenators') out[k] = eqJ(m, t) || eqJ(t, b) ? m : eqJ(m, b) ? t : has(m, t) ? m : has(t, m) ? t : clash(p, m, t);
+    else if (ROWS.includes(k)) out[k] = rows(b, m, t, p);
+    else if (k === 'visceralOrgans') out[k] = [...new Set([...m, ...t].map(o => o.name))].map(n => { const g = L => L.find(o => o.name === n), of = L => (g(L) || {times:[]}).times; return {...(g(m) || g(t)), times:rows(of(b), of(m), of(t), p)}; });
+    else if (m && t && typeof m === 'object' && typeof t === 'object' && !Array.isArray(m)) out[k] = fields(b || {}, m, t, p);
+    else { plain.b[k] = b; plain.m[k] = m; plain.t[k] = t; } }
+  return {rec:{...out, ...fields(plain.b, plain.m, plain.t)}, hit:[...hit]};
+}
+/* --- 整筆記錄：這台的一列（row）和雲端下載的版本（r）---
+   每列帶版本向量 vv {裝置代號:次數}；past 是這一列之前和雲端一致過的內容，用來看出兩邊各改了哪裡。 */
+const covers = (a, b) => Object.keys(b || {}).every(k => ((a || {})[k] || 0) >= b[k]);
+const maxVV = (a, b) => { const r = {...a}; for (const k in b) r[k] = Math.max(r[k] || 0, b[k]); return r; };
+const snap = (vv, o) => ({vv:{...vv}, cf:o.conflictOf || '', rec:{...o.rec, commentImages:(o.rec.commentImages || []).map(photoMark)}});
+const known = o => o ? [...(o.rec && o.dirty === false ? [snap(o.vv, o)] : []), ...(o.past || [])].slice(0, 4) : []; // 新的在前
+const sameRec = (row, r) => !!row.gone === !!r.gone && (row.gone || (strip(row.rec) === strip(r.rec) && (row.conflictOf || '') === (r.conflictOf || '')));
+/* 回傳要寫入的列；一般是一列，兩台改了同一格時是兩列（how 為 both）。純函式，方便檢查 */
+function merge(row, r, f, rk, dev, devName) {
+  const id = r.id, md5 = f.md5Checksum, theirs = () => r.rec ? [snap(r.vv, r)] : [];
+  const take = old => ({id, rk, rec:r.rec, gone:!!r.gone, conflictOf:r.conflictOf || '', at:r.at, dev:r.dev, vv:r.vv, md5, dirty:false, n:((old && old.n) || 0) + 1, c:old && old.c, past:known(old).filter(p => covers(r.vv, p.vv))});
+  if (!row) return {rows:[take(null)]};
+  row = {...row, rk, vv:{...row.vv}};
+  if (row.pend && (r.vv[dev] || 0) >= row.pend) { row.vv[dev] = row.pend; if (row.n === row.pendN) row.dirty = false; } // 上次其實已上傳成功，只是沒收到回應
+  row.pend = 0;
+  if (sameRec(row, r)) return {rows:[{...row, vv:r.vv, md5, dirty:false, past:(row.past || []).filter(p => covers(r.vv, p.vv))}]};
+  if (row.dirty === false && covers(r.vv, row.vv)) return {rows:[take(row)]};
+  if (covers(row.vv, r.vv) && Object.keys(row.vv).length) return {rows:[{...row, md5, dirty:true, past:[...theirs(), ...(row.past || [])].slice(0, 4)}]}; // 雲端較舊
+  if (row.gone) return {rows:[take(row)]};                                              // 一邊刪除、一邊修改：保留修改
+  if (r.gone) return {rows:[{...row, vv:maxVV(row.vv, r.vv), md5, dirty:true, past:[]}]};
+  const copy = rec => ({id:`${id}~${dev}${row.n || 0}`, rec, conflictOf:id, at:row.at || Date.now(), dev:row.dev || devName, dirty:true, n:1, vv:{}});
+  const sum = p => Object.values(p.vv).reduce((a, b) => a + b, 0), old = known(row).filter(p => covers(r.vv, p.vv)).sort((a, b) => sum(b) - sum(a))[0];
+  if (!old) return {rows:[take(row), copy(row.rec)], how:'both', hit:[]};               // 不知道原本的內容：兩份都保留
+  const side = (o, cf) => ({...normalize(o.rec), conflictOf:cf || ''}), go = first => { const x = mix(side(old, old.cf), side(row, row.conflictOf), side(r, r.conflictOf), first), {conflictOf, ...rec} = x.rec; return {rec:normalize(rec), conflictOf, hit:x.hit}; };
+  const t = go(false), next = {vv:maxVV(row.vv, r.vv), md5, dirty:true, rec:t.rec, conflictOf:t.conflictOf, past:theirs()};
+  if (!t.hit.length) { const x = {...row, ...next, n:(row.n || 0) + 1, at:Math.max(row.at || 0, r.at || 0)}; return sameRec(x, r) ? {rows:[take(row)]} : {rows:[x], how:'mixed'}; }
+  const x = {...take(row), ...next};
+  return {rows:[sameRec(x, r) ? take(row) : x, copy(go(true).rec)], how:'both', hit:t.hit}; // 兩個版本都含雙方其他的修改，只差填得不同的格子
+}
+
 /* ---------- 儲存（IndexedDB）---------- */
 let db;
 const openDB = () => new Promise((ok, no) => {
@@ -612,21 +728,39 @@ const tx = (store, mode, fn) => new Promise((ok, no) => {
   const t = db.transaction(store, mode), q = fn(t.objectStore(store));
   t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
 });
-/* 讀出後在同一個交易裡改寫：fn 回傳新的列；null 刪除；undefined 不動 */
+/* 讀出後在同一個交易裡改寫：fn 回傳新的列（或好幾列）；null 刪除；undefined 不動 */
 const mutRec = (id, fn) => new Promise((ok, no) => {
-  const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id); let out;
-  q.onsuccess = () => { out = fn(q.result); if (out === null) s.delete(id); else if (out) s.put(out); };
-  t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
+  const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id); let out, err;
+  q.onsuccess = () => { try { out = fn(q.result); if (out === null) s.delete(id); else if (out) [out].flat().forEach(x => s.put(x)); } catch (e) { err = e; t.abort(); } };
+  t.oncomplete = () => { wrote(id, out); ok(out); }; t.onerror = t.onabort = () => no(err || t.error || new Error('儲存失敗'));
 });
-const touch = o => ({...o, dirty:true, n:(o.n || 0) + 1, at:Date.now(), dev:Cloud.devName});
-const putRec = async ({id, rec}) => { await mutRec(id, o => touch({...o, id, rec, gone:false})); Cloud.kick(); };
+const getRow = id => tx('records', 'readonly', s => s.get(id)), fullRec = async id => { const x = await getRow(id); return x && x.rec ? normalize(x.rec) : null; };
+/* 分批讀出全部的列，不會一次把所有照片放進記憶體 */
+async function eachRow(fn) { for (let from = null;;) { const L = await tx('records', 'readonly', s => s.getAll(from === null ? null : IDBKeyRange.lowerBound(from, true), 20)); L.forEach(fn); if (L.length < 20) return; from = L.at(-1).id; } }
+/* 清單和同步只用摘要（rows）：不含照片，只記張數 pics；要匯出或開啟時再用 fullRec 讀完整的一筆 */
+function light({past, rec, ...o}) {
+  const x = {...o, hist:(past || []).length, pics:rec && Array.isArray(rec.commentImages) ? rec.commentImages.length : 0};
+  try { return {...x, rec:rec && normalize({...rec, commentImages:[]})}; } catch (e) { console.error('記錄內容損壞', o.id, e); return {...x, bad:true}; }
+}
+let cache = null;
+const rows = () => cache || (cache = (async () => { const m = new Map(); await eachRow(x => m.set(x.id, light(x))); return m; })().catch(e => { cache = null; throw e; }));
+const wrote = (id, out) => { if (out === undefined) return; const L = [out || []].flat(); if (cache) cache.then(m => { if (!out) m.delete(id); L.forEach(x => m.set(x.id, light(x))); }).catch(() => {}); if (chan) chan.postMessage({t:'row', ids:out ? L.map(x => x.id) : [id], tab:tabId}); };
+/* 其他分頁改過的列重新讀取 */
+const reread = ids => { if (cache) cache = cache.then(async m => { for (const id of ids) { const x = await getRow(id); if (x) m.set(id, light(x)); else m.delete(id); } return m; }).catch(e => { cache = null; throw e; }); };
+/* 其他分頁或雲端同步改過資料：重畫清單。使用者正在搜尋、多選或開著對話框時先不動，之後再補 */
+let stale = false, staleT = null;
+function refresh() { if (!stale || !db || $('home').hidden || multiSel || document.querySelector('dialog') || (document.hasFocus() && document.activeElement?.matches('#home input[type=text]'))) return; stale = false; renderHome(); }
+const changed = () => { stale = true; clearTimeout(staleT); staleT = setTimeout(refresh, 200); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { cache = null; changed(); } }); // 在背景時可能漏接其他分頁的通知
+/* 改一筆：第一次改動前先留下原本的內容，兩台都改過時才分得出各改了哪裡 */
+const touch = (o, patch) => ({...o, ...patch, dirty:true, n:(o.n || 0) + 1, at:Date.now(), dev:Cloud.devName, past:known(o)});
+const putRec = async ({id, rec}) => { await mutRec(id, o => touch(o || {id}, {rec, gone:false})); Cloud.kick(); };
 /* 上傳過的記錄留下刪除標記，才能通知其他裝置 */
-const delRec = async (id, ok = () => true) => { await mutRec(id, o => !o || !ok(o) ? undefined : o.md5 || o.pend ? touch({...o, rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
-const setTrash = async (id, at) => { await mutRec(id, o => o && o.rec ? touch({...o, rec:{...o.rec, deletedAt:at}}) : undefined); Cloud.kick(); };
-const allRecs = async () => (await tx('records', 'readonly', s => s.getAll())).filter(x => !x.gone);
+const delRec = async (id, ok = () => true) => { await mutRec(id, o => !o || !ok(o) ? undefined : o.md5 || o.pend ? touch(o, {rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
+const setTrash = async (id, at) => { await mutRec(id, o => o && o.rec ? touch(o, {rec:{...o.rec, deletedAt:at}}) : undefined); Cloud.kick(); };
 /* 清單三方合併：以上次一致的內容為準，兩邊各自的新增與刪除都保留 */
-const PK = ['surgeons','technologists','oxygenators','procedures'], pickP = p => Object.fromEntries(PK.map(k => [k, [...(p[k] || [])]])), eqP = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const merge3 = (base, mine, theirs) => Object.fromEntries(PK.map(k => { const b = base[k], m = mine[k], t = theirs[k]; if (eqP(m, b)) return [k, [...t]]; if (eqP(t, b)) return [k, [...m]];
+const PK = ['surgeons','technologists','oxygenators','procedures'], pickP = p => Object.fromEntries(PK.map(k => [k, [...(p[k] || [])]]));
+const merge3 = (base, mine, theirs) => Object.fromEntries(PK.map(k => { const b = base[k], m = mine[k], t = theirs[k]; if (eqJ(m, b)) return [k, [...t]]; if (eqJ(t, b)) return [k, [...m]];
   return [k, [...new Set([...t.filter(x => m.includes(x) || !b.includes(x)), ...m.filter(x => !b.includes(x))])]]; }));
 const localNow = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 6e4).toISOString().replace('Z', ''); };
 const strip = r => { const c = normalize(structuredClone(r)); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
@@ -769,9 +903,12 @@ let flushing = Promise.resolve();
 function flush() {
   clearTimeout(saveT);
   if (!pending || !R) return flushing;
-  pending = false; const data = {id:recId, rec:structuredClone(R)};
-  return flushing = flushing.then(() => putRec(data)).then(() => { if (!pending) setStatus('已自動儲存 ' + nowStr()); chan && chan.postMessage({t:'saved', id:data.id, tab:tabId}); return true; })
-    .catch(e => { pending = true; console.error(e); setStatus('⚠ 儲存失敗，請立即按「下載」匯出 JSON', true); return false; });
+  const id = recId;
+  return flushing = flushing.then(async () => { // 輪到時才取內容：前面若剛加入另一台的修改，不會被舊內容蓋掉
+    if (!pending || !R || recId !== id) return true;
+    pending = false; await putRec({id, rec:structuredClone(R)});
+    if (!pending) setStatus('已自動儲存 ' + nowStr()); chan && chan.postMessage({t:'saved', v:2, id, tab:tabId}); return true;
+  }).catch(e => { pending = true; console.error(e); setStatus('⚠ 儲存失敗，請立即按「下載」匯出 JSON', true); return false; });
 }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
 addEventListener('beforeunload', e => { if (pending || (drawState && drawState.unsaved())) { flush(); e.preventDefault(); } });
@@ -783,22 +920,52 @@ const holdRec = id => !navigator.locks ? null : new Promise(ok => navigator.lock
 async function openForm(item) {
   if (R || unlock) return;
   const id = item ? item.id : uid(); await holdRec(id);
-  const cur = item && await tx('records', 'readonly', s => s.get(id)); // 重新讀取，避免用到同步前的舊內容
-  if (item && (!cur || cur.gone)) { if (unlock) unlock(); unlock = null; await renderHome(); return snack('這筆記錄已在另一台裝置刪除', {kind:'w'}); }
-  R = item ? normalize(cur.rec) : newRecord(); recId = id; pending = backupDue = false; sync = [];
-  renderForm(); show('form');
+  const cur = item && await getRow(id), free = () => { R = null; if (unlock) unlock(); unlock = null; }; // 重新讀取，避免用到同步前的舊內容
+  if (item && (!cur || cur.gone)) { free(); await renderHome(); return snack('這筆記錄已在另一台裝置刪除', {kind:'w'}); }
+  try { R = item ? normalize(cur.rec) : newRecord(); recId = id; pending = backupDue = false; sync = []; typed = 0; renderForm(); }
+  catch (e) { console.error(e); free(); return snack('這筆記錄的內容有問題，無法開啟：' + e.message, {kind:'e', ms:9000}); }
+  show('form');
   chan && chan.postMessage({t:'open', id:recId, tab:tabId});
 }
 async function closeForm() {
   if (drawState && drawState.unsaved() && !await confirmDlg('繪圖尚未儲存', '繪圖還沒有存成圖片，離開後會消失。\n要放棄這張繪圖嗎？', '放棄繪圖')) return;
   if (await flush() === false && !await confirmDlg('儲存失敗', '這筆記錄無法寫入瀏覽器，離開會遺失剛才的修改。\n建議先取消，按「下載」匯出 JSON。', '仍要離開')) return;
-  await backupCurrent(); R = null; drawState = null; if (unlock) unlock(); unlock = null; await renderHome(); show('home'); Cloud.kick(0);
+  await backupCurrent(); R = null; drawState = null; if (unlock) unlock(); unlock = null; shown = PAGE; await renderHome(); show('home'); Cloud.kick(0);
+}
+/* 表單開著時，把另一台裝置的修改直接加進畫面。join 傳回合併結果（見 merge）。
+   正在打字、開著對話框、還能按「復原」時先不動。回傳有變動的區塊；不能加入時回傳 {why} */
+let typed = 0, composing = false; const areas = {};
+for (const t of ['input','keydown','pointerdown','compositionstart','compositionend']) $('form').addEventListener(t, () => { typed = Date.now(); if (t.startsWith('comp')) composing = t === 'compositionstart'; }, true);
+const undoing = () => !$('snk').hidden && !!$('snk').querySelector('button'), working = () => composing || Date.now() - typed < 8000 || !!document.querySelector('dialog') || undoing();
+async function joinForm(id, join) {
+  const busy = () => !R || recId !== id || working();
+  if (busy()) return {why:'busy'};
+  if ((await navigator.locks.query()).held.filter(l => l.name === 'cpb-rec-' + id).length > 1) return {why:'tabs'}; // 另一個分頁也開著同一筆
+  let out = {why:'busy'};
+  await (flushing = flushing.then(() => mutRec(id, o => {
+    if (busy() || !o || !o.rec) return;
+    const m = join(pending ? touch(o, {rec:R}) : {...o, rec:R}), [x] = m.rows;
+    if (m.rows.length > 1) { out = {why:'both', hit:m.hit}; return; }
+    if (!x.rec || (x.rec.deletedAt && !R.deletedAt)) { out = {why:'gone'}; return; }
+    clearTimeout(saveT); pending = false; out = putIn(structuredClone(x.rec)); return x;
+  })).then(() => true, e => { console.error(e); out = {why:'busy'}; if (R && recId === id) dirty(); return false; }));
+  return out;
+}
+/* 只換有變動的欄位、只重畫那幾個區塊；游標和捲動位置留在原處 */
+function putIn(rec) {
+  const parts = new Set(), a = document.activeElement, seen = [...$('body').children].find(x => x.getBoundingClientRect().bottom > 60), y = seen && seen.getBoundingClientRect().top, gas = R.monitoringData;
+  for (const k of new Set([...Object.keys(R), ...Object.keys(rec)])) if (!eqJ(R[k], rec[k])) { if (k in rec) R[k] = rec[k]; else delete R[k]; parts.add(partOf(k)); }
+  for (const p of parts) if (areas[p]) { const {box, draw} = areas[p], same = () => [...box.querySelectorAll('input,select,textarea,button')].filter(x => x.getAttribute('aria-label') === a.getAttribute('aria-label')), i = box.contains(a) ? same().indexOf(a) : -1, sel = i >= 0 && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+    draw(); if (i < 0) continue;
+    const id = p === 'Blood Gas Data' && gas[i] && gas[i].id, b = same()[id ? R.monitoringData.findIndex(e => e.id === id) : i]; if (b) { b.focus({preventScroll:true}); if (sel) b.setSelectionRange(...sel); } }
+  const d = seen ? seen.getBoundingClientRect().top - y : 0; if (d) scrollBy(0, d);
+  if (parts.size) { backupDue = true; recalc(); } return [...parts];
 }
 function section(title, build) {
   const body = el('div', {class:'sb0'}), s = el('section', {class:'sec'}), h = el('button', {type:'button', class:'sh', 'aria-expanded':'true', onclick:() => { const c = s.classList.toggle('cl'); h.setAttribute('aria-expanded', String(!c)); }}, title, ico('up'));
   const own = []; // 本區塊登記的同步函式，重繪時一併換掉
   const redraw = () => { sync = sync.filter(f => !own.includes(f)); own.length = 0; const n = sync.length; body.replaceChildren(...[build(redraw)].flat()); own.push(...sync.slice(n)); recalc(); };
-  s.append(h, body); redraw(); return s;
+  s.append(h, body); redraw(); areas[title] = {box:s, draw:redraw}; return s;
 }
 /* [碼表][時間欄][×] */
 function timeCells(e, key, label, after) {
@@ -834,7 +1001,7 @@ function renderForm() {
   const names = (key, label) => { const f = TF({label, get:() => R[key].join(', '), set:v => { R[key] = v.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean); }}); f.inp.addEventListener('blur', () => f.sync()); return hint(f, key, true); };
   const dateF = (key, label, def) => { const f = TF({label, icon:'cal', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
   statusEl = el('span', {class:'st'});
-  const bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), el('h2', {}, '人工心肺機使用記錄表'), statusEl,
+  const h2 = el('h2', {}, '人工心肺機使用記錄表'), chip = Cloud.chip(), bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), chip ? el('div', {class:'tt'}, h2, chip) : h2, statusEl,
     ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
     ib('down', '匯出 JSON', () => download(fileBase(R) + '.json', JSON.stringify(R, null, 2), 'application/json')),
     ib('code', '匯出 HTML', () => exportOne('HTML')), el('span', {style:'width:6px'}), btn('Export PDF', () => exportOne('PDF'), 'fill', 'pdf'));
@@ -893,12 +1060,12 @@ function renderForm() {
     return [...L.map((e, i) => el('div', {class:'tr dr'}, TF({obj:e, key:'drug', label:'Drug'}), ...timeCells(e, 'onTime', 'Time'), TF({obj:e, key:'dosage', label:'Dosage', num:1}), SEL({obj:e, key:'dosageUnit', opts:['g','U'], cls:'', aria:'劑量單位'}), removeBtn(L, i, newDrug, redraw))),
       addLink('Add Drug', () => { L.push(newDrug()); dirty(); redraw(); })]; });
   const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
-    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => lab(LIMITS[k] ? markWarn(TF({obj:e, key:k, aria:n, on:recalc}), () => limitWarn(k, e[k])) : TF({obj:e, key:k, aria:n}), n); const t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); recalc(); } }}), 'Time');
+    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k)}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); recalc(); } }}), 'Time');
       return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), '/', c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
     return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), warnLine(() => L.flatMap(gasWarnings)), el('div', {class:'gl'}, addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); }), gasPhotoBtn(redraw))]; });
   const comments = section('Comments', () => commentUI());
 
-  const sg = el('div', {class:'sg'}, TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]}));
+  const sg = el('div', {class:'sg'}), sign = () => sg.replaceChildren(TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]})); sign(); areas.Signature = {box:sg, draw:sign};
   $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(), sg));
 }
 addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => b.classList.toggle('sc', scrollY > 4)), {passive:true});
@@ -1025,7 +1192,7 @@ function drawUI() {
 }
 
 /* ---------- 匯出、備份、匯入 ---------- */
-function download(name, data, type) { const u = URL.createObjectURL(new Blob([data], {type:type + ';charset=utf-8'})), a = el('a', {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+function download(name, data, type) { const u = URL.createObjectURL(new Blob([data].flat(), {type:type + ';charset=utf-8'})), a = el('a', {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
 async function exportOne(kind) {
   await flush(); const w = timeWarnings(R), vw = valueWarnings(R), rows = [['病人姓名',R.name || '（未填）'],['病歷號',R.medicalRecordNo || '（未填）'],['手術日期',day(R.date)],['診斷',R.diagnosis || '（未填）'],['術式',R.procedures.join(', ') || '（未填）']];
   if (total(R.completeBypass)) rows.push(['完全體外循環時間', totalStr(R.completeBypass)]); if (total(R.aorticCrossClamping)) rows.push(['主動脈阻斷時間', totalStr(R.aorticCrossClamping)]);
@@ -1054,8 +1221,10 @@ async function backupDialog() {
       '記錄存在這台電腦的這個瀏覽器裡。清除瀏覽器資料或換電腦時記錄會不見，請設定備份資料夾，或定期下載備份。',
       el('div', {style:'margin-top:10px;font-weight:600'}, !canDir ? '這個瀏覽器不支援備份資料夾，請改用 Chrome 或 Edge，或使用下載備份。' : h ? '備份資料夾：' + h.name : '尚未設定備份資料夾')),
     el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('關閉', () => c()), btn('下載全部記錄（JSON）', () => c('all')), canDir && btn(h ? '更換備份資料夾' : '選擇備份資料夾', () => c('dir'), 'fill'))], 560);
-  if (act === 'all') { if (!live.length) return snack('尚無記錄'); download(`CPB_全部備份_${isoDay(new Date()).replace(/-/g, '')}.json`, JSON.stringify(live.map(x => x.rec), null, 2), 'application/json'); }
-  if (act === 'dir') { const d = await chooseDir(); if (d) { try { for (const x of live) await writeFile(d, `${fileBase(x.rec)}_${x.id.slice(-6)}.json`, JSON.stringify(x.rec, null, 2)); snack(`已備份 ${live.length} 筆記錄到「${d.name}」，之後離開表單時會自動備份`); } catch (e) { snack('備份失敗：' + e.message, {kind:'e'}); } } }
+  if (act === 'all') { if (!live.length) return snack('尚無記錄'); const out = [];
+    for (const x of live) { const rec = await fullRec(x.id); if (rec) out.push(new Blob([(out.length ? ',\n' : '[\n') + JSON.stringify([rec], null, 2).slice(2, -2)])); }
+    download(`CPB_全部備份_${isoDay(new Date()).replace(/-/g, '')}.json`, [...out, '\n]'], 'application/json'); }
+  if (act === 'dir') { const d = await chooseDir(); if (d) { try { for (const x of live) { const rec = await fullRec(x.id); if (rec) await writeFile(d, `${fileBase(rec)}_${x.id.slice(-6)}.json`, JSON.stringify(rec, null, 2)); } snack(`已備份 ${live.length} 筆記錄到「${d.name}」，之後離開表單時會自動備份`); } catch (e) { snack('備份失敗：' + e.message, {kind:'e'}); } } }
 }
 /* 可讀：單筆 JSON、多筆陣列、原程式的 shared_preferences.json（含預設清單） */
 function parseImport(text) {
@@ -1065,52 +1234,56 @@ function parseImport(text) {
   return list.map(normalize);
 }
 async function importFiles(files) {
-  let ok = 0, dup = 0; const bad = [], seen = new Set((await allRecs()).map(x => strip(x.rec)));
-  for (const f of files) { try { for (const r of parseImport(await f.text())) { const k = strip(r); if (seen.has(k)) { dup++; continue; } seen.add(k); await putRec({id:uid(), rec:r}); ok++; } } catch (e) { console.error(e); bad.push(f.name); } }
+  let ok = 0, dup = 0; const bad = [], seen = new Set(); await eachRow(x => { try { if (!x.gone) seen.add(hash(strip(x.rec))); } catch {} });
+  for (const f of files) { try { for (const r of parseImport(await f.text())) { const k = hash(strip(r)); if (seen.has(k)) { dup++; continue; } seen.add(k); await putRec({id:uid(), rec:r}); ok++; } } catch (e) { console.error(e); bad.push(f.name); } }
   await renderHome();
   if (bad.length) snack(`匯入失敗：檔案格式錯誤（${bad.join('、')}）` + (ok ? `；其他 ${ok} 筆已匯入` : ''), {kind:'e', ms:8000}); else snack(`匯入成功：${ok} 筆` + (dup ? `，略過重複 ${dup} 筆` : ''));
 }
 
 /* ---------- 清單頁 ---------- */
-let items = [], query = '', sortKey = 'date', sortDir = -1, range = null, multiSel = null;
+const PAGE = 100, order = new Intl.Collator('zh-Hant'); // 清單先畫 100 筆，往下捲再加，記錄再多也不會變慢
+let items = [], broken = [], query = '', sortKey = 'date', sortDir = -1, range = null, multiSel = null, shown = PAGE, grow = null;
 const COLS = [['name','姓名',16.5],['medicalRecordNo','病歷號',11],['date','日期',12.5],['diagnosis','診斷',39],['surgeons','手術醫師',16]];
 const cell = (r, k) => k === 'date' ? day(r.date) : k === 'surgeons' ? r.surgeons.join(', ') : r[k];
 function filtered() {
   const q = query.trim().toLowerCase();
   return items.filter(({rec:r}) => !r.deletedAt && (!q || [r.name, r.medicalRecordNo, r.diagnosis].some(x => x.toLowerCase().includes(q))) && (!range || (day(r.date) >= range[0] && day(r.date) <= range[1])))
-    .sort((a, b) => cell(a.rec, sortKey).localeCompare(cell(b.rec, sortKey), 'zh-Hant') * sortDir);
+    .sort((a, b) => order.compare(cell(a.rec, sortKey), cell(b.rec, sortKey)) * sortDir);
 }
 async function renderHome() {
-  items = (await allRecs()).map(x => ({id:x.id, rec:normalize(x.rec), conflictOf:x.conflictOf, at:x.at, dev:x.dev}));
+  const all = [...(await rows()).values()].filter(x => !x.gone).sort((a, b) => a.id < b.id ? -1 : 1); items = all.filter(x => !x.bad); broken = all.filter(x => x.bad);
   const due = r => r && r.deletedAt && Date.now() - new Date(r.deletedAt) > 30 * 864e5, old = items.filter(x => due(x.rec)); for (const x of old) await delRec(x.id, o => due(o.rec)); items = items.filter(x => !old.includes(x));
   drawHome();
 }
 function drawHome() {
   const live = items.filter(x => !x.rec.deletedAt).length, trash = items.length - live;
   const file = el('input', {type:'file', accept:'.json,application/json', multiple:true, hidden:true, onchange:() => importFiles([...file.files])});
-  const q = el('input', {type:'text', placeholder:'搜尋病患姓名、病歷號、診斷...', value:query, 'aria-label':'搜尋', autocomplete:'off', oninput:() => { query = q.value; body(); }});
+  const q = el('input', {type:'text', placeholder:'搜尋病患姓名、病歷號、診斷...', value:query, 'aria-label':'搜尋', autocomplete:'off', oninput:() => { query = q.value; shown = PAGE; body(); }});
   const tb = el('tbody'), host = el('div'), fabs = el('div', {class:'fabs'});
-  const table = el('table', {class:'lst'}, el('colgroup', {}, COLS.map(c => el('col', {style:`width:${c[2]}%`})), el('col', {style:'width:5%'})), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } drawHome(); }}, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'), t)), el('th', {style:'cursor:default'}))), tb);
+  const table = el('table', {class:'lst'}, el('colgroup', {}, COLS.map(c => el('col', {style:`width:${c[2]}%`})), el('col', {style:'width:5%'})), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } shown = PAGE; drawHome(); }}, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'), t)), el('th', {style:'cursor:default'}))), tb);
   const body = () => {
-    const L = filtered();
-    tb.replaceChildren(...L.flatMap(x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
+    const L = filtered(), row = x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
       const pr = !multiSel && Cloud.pairOf(x); return [el('tr', {class:on ? 'sel' : '', tabIndex:0, onclick:go, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) go(); }}, COLS.map(([k], i) => el('td', {class:i ? '' : 'nm', title:cell(r, k)}, !i && (multiSel ? el('input', {type:'checkbox', checked:on, tabIndex:-1, style:'pointer-events:none'}) : ico('person')), cell(r, k) || (i ? '' : '未命名'))),
-        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))), pr && el('tr', {class:'cf'}, el('td', {colSpan:6}, el('button', {type:'button', onclick:() => Cloud.choose(...pr)}, ico('warn'), `有兩個版本（${x.dev || '未知裝置'}）— 點這裡選擇`)))].filter(Boolean); }));
+        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))), pr && el('tr', {class:'cf'}, el('td', {colSpan:6}, el('button', {type:'button', onclick:() => Cloud.choose(...pr)}, ico('warn'), `有兩個版本（${x.dev || '未知裝置'}）— 點這裡選擇`)))].filter(Boolean); };
+    if (grow) grow.disconnect(); grow = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { grow.disconnect(); tb.append(...L.slice(shown, shown += PAGE).flatMap(row)); more(); } }, {rootMargin:'800px'});
+    const more = () => { if (L.length > shown) grow.observe(tb.lastElementChild); };
+    tb.replaceChildren(...L.slice(0, shown).flatMap(row)); more();
     host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
     const n = multiSel ? multiSel.size : 0, chosen = () => items.filter(x => multiSel.has(x.id)), F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
-    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？`, '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) await printRecord(x.rec); }, !n)]
+    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？`, '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n)]
       : [F('','list','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
   };
   $('home').replaceChildren(
     el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : ''), file),
-    el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; drawHome(); }, 'sm')),
-    Cloud.bar(), host, fabs);
+    el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; shown = PAGE; drawHome(); }, 'sm')),
+    Cloud.bar(), newer ? el('button', {type:'button', class:'cb0 run', onclick:() => location.reload()}, el('i'), el('span', {}, '有新版本，點這裡更新')) : '',
+    broken.length ? el('button', {type:'button', class:'cb0 err', onclick:async () => { const L = []; for (const x of broken) L.push(await getRow(x.id)); download('CPB_損壞記錄.json', JSON.stringify(L.map(x => x && x.rec), null, 2), 'application/json'); }}, el('i'), el('span', {}, `有 ${broken.length} 筆記錄的內容損壞，無法顯示，點這裡下載原始內容`)) : '', host, fabs);
   body();
 }
 async function pickRange() {
   const v = await modal((c, d) => { const a = el('input', {type:'date', value:range ? range[0] : ''}), b = el('input', {type:'date', value:range ? range[1] : ''}); const st = 'height:42px;border:1px solid #73777f;border-radius:5px;padding:0 10px;background:none';
     a.style = b.style = st; return [el('h3', {}, '選擇日期範圍'), el('div', {style:'display:flex;align-items:center;gap:10px'}, a, '～', b), el('div', {class:'ac'}, btn('取消', () => c()), btn('確定', () => { let x = a.value || '0000-01-01', y = b.value || '9999-12-31'; if (!a.value && !b.value) return c('clear'); if (x > y) [x, y] = [y, x]; c([x, y]); }, 'fill'))]; });
-  if (v) { range = v === 'clear' ? null : v; drawHome(); }
+  if (v) { range = v === 'clear' ? null : v; shown = PAGE; drawHome(); }
 }
 async function trashItems(list) {
   const at = localNow(); for (const x of list) { x.rec.deletedAt = at; await setTrash(x.id, at); } drawHome();
@@ -1127,18 +1300,18 @@ async function batchHTML(list) {
   if (canDir) {
     let d = await dirHandle(true);
     if (!d) { if (!await confirmDlg('設定自動備份資料夾', '請先設定備份資料夾，HTML 檔案將儲存到該資料夾。', '立即設定')) return; d = await chooseDir(); if (!d) return; }
-    try { const used = {}; for (const x of list) { const b = fileBase(x.rec), n = used[b] = (used[b] || 0) + 1; await writeFile(d, b + (n > 1 ? `_${n}` : '') + '.html', reportHTML(x.rec)); } snack(`已匯出 ${list.length} 個 HTML 檔案至備份資料夾`); multiSel = null; drawHome(); } catch (e) { snack('儲存檔案失敗: ' + e.message, {kind:'e'}); }
-  } else { for (const x of list) { download(fileBase(x.rec) + '.html', reportHTML(x.rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } multiSel = null; drawHome(); }
+    try { const used = {}; for (const x of list) { const rec = await fullRec(x.id); if (!rec) continue; const b = fileBase(rec), n = used[b] = (used[b] || 0) + 1; await writeFile(d, b + (n > 1 ? `_${n}` : '') + '.html', reportHTML(rec)); } snack(`已匯出 ${list.length} 個 HTML 檔案至備份資料夾`); multiSel = null; drawHome(); } catch (e) { snack('儲存檔案失敗: ' + e.message, {kind:'e'}); }
+  } else { for (const x of list) { const rec = await fullRec(x.id); if (rec) download(fileBase(rec) + '.html', reportHTML(rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } multiSel = null; drawHome(); }
 }
 
 /* ---------- 雲端同步（Google 雲端硬碟，先加密再上傳）----------
    - 每筆記錄一個加密檔；雲端只看得到亂碼。金鑰由同步密碼推導，密碼不會上傳，忘記就無法解開。
-   - 每筆記錄帶版本向量 vv {裝置代號:次數}。只有雲端版本「包含」本機版本時才直接更新，否則兩份都保留。
+   - 每筆記錄帶版本向量 vv {裝置代號:次數}。雲端版本「包含」本機版本時直接更新；兩邊都改過時自動合併（見 merge），改到同一格才兩份都保留、請使用者選。
    - 雲端檔案遺失不視為刪除，會重新上傳；永久刪除則以刪除標記同步。 */
 const Cloud = (() => {
   const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const FIELDS = 'id,name,md5Checksum,createdTime,appProperties', ITER = 600000, enc = new TextEncoder(), dec = new TextDecoder();
-  let cfg = null, tok = null, state = 'off', note = '', left = 0, kickT = null, stale = false, again = false, told = {};
+  let cfg = null, tok = null, state = 'off', note = '', left = 0, kickT = null, idleT = null, again = false, told = '', step = null, held = null;
   const on = () => !!CLOUD_CLIENT_ID;
   const ua = navigator.userAgent, devGuess = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android 手機' : /Windows/.test(ua) ? 'Windows 電腦' : /Mac/.test(ua) ? 'Mac 電腦' : '電腦';
   const b64 = u => { let s = ''; for (const x of new Uint8Array(u)) s += String.fromCharCode(x); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -1182,13 +1355,22 @@ const Cloud = (() => {
     if (hint && t.email.toLowerCase() !== hint.toLowerCase()) throw fail('auth', `請用原本的帳號 ${hint} 登入`);
     tok = t; return t;
   }
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
   async function api(url, opt = {}, t = tok) {
-    if (!t || t.exp < Date.now()) throw fail('auth', '登入已過期');
-    let r; try { r = await fetch(url, {...opt, headers:{...opt.headers, Authorization:'Bearer ' + t.token}, signal:AbortSignal.timeout(120000)}); } catch { throw fail('net', '連不到雲端'); }
-    if (r.status === 401) { tok = null; kvSet('cloudTok', null).catch(() => {}); throw fail('auth', '登入已過期'); }
-    if (!r.ok) throw Object.assign(fail(r.status === 429 || r.status >= 500 ? 'net' : 'http', '雲端回應錯誤 ' + r.status), {status:r.status});
-    return r;
+    for (let i = 0;; i++) {
+      if (!t || t.exp < Date.now()) throw fail('auth', '登入已過期');
+      let r; try { r = await fetch(url, {...opt, headers:{...opt.headers, Authorization:'Bearer ' + t.token}, signal:AbortSignal.timeout(120000)}); } catch { throw fail('net', '連不到雲端'); }
+      if (r.ok) return r;
+      if (r.status === 401) { tok = null; kvSet('cloudTok', null).catch(() => {}); throw fail('auth', '登入已過期'); }
+      const why = r.status === 403 ? (((((await r.json().catch(() => 0)) || {}).error || {}).errors || [])[0] || {}).reason || '' : '';
+      if (/storageQuota/i.test(why)) throw fail('full', 'Google 雲端硬碟空間已滿，新填的內容只存在這台裝置。清出空間後會自動繼續');
+      const slow = r.status === 429 || /rateLimit/i.test(why), down = r.status >= 500; // 一次傳太多筆或 Google 暫時沒有回應：隔一下再試
+      if (i < 5 && (slow || (down && opt.method !== 'POST' && i < 2))) { await wait(1000 * 2 ** i * (1 + Math.random())); continue; }
+      throw Object.assign(slow || down ? fail('late', 'Google 暫時忙線，稍後會自動再試') : fail('http', `雲端回應錯誤 ${r.status}${why && `（${why}）`}`), {status:r.status});
+    }
   }
+  /* 同時處理幾筆；有一筆失敗就不再開始新的，等進行中的結束後回報 */
+  async function pool(size, list, fn) { const q = [...list]; let err = null; if (step) draw(); await Promise.all(Array.from({length:size}, async () => { while (q.length && !err) { try { await fn(q.shift()); } catch (e) { err = err || e; } if (step) { step.n--; draw(); } } })); step = null; if (err) throw err; }
 
   /* --- 雲端硬碟 --- */
   async function list() {
@@ -1218,28 +1400,9 @@ const Cloud = (() => {
   const putVault = async (L, v) => put(null, {name:'cpb-vault.json', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'vault'}}, enc.encode(JSON.stringify(v)));
   const readVault = async f => JSON.parse(dec.decode(await get(f)));
 
-  /* --- 合併 --- */
-  const covers = (a, b) => Object.keys(b || {}).every(k => ((a || {})[k] || 0) >= b[k]);
-  const same = (row, r) => !!row.gone === !!r.gone && (row.gone || (strip(row.rec) === strip(r.rec) && (row.conflictOf || '') === (r.conflictOf || '')));
-  const asRow = (id, r, f, old, rk) => ({id, rk, rec:r.rec, gone:!!r.gone, conflictOf:r.conflictOf || '', at:r.at, dev:r.dev, vv:r.vv, md5:f.md5Checksum, dirty:false, n:((old && old.n) || 0) + 1, c:old && old.c});
-  /* 回傳要寫入的列（可能兩列）；純函式，方便檢查 */
-  function merge(row, r, f, rk) {
-    const id = r.id;
-    if (!row) return [asRow(id, r, f, null, rk)];
-    row = {...row, rk, vv:{...row.vv}};
-    if (row.pend && (r.vv[cfg.dev] || 0) >= row.pend) { row.vv[cfg.dev] = row.pend; if (row.n === row.pendN) row.dirty = false; } // 上次其實已上傳成功，只是沒收到回應
-    row.pend = 0;
-    if (same(row, r)) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:false}];
-    const isDirty = row.dirty !== false;
-    if (!isDirty && covers(r.vv, row.vv)) return [asRow(id, r, f, row, rk)];
-    if (covers(row.vv, r.vv) && Object.keys(row.vv).length) return [{...row, md5:f.md5Checksum, dirty:true}]; // 雲端較舊
-    if (row.gone) return [asRow(id, r, f, row, rk)];                                    // 一邊刪除、一邊修改：保留修改
-    if (r.gone) return [{...row, vv:r.vv, md5:f.md5Checksum, dirty:true}];
-    return [asRow(id, r, f, row, rk), {id:`${id}~${cfg.dev}${row.n || 0}`, rec:row.rec, conflictOf:id, at:row.at || Date.now(), dev:row.dev || cfg.devName, dirty:true, n:1, vv:{}}];
-  }
-  /* 表單開著的記錄不合併，等關閉後再處理 */
+  /* --- 同步一輪 --- */
+  /* 表單開著的記錄由 joinForm 加進畫面，不在背後改動 */
   const exclusive = (id, fn) => navigator.locks.request('cpb-rec-' + id, {ifAvailable:true}, l => l ? fn() : 'busy');
-  const rows = () => tx('records', 'readonly', s => s.getAll());
 
   async function pass() {
     const L = await list();
@@ -1249,41 +1412,60 @@ const Cloud = (() => {
       if (v.id !== cfg.vault.id && cfg.next && cfg.next.vault.id === v.id) await adopt(cfg.next); // 上次換密碼做到一半：接著完成
       if (v.id !== cfg.vault.id) throw fail('pw', '同步密碼已更換');
     }
-    let local = new Map((await rows()).map(x => [x.id, x])), changed = false, bad = 0, conflicts = 0; const remote = new Map(), skip = new Set();
-    for (const f of L.recs) {
-      const id = f.name.replace(/\.cpb$/, ''), extra = remote.has(id); if (!extra) remote.set(id, f);
-      const row = local.get(id); if (!extra && row && row.md5 === f.md5Checksum) continue;
-      let r, rk; try { [r, rk] = await openAny(id, await get(f)); } catch (e) { if (e.kind === 'http' && e.status === 404) { remote.delete(id); continue; } if (e.kind) throw e; bad++; skip.add(id); continue; }
-      if (r.rec) r.rec = normalize(r.rec);
-      if (extra) { // 同一筆出現兩個檔案：內容不同就另存一份，再移除多的檔案
-        const p = local.get(id);
-        if (!r.gone && !(p && same(p, r)) && !(p && covers(p.vv, r.vv))) { const cid = `${id}~${f.id.slice(-6)}`; await mutRec(cid, o => o || {id:cid, rec:r.rec, conflictOf:id, at:r.at, dev:r.dev, dirty:true, n:1, vv:{}}); changed = true; conflicts++; }
-        if (p && !skip.has(id)) await drop(f); continue;
-      }
-      /* 兩台裝置各自匯入同一份舊資料：內容相同且本機這份還沒上傳過，就併成一筆 */
-      const twin = !row && !r.gone && [...local.values()].find(x => !x.gone && !x.md5 && !x.pend && !x.conflictOf && strip(x.rec) === strip(r.rec));
-      if (twin && await exclusive(twin.id, () => mutRec(twin.id, o => o && o.n === twin.n ? null : undefined)) !== 'busy') local.delete(twin.id);
-      let out;
-      const got = await exclusive(id, () => new Promise((ok, no) => {
-        const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id);
-        q.onsuccess = () => { out = merge(q.result, r, f, rk); out.forEach(x => s.put(x)); }; t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error);
-      }));
-      if (got === 'busy') { skip.add(id); if (R && recId === id && told[id] !== f.md5Checksum) { told[id] = f.md5Checksum; snack('這筆記錄在另一台裝置有新的修改，關閉表單後會自動合併。', {kind:'w', ms:9000}); } continue; }
-      out.forEach(x => local.set(x.id, x)); changed = true; if (out.length > 1) conflicts++;
+    const local = await rows(), remote = new Map(), extra = [], skip = new Set(), both = [], mixed = []; let news = false, bad = 0, odd = 0;
+    for (const f of L.recs) { const id = f.name.replace(/\.cpb$/, ''); if (remote.has(id)) extra.push([id, f]); else remote.set(id, f); }
+    const read = async (id, f) => { // 雲端剛刪除或解不開的，這一輪略過
+      try { const [r, rk] = await openAny(id, await get(f)); if (r.rec) r.rec = normalize(r.rec); return [r, rk]; }
+      catch (e) { if (e.kind === 'http' && e.status === 404) { if (remote.get(id) === f) remote.delete(id); } else if (e.kind) throw e; else { bad++; skip.add(id); } return null; } };
+    const need = [...remote].filter(([id, f]) => (local.get(id) || {}).md5 !== f.md5Checksum);
+    /* 兩台裝置各自匯入同一份舊資料：內容相同且本機這份還沒上傳過，就併成一筆 */
+    const mine = x => !x.gone && !x.bad && !x.md5 && !x.pend && !x.conflictOf, twins = new Map();
+    if (need.some(([id]) => !local.has(id)) && [...local.values()].some(mine)) await eachRow(x => { if (mine(x) && !(local.get(x.id) || {}).bad) { const k = hash(strip(x.rec)); twins.set(k, [...(twins.get(k) || []), x.id]); } });
+    if (need.length) step = {t:'下載', n:need.length};
+    await pool(6, need, async ([id, f]) => {
+      const x = held && held.md5 === f.md5Checksum ? held.x : await read(id, f); if (!x) return; const [r, rk] = x;
+      const t = !local.has(id) && !r.gone && (twins.get(hash(strip(r.rec))) || []).shift();
+      if (t) await exclusive(t, () => mutRec(t, o => o && mine(o) && strip(o.rec) === strip(r.rec) ? null : undefined));
+      const join = o => merge(o, r, f, rk, cfg.dev, cfg.devName); let m = null, got;
+      try { got = await exclusive(id, () => mutRec(id, o => (m = join(o)).rows)); } catch (e) { console.error('無法合併', id, e); odd++; skip.add(id); return; }
+      if (got === 'busy') { skip.add(id); if (R && recId === id) await openOne(id, f, x, join, skip); return; }
+      news = true; if (m.how) (m.how === 'both' ? both : mixed).push(m);
+    });
+    for (const [id, f] of extra) { // 同一筆出現兩個檔案：內容不同就另存一份，再移除多的檔案
+      const x = await read(id, f); if (!x) continue; const [r] = x, p = await getRow(id);
+      if (!r.gone && !(p && (sameRec(p, r) || covers(p.vv, r.vv)))) { const cid = `${id}~${f.id.slice(-6)}`; await mutRec(cid, o => o || {id:cid, rec:r.rec, conflictOf:id, at:r.at, dev:r.dev, dirty:true, n:1, vv:{}}); news = true; both.push({hit:[]}); }
+      if (p && !skip.has(id)) await drop(f);
     }
-    if (changed) { stale = true; chan && chan.postMessage({t:'saved', tab:tabId}); refresh(); }
-    if (conflicts) snack(`有 ${conflicts} 筆記錄在兩台裝置同時修改，兩份都已保留，請在清單中選擇。`, {kind:'w', ms:9000});
-    const todo = (await rows()).filter(x => !skip.has(x.id) && (owes(x) || !remote.has(x.id)) && !(x.gone && !remote.has(x.id)));
-    left = todo.length;
-    for (const x of todo) { draw(); await upload(L, remote.get(x.id), x.id); left--; }
+    if (news) { stale = true; chan && chan.postMessage({t:'saved', v:2, tab:tabId}); refresh(); }
+    if (both.length) { const where = [...new Set(both.flatMap(m => m.hit))]; snack(`有 ${both.length} 筆記錄在兩台裝置填了不同的內容${where.length ? `（${where.join('、')}）` : ''}，兩個版本都已保留，請在清單中選擇。`, {kind:'w', ms:9000}); }
+    else if (mixed.length) snack(`有 ${mixed.length} 筆記錄在兩台裝置都改過，已自動合併。`, {ms:6000});
+    const now = [...(await rows()).values()];
+    for (const x of now) if (x.hist && x.dirty === false && Date.now() - x.at > 6e5 && (remote.get(x.id) || {}).md5Checksum === x.md5) await mutRec(x.id, o => o && o.dirty === false && o.md5 === x.md5 ? {...o, past:[]} : undefined); // 已確定一致，舊內容不用再留
+    const todo = now.filter(x => !skip.has(x.id) && !x.bad && (owes(x) || !remote.has(x.id)) && !(x.gone && !remote.has(x.id)));
+    if (todo.some(x => !remote.has(x.id))) await folderId(L);
+    if (todo.length) step = {t:'上傳', n:todo.length};
+    await pool(3, todo, x => upload(L, remote.get(x.id), x.id));
     if (!await syncPresets(L)) bad++;
     if (bad) throw fail('bad', `${bad} 個雲端檔案無法解密，已略過` + (cfg.vault.rot ? '。若剛換過密碼，請先打開更換密碼的那台裝置' : ''));
+    if (odd) throw fail('bad', `${odd} 筆記錄的內容損壞，已略過`);
+  }
+  /* 使用者一停下來就把留著的修改加進去（只在本機等，不必一直連線） */
+  const whenIdle = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (held && R) working() ? whenIdle() : run(); }, 1500); };
+  /* 這台正開著的表單：能合併就直接加進畫面；不能的話先留著，關閉表單後再處理 */
+  async function openOne(id, f, x, join, skip) {
+    const out = await joinForm(id, join), say = t => { if (told !== f.md5Checksum) { told = f.md5Checksum; snack(t, {kind:'w', ms:9000}); } };
+    if (Array.isArray(out)) { held = null; skip.delete(id); stale = true; if (out.length) snack(`另一台裝置填的 ${out.join('、')} 已加入這份表單。`, {ms:6000}); return; }
+    held = {md5:f.md5Checksum, x};
+    if (out.why === 'busy') whenIdle();
+    else if (out.why === 'tabs') say('這筆記錄在另一台裝置有新的修改，關閉表單後會自動合併。');
+    else if (out.why === 'both') say(`另一台裝置在 ${out.hit.join('、') || '這筆記錄'} 填了不同的內容。關閉表單後，請在清單選擇要留哪一個。`);
+    else say('這筆記錄在另一台裝置被刪除。繼續填寫就會保留；沒有修改的話，關閉後會移除。');
   }
   /* 醫師、技師、氧合器、手術項目清單。上傳後要等下次確認雲端仍是自己那份，才當成雙方一致 */
   async function syncPresets(L) {
     const AAD = 'presets', cur = async () => pickP({...DEFAULTS, ...(await kvGet('presets') || {})});
     let st = await kvGet('presetSync') || {}; if (st.vaultAcc !== cfg.email) st = {vaultAcc:cfg.email}; st.base = st.base || pickP(DEFAULTS);
-    const apply = async theirs => { const now = await cur(), m = merge3(st.base, now, theirs); if (!eqP(m, now)) { presets = {...presets, ...m}; await kvSet('presets', presets); chan && chan.postMessage({t:'presets', tab:tabId}); } };
+    const apply = async theirs => { const now = await cur(), m = merge3(st.base, now, theirs); if (!eqJ(m, now)) { presets = {...presets, ...m}; await kvSet('presets', presets); chan && chan.postMessage({t:'presets', tab:tabId}); } };
     const f = L.presets[0];
     for (const x of L.presets.slice(1)) { let o; try { [o] = await openAny(AAD, await get(x)); } catch (e) { if (e.kind) throw e; return false; } const b = st.base; st.base = pickP(DEFAULTS); await apply(pickP(o)); st.base = b; await drop(x); }
     if (f && st.sent && st.sent.md5 === f.md5Checksum) { st.base = st.sent.lists; st.md5 = f.md5Checksum; st.rk = st.sent.rk; }
@@ -1292,7 +1474,7 @@ const Cloud = (() => {
       o = pickP(o); await apply(o); st.base = o; st.md5 = f.md5Checksum; st.rk = rk;
     }
     st.sent = null; const mine = await cur();
-    if (eqP(mine, st.base) && (f ? !oldKey(st) : eqP(mine, pickP(DEFAULTS)))) { await kvSet('presetSync', st); return true; }
+    if (eqJ(mine, st.base) && (f ? !oldKey(st) : eqJ(mine, pickP(DEFAULTS)))) { await kvSet('presetSync', st); return true; }
     if (f && (await (await api(`${API}/${f.id}?fields=${FIELDS}`)).json()).md5Checksum !== f.md5Checksum) { again = true; await kvSet('presetSync', st); return true; }
     const res = await put(f && f.id, f ? {} : {name:'cpb-presets.cpb', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'presets'}}, await seal(cfg.key, AAD, mine));
     st.sent = {md5:res.md5Checksum, lists:mine, rk:cfg.vault.id}; await kvSet('presetSync', st); return true;
@@ -1303,12 +1485,12 @@ const Cloud = (() => {
       let now; try { now = await (await api(`${API}/${f.id}?fields=${FIELDS},trashed`)).json(); } catch (e) { if (e.status === 404) { again = true; return; } throw e; }
       if (now.trashed || now.md5Checksum !== f.md5Checksum) { again = true; return; }
     }
-    const row = await mutRec(id, o => { if (!o || (f && o.md5 !== f.md5Checksum)) return; if (f && o.dirty === false) return {...o, pend:0}; const c = Math.max(o.c || 0, (o.vv || {})[cfg.dev] || 0) + 1; return {...o, c, pend:c, pendN:o.n || 0, n:o.n || 0}; });
+    const row = await mutRec(id, o => { if (!o || (f && o.md5 !== f.md5Checksum)) return; if (f && o.dirty === false) return {...o, pend:0}; const c = Math.max(o.c || 0, (o.vv || {})[cfg.dev] || 0) + 1; return {...o, c, pend:c, pendN:o.n || 0, n:o.n || 0, past:o.rec ? [snap({...o.vv, [cfg.dev]:c}, o), ...(o.past || []).filter(p => covers(o.vv, p.vv))].slice(0, 4) : []}; });
     if (!row) { again = true; return; }
     const vv = row.pend ? {...row.vv, [cfg.dev]:row.pend} : row.vv, r = {v:1, id, rec:row.gone ? null : row.rec, gone:!!row.gone, conflictOf:row.conflictOf || '', at:row.at || Date.now(), dev:row.dev || cfg.devName, vv};
     const meta = f ? {} : {name:id + '.cpb', parents:[await folderId(L)], appProperties:{app:'cpb', kind:'rec'}};
     const res = await put(f && f.id, meta, await seal(cfg.key, id, r));
-    await mutRec(id, o => o && {...o, vv, md5:res.md5Checksum, rk:cfg.vault.id, pend:0, dirty:o.n !== row.n});
+    await mutRec(id, o => o && {...o, vv, md5:res.md5Checksum, rk:cfg.vault.id, pend:0, dirty:o.n !== row.n, past:o.n !== row.n ? o.past : (o.past || []).filter(p => !covers(p.vv, vv))});
   }
 
   /* --- 排程與狀態 --- */
@@ -1316,7 +1498,7 @@ const Cloud = (() => {
   function run() {
     if (!cfg) return Promise.resolve();
     if (running) { again = true; return running; }
-    clearTimeout(kickT);
+    clearTimeout(kickT); const was = state;
     return running = navigator.locks.request('cpb-sync', {ifAvailable:true}, async l => {
       if (!l) return kick(5000); // 另一個分頁正在同步
       cfg = await kvGet('cloud') || null; if (!cfg) { state = 'off'; stale = true; return; } // 其他分頁可能剛換密碼或停止同步
@@ -1328,19 +1510,25 @@ const Cloud = (() => {
       let tries = 0; do { again = false; await pass(); } while (again && ++tries < 3);
       state = 'ok'; note = nowStr();
     }).catch(e => { console.error(e); state = ['auth', 'net', 'pw'].includes(e.kind) ? e.kind : 'err'; note = e.message; }).finally(async () => {
-      running = null; left = (await rows().catch(() => [])).filter(x => owes(x) && !(x.gone && !x.md5)).length; draw(); refresh();
+      running = null; step = null; left = [...(await rows().catch(() => new Map())).values()].filter(x => owes(x) && !(x.gone && !x.md5)).length; draw(); refresh();
+      if (state === 'auth' && was !== 'auth' && R && !undoing()) snack('Google 登入已過期。填寫的內容都存在這台裝置，登入後會繼續同步。', {action:'登入', fn:relogin, kind:'w'});
     });
   }
   function kick(ms) { if (!cfg) return; clearTimeout(kickT); kickT = setTimeout(run, ms ?? (R ? 15000 : 1500)); if (state === 'ok') { state = 'wait'; draw(); } }
-  /* 使用者正在搜尋、多選或開著對話框時先不重畫清單 */
-  function refresh() { if (!stale || $('home').hidden || multiSel || document.querySelector('dialog') || document.activeElement?.matches('#home input[type=text]')) return; stale = false; renderHome(); }
   const text = () => {
     const n = left ? `，${left} 筆未上傳` : '';
-    return !cfg ? ['off', '尚未設定雲端同步'] : state === 'run' ? ['run', left ? `同步中，剩 ${left} 筆` : '同步中…'] : state === 'ok' ? [left ? 'warn' : 'ok', `已同步 ${note}${n}`] : state === 'wait' ? ['run', '等待同步…']
+    return !cfg ? ['off', '尚未設定雲端同步'] : state === 'run' ? ['run', step ? `${step.t}中，還剩 ${step.n} 筆` : '同步中…'] : state === 'ok' ? [left ? 'warn' : 'ok', `已同步 ${note}${n}`] : state === 'wait' ? ['run', '等待同步…']
       : state === 'auth' ? ['warn', `點這裡登入以繼續同步${n}`] : state === 'pw' ? ['warn', `同步密碼已更換，點這裡輸入新密碼${n}`] : state === 'net' ? ['warn', `離線，連上網路後自動同步${n}`] : ['err', '同步有問題：' + note];
   };
-  function draw() { const b = $('cloudbar'); if (b) { const [c, t] = text(); b.className = 'cb0 ' + c; b.lastChild.textContent = t; } }
-  const bar = () => { if (!on()) return ''; const [c, t] = text(); return el('button', {type:'button', id:'cloudbar', class:'cb0 ' + c, onclick:() => cfg && state === 'auth' ? relogin() : cfg && state === 'pw' ? enterNew() : dialog()}, el('i'), el('span', {}, t)); };
+  /* 表單上方的短句。前後兩段只在較寬的畫面顯示，手機放不下 */
+  const brief = () => { const [a, b, d] = {off:['', '未開啟同步', ''], run:['', step ? step.t + '中' : '同步中', ''], wait:['', '等待同步', ''], ok:left ? ['', `${left} 筆未上傳`, ''] : ['', '已同步', ' ' + note], auth:['登入過期，', '點這裡登入', ''], pw:['', '輸入新密碼', ''], net:['', '離線', '，稍後自動同步']}[state] || ['', '同步有問題', '']; return [text()[0], el('span', {class:'lg'}, a), b, el('span', {class:'lg'}, d)]; };
+  const press = () => cfg && state === 'auth' ? relogin() : cfg && state === 'pw' ? enterNew() : dialog();
+  function draw() {
+    const b = $('cloudbar'), p = $('cloudchip'); if (b) { const [c, t] = text(); b.className = 'cb0 ' + c; b.lastChild.textContent = t; }
+    if (p) { const [c, ...t] = brief(); p.className = 'cb0 in ' + c; p.lastChild.replaceChildren(...t); p.title = text()[1]; }
+  }
+  const bar = () => { if (!on()) return ''; const [c, t] = text(); return el('button', {type:'button', id:'cloudbar', class:'cb0 ' + c, onclick:press}, el('i'), el('span', {}, t)); };
+  const chip = () => { if (!cfg) return null; const [c, ...t] = brief(); return el('button', {type:'button', id:'cloudchip', class:'cb0 in ' + c, title:text()[1], onclick:press}, el('i'), el('span', {}, t)); };
   async function relogin() { try { await signIn(cfg.email); await kvSet('cloudTok', tok); await run(); } catch (e) { snack(e.message, {kind:'e', ms:7000}); } }
 
   /* --- 更換同步密碼 --- */
@@ -1387,7 +1575,7 @@ const Cloud = (() => {
       if (a === 'stop' && await confirmDlg('停止同步', '這台裝置不再同步。\n記錄仍會留在這台裝置，雲端的加密檔也不會刪除。', '停止同步')) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
       return;
     }
-    const n = (await allRecs()).length; loadGis().catch(() => {});
+    const n = [...(await rows()).values()].filter(x => !x.gone).length; loadGis().catch(() => {});
     if (!await modal(c => [el('h3', {}, '設定雲端同步'), el('div', {style:'line-height:1.7;font-size:15px'}, '手機和電腦登入同一個 Google 帳號、輸入同一組同步密碼，就能看到同一份記錄。',
       el('div', {class:'wn', style:'margin-top:12px'}, el('b', {}, ico('warn'), '開始前請確認'), el('div', {}, `• 這台裝置現有的 ${n} 筆記錄會加密後上傳。`), el('div', {}, '• 院方同意前，請只用測試資料，不要放真實病人記錄。'))),
       el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { try { await signIn(); c(true); } catch (e) { snack(e.message, {kind:'e', ms:7000}); alertIn(e.message); } }, 'fill')), el('div', {class:'er0', role:'alert'})], 480)) return;
@@ -1425,13 +1613,13 @@ const Cloud = (() => {
   async function choose(o, c) {
     const lines = r => plainText(r).split('\n').map(s => s.trim()).filter(Boolean), A = lines(o.rec), B = lines(c.rec);
     const when = x => x.at ? new Date(x.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '';
-    const card = (x, mine, other, k, close) => { const diff = mine.filter(s => !other.includes(s)), im = x.rec.commentImages.length; return el('div', {class:'vs'}, el('b', {}, x.dev || '未知裝置'), el('small', {}, when(x) + ' 修改'), el('div', {class:'df'}, diff.length ? diff.map(s => el('div', {}, s)) : '（沒有獨有的文字內容）', el('div', {}, `附圖 ${im} 張`)), btn('保留這個版本', () => close(k), 'fill')); };
+    const card = (x, mine, other, k, close) => { const diff = mine.filter(s => !other.includes(s)), im = x.pics; return el('div', {class:'vs'}, el('b', {}, x.dev || '未知裝置'), el('small', {}, when(x) + ' 修改'), el('div', {class:'df'}, diff.length ? diff.map(s => el('div', {}, s)) : '（沒有獨有的文字內容）', el('div', {}, `附圖 ${im} 張`)), btn('保留這個版本', () => close(k), 'fill')); };
     const a = await modal(close => [el('h3', {}, '這筆記錄有兩個版本'), el('div', {style:'font-size:14px;margin-bottom:10px'}, `${o.rec.name || '未命名'}　${o.rec.medicalRecordNo}　${day(o.rec.date)}`, el('br'), '下面只列出兩邊不同的內容。沒選的版本會移到垃圾桶，30 天內可復原。'),
       el('div', {class:'v2'}, card(o, A, B, 'o', close), card(c, B, A, 'c', close)), el('div', {class:'ac'}, btn('稍後再選', () => close()), btn('兩份都保留', () => close('both')))], 720);
     if (!a) return;
     const at = localNow();
-    await mutRec(c.id, r => r && touch({...r, conflictOf:'', rec:a === 'o' ? {...r.rec, deletedAt:at} : r.rec}));
-    if (a === 'c') await mutRec(o.id, r => r && touch({...r, rec:{...r.rec, deletedAt:at}}));
+    await mutRec(c.id, r => r && touch(r, {conflictOf:'', rec:a === 'o' ? {...r.rec, deletedAt:at} : r.rec}));
+    if (a === 'c') await mutRec(o.id, r => r && touch(r, {rec:{...r.rec, deletedAt:at}}));
     kick(); await renderHome(); snack(a === 'both' ? '兩份都已保留' : '已保留選擇的版本，另一份在垃圾桶');
   }
   async function start() {
@@ -1442,7 +1630,7 @@ const Cloud = (() => {
   setInterval(() => { refresh(); if (cfg && !document.hidden && state !== 'auth') run(); }, 60000);
   addEventListener('online', () => run()); addEventListener('offline', () => { if (cfg) { state = 'net'; draw(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) run(); });
-  return {start, run, kick, bar, pairOf, choose, get devName() { return cfg ? cfg.devName : devGuess; }};
+  return {start, run, kick, bar, chip, pairOf, choose, get devName() { return cfg ? cfg.devName : devGuess; }};
 })();
 
 /* ---------- 設定頁 ---------- */
@@ -1457,15 +1645,30 @@ function openSettings() {
           h.addEventListener('dragstart', e => { from = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x); }); row.addEventListener('dragover', e => { if (from !== null) { e.preventDefault(); row.classList.add('ov'); } }); row.addEventListener('dragleave', () => row.classList.remove('ov')); row.addEventListener('drop', e => { e.preventDefault(); if (from === null) return; const [m] = work[k].splice(from, 1); work[k].splice(from < i ? i - 1 : i, 0, m); from = null; draw(); }); h.addEventListener('dragend', () => { from = null; }); return row; }),
         el('div', {class:'ad'}, el('div', {class:'tf', style:'background:none'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
     draw(); return c; };
-  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定 — 預設清單'), ib('save', '儲存', save)), ...G.map(card), el('div', {style:'padding:0 12px 24px'}, el('button', {type:'button', class:'btn text', style:'width:100%;justify-content:center;border:1px solid #73777f', onclick:save}, ico('check'), '儲存並返回')));
+  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定 — 預設清單'), ib('save', '儲存', save)), ...G.map(card), el('div', {style:'padding:0 12px 24px'}, el('button', {type:'button', class:'btn text', style:'width:100%;justify-content:center;border:1px solid #73777f', onclick:save}, ico('check'), '儲存並返回'), el('small', {class:'ver'}, '版本 ' + VERSION)));
   show('settings');
 }
+
+/* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ---------- */
+const codeOf = d => hash(['css','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
+let newer = false, asked = 0;
+async function checkNew() {
+  if (newer || document.hidden || Date.now() - asked < 6e5 || !/^http/.test(location.protocol)) return; asked = Date.now();
+  try {
+    const r = await fetch('./', {cache:'no-cache'}), d = new DOMParser().parseFromString(await r.clone().text(), 'text/html');
+    if (!r.ok || !d.getElementById('home') || !d.getElementById('form') || codeOf(d) === VERSION) return; // 沒有更新，或拿到的不是這個網站（例如無線網路的登入頁）
+    if (window.caches) await (await caches.open('cpb-chart-page')).put('./', r);
+    newer = true; changed();
+  } catch {}
+}
+setTimeout(checkNew, 8000); setInterval(checkNew, 6e4); document.addEventListener('visibilitychange', checkNew);
 
 /* ---------- 啟動 ---------- */
 if (chan) chan.onmessage = ({data:m}) => {
   if (m.tab === tabId) return;
+  if (m.t === 'row') { reread(m.ids); changed(); }
   if (m.t === 'presets') kvGet('presets').then(p => { if (p) presets = {...DEFAULTS, ...p}; });
-  if (m.t === 'saved' && !$('home').hidden && !multiSel && !document.querySelector('dialog')) renderHome();
+  if (m.t === 'saved' && !m.v) { cache = null; changed(); } // 還開著的舊版分頁只會送這個，沒有說改了哪幾筆
   if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };

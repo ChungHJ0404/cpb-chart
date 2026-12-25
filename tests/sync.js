@@ -1,0 +1,69 @@
+// 雲端同步：兩台裝置各自修改、同時修改、斷線、刪除、重新登入
+const {chromium, ok, run, serve, Drive, device, join, synced, once, sync, add, edit, all, open, close} = require('./lib');
+run(async () => {
+  const site = await serve(), drive = new Drive(), b = await chromium.launch(), same = async (x, y) => JSON.stringify(await all(x)) === JSON.stringify(await all(y));
+  const A = await device(b, site, {drive}), B = await device(b, site, {drive, phone:true});
+  await add(A, 'r1', '測試甲'); await add(A, 'r2', '測試乙'); await join(A, 'correct-horse-1', true);
+  ok('第一台上傳 2 筆', drive.recs().length === 2);
+  ok('雲端看不到明文', ![...drive.files.values()].some(f => f.body && (f.body.includes('測試') || f.body.includes('medicalRecordNo'))));
+  await B.click('#cloudbar'); await B.click('text=用 Google 帳號登入'); await B.fill('[aria-label="同步密碼"]', 'wrong-password'); await B.click('dialog .btn.fill');
+  ok('同步密碼錯誤會擋下', await B.waitForFunction(() => /不正確/.test(document.querySelector('dialog .er0').textContent)).then(() => true, () => false));
+  await B.fill('[aria-label="同步密碼"]', 'correct-horse-1'); await B.click('dialog .btn.fill'); await B.waitForSelector('dialog', {state:'detached'}); await synced(B);
+  ok('第二台下載 2 筆', (await all(B)).length === 2);
+
+  // 兩台改不同的格子：自動合併，不會變成兩個版本
+  await edit(A, 'r1', {diagnosis:'DX-A'}); await edit(B, 'r1', {ward:'W5'}); await sync(A); await sync(B); await sync(A);
+  let a = await all(A), r = a.find(x => x.id === 'r1'); ok('改不同格：自動合併成一筆', a.length === 2 && r.diagnosis === 'DX-A' && r.ward === 'W5' && await same(A, B), a);
+  ok('自動合併有告知', /自動合併/.test(await B.textContent('#snk')));
+
+  // 改同一格：兩個版本都保留，其他修改兩邊都有，由使用者選
+  await edit(A, 'r1', {diagnosis:'DX-1', bed:'11'}); await edit(B, 'r1', {diagnosis:'DX-2', ward:'W6'}); await sync(A); await sync(B); await sync(A);
+  a = await all(A); ok('改同一格：兩個版本都保留', a.length === 3 && a.filter(x => ['DX-1','DX-2'].includes(x.diagnosis)).every(x => x.ward === 'W6') && a.some(x => x.of === 'r1') && await same(A, B), a);
+  ok('提示說明是哪個區塊', /Surgery Information/.test(await B.textContent('#snk')), await B.textContent('#snk'));
+  await B.waitForSelector('tr.cf'); await B.evaluate(() => { $('snk').hidden = true; });
+  ok('手機上看得到完整的提示', await B.evaluate(() => [...document.querySelectorAll('.cf button')].every(e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth));
+  await B.click('.cf button'); const diff = await B.$$eval('.vs .df', L => L.map(x => x.innerText));
+  ok('只列出填得不同的那一格', diff.length === 2 && diff.every(t => /DX-/.test(t) && !/W6/.test(t)), diff);
+  await B.locator('.vs').nth(1).locator('button').click(); await B.waitForSelector('dialog', {state:'detached'}); await sync(B); await sync(A); a = await all(A);
+  ok('選好後只剩一份，另一份在垃圾桶', await same(A, B) && a.filter(x => !x.trash && x.id.startsWith('r1')).length === 1 && a.filter(x => x.trash).length === 1, a);
+
+  // 刪除
+  await A.evaluate(() => delRec('r1')); await sync(A); await sync(B); ok('永久刪除會同步', !(await all(B)).some(x => x.id === 'r1'));
+  await A.evaluate(() => delRec('r2')); await edit(B, 'r2', {diagnosis:'B-edit'}); await sync(A); await sync(B); await sync(A);
+  ok('一台永久刪除、另一台有修改：保留修改', (await all(A)).some(x => x.id === 'r2' && x.diagnosis === 'B-edit') && await same(A, B));
+  await A.evaluate(() => setTrash('r2', localNow())); await edit(B, 'r2', {bed:'7'}); await sync(A); await sync(B); await sync(A);
+  ok('一台丟垃圾桶、另一台有修改：不會丟掉', (await all(A)).find(x => x.id === 'r2').trash === false && await same(A, B));
+  await edit(A, 'r2', {ward:'9'}); await edit(B, 'r2', {ward:'9'}); await sync(A); await sync(B); ok('兩台改成一樣的內容不算衝突', !(await all(B)).some(x => x.of === 'r2'));
+
+  // 斷線與同時上傳
+  await edit(A, 'r2', {ward:'10'}); drive.lose = 1; await once(A); await edit(A, 'r2', {ward:'11'}); await sync(A); await sync(B);
+  ok('上傳成功但沒收到回應：不會變成兩個版本', !(await all(A)).some(x => x.of === 'r2') && (await all(B)).find(x => x.id === 'r2').ward === '11');
+  await add(A, 'r3', '丙'); drive.lose = 1; await once(A); await sync(A); ok('新增時沒收到回應：雲端只有一份', drive.recs().filter(f => f.name === 'r3.cpb').length === 1); await sync(B);
+  await edit(A, 'r3', {ward:'AA'}); await edit(B, 'r3', {bed:'BB'}); const f3 = drive.file('r3.cpb'), old = f3.body; await sync(A); f3.body = old; await sync(B); await sync(A); await sync(B);
+  a = await all(A); ok('同時上傳、後面的蓋掉前面的：兩邊的修改都還在，也不必選', a.find(x => x.id === 'r3').ward === 'AA' && a.filter(x => x.id.startsWith('r3')).length === 1 && await same(A, B), a);
+
+  // 大檔案、兩台匯入同一份舊資料
+  await add(A, 'r4', '大圖', {commentImages:['A'.repeat(6e6)]}); await sync(A); await sync(B); ok('大檔案分段上傳', drive.big === 1 && (await all(B)).find(x => x.id === 'r4').pics === 1);
+  await add(A, 'impA', '舊資料', {medicalRecordNo:'OLD', monitoringData:[]}); await add(B, 'impB', '舊資料', {medicalRecordNo:'OLD', monitoringData:[]}); await sync(A); await sync(B); await sync(A);
+  ok('兩台匯入同一份舊資料只留一筆', (await all(A)).filter(x => x.name === '舊資料').length === 1 && await same(A, B));
+
+  // 登入過期
+  drive.tokens.clear(); await edit(A, 'r2', {ward:'12'}); await once(A); ok('登入過期會提示、並說明幾筆未上傳', /登入以繼續同步，1 筆未上傳/.test(await A.textContent('#cloudbar')), await A.textContent('#cloudbar'));
+  A.context().email = 'other@example.com'; await A.click('#cloudbar'); ok('登入別的帳號會擋下', await A.waitForFunction(() => /請用原本的帳號/.test($('snk').textContent)).then(() => true, () => false)); A.context().email = 'test@example.com';
+  await A.click('#cloudbar'); await synced(A); ok('重新登入後接著上傳', !(await all(A)).some(x => x.dirty)); await once(B); await B.click('#cloudbar'); await synced(B); ok('另一台重新登入後取得更新', (await all(B)).find(x => x.id === 'r2').ward === '12');
+  await B.reload(); await B.waitForSelector('#cloudbar'); await synced(B); ok('重新整理後自動同步', true);
+
+  // 離線
+  await B.context().setOffline(true); await add(B, 'r5', '離線新增'); await once(B); ok('離線會說明', /離線/.test(await B.textContent('#cloudbar'))); await B.context().setOffline(false); await sync(B); await sync(A); ok('恢復連線後上傳', (await all(A)).some(x => x.id === 'r5'));
+
+  // 雲端檔案被刪掉或損壞
+  drive.files.delete(drive.file('r5.cpb').id); await sync(A); ok('雲端檔案不見會補上', !!drive.file('r5.cpb'));
+  const f5 = drive.file('r5.cpb'), good = f5.body; f5.body = Buffer.from('x'.repeat(80)); await once(A); ok('雲端檔案損壞：本機的記錄不受影響', /無法解密/.test(await A.textContent('#cloudbar')) && (await all(A)).some(x => x.name === '離線新增')); f5.body = good; await sync(A);
+
+  // 垃圾桶與復原
+  await A.evaluate(() => tx('records', 'readwrite', s => s.put({id:'legacy', rec:{...newRecord(), name:'舊格式'}})).then(() => { cache = null; }).then(renderHome)); await sync(A); await sync(B); ok('最早期格式的記錄也能上傳', (await all(B)).some(x => x.id === 'legacy'));
+  await A.click('tr:has-text("舊格式") button[title="刪除"]'); await A.waitForSelector('#snk button'); await sync(A); await sync(B); ok('垃圾桶會同步', (await all(B)).find(x => x.id === 'legacy').trash);
+  await A.click('#snk button'); await A.waitForSelector('tr:has-text("舊格式")'); await sync(A); await sync(B); ok('復原會同步', !(await all(B)).find(x => x.id === 'legacy').trash);
+  drive.log = []; await sync(A); ok('沒有變動時不重傳', !drive.log.some(h => /PATCH|POST/.test(h)), drive.log);
+  await b.close(); await site.close();
+});

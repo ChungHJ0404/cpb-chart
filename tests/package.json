@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "description": "人工心肺機使用記錄表的測試",
+  "scripts": { "test": "node all.js" },
+  "dependencies": { "playwright": "^1.50.0" }
+}
