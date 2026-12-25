@@ -92,6 +92,7 @@ body:has(#snk:not([hidden])) .fabs{bottom:62px}
 .gz{position:relative;margin-top:10px}.gz img{display:block;width:100%;border-radius:6px}.gz i{position:absolute;left:0;right:0;top:35.3%;height:29.4%;border:2px solid #ef6c00;border-radius:4px;pointer-events:none}.gz i[hidden]{display:none}
 .gzi{display:flex;gap:10px;margin-top:12px}.gzi label{flex:1;min-width:0;font-size:13px;color:var(--mut)}.gzi input{display:block;width:100%;min-width:0;height:48px;margin-top:4px;border:1px solid var(--bd);border-radius:6px;padding:0 10px;background:#fff;font-size:22px}.gzi input:disabled{background:#0000000d;color:#0006}.gzi .q{border-color:#ef6c00;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8}
 .gc input[type=text],.gc input[type=time],.gc select{width:100%;min-width:0;height:36px;border:1px solid var(--bd);border-radius:5px;padding:0 6px;background:#fff;font-size:16px}.gc input:disabled{background:#0000000d;color:#0006}
+.gc input[type=time],.gzi input[type=time]{-webkit-appearance:none;appearance:none}.gc input::-webkit-date-and-time-value,.gzi input::-webkit-date-and-time-value{text-align:left}.gv{display:block;margin:-2px 0 8px;color:#b45309;line-height:1.55}
 .gc .q{border-color:#ef6c00!important;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8!important}.g3{display:grid;grid-template-columns:1.25fr 1.15fr .8fr;gap:6px;margin-bottom:8px;font-size:12px}.gn{color:var(--mut)}
 .er0{color:var(--red);font-size:14px;font-weight:600;margin-top:8px}.er0:empty{display:none}
 .v2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
@@ -928,7 +929,7 @@ function mergeGas(photos) {
       if (!q) { out.push(p); seq.push(p); continue; }
       old.splice(old.indexOf(q), 1); seq.push(q);
       for (const [k] of GP) { const a = q.cells[k], b = p.cells[k]; if (b.sure && !a.sure) q.cells[k] = b; else if (a.sure && b.sure && a.v !== b.v) a.sure = false; }
-      if (!q.time && p.time || !q.temp && p.temp) { q.head = p.head; q.zoom = p.zoom; } q.time ||= p.time; if (q.temp && p.temp && q.temp !== p.temp) q.temp = ''; else q.temp ||= p.temp;
+      if (!q.time && p.time || !q.temp && p.temp) { q.head = p.head; q.zoom = p.zoom; q.veil = p.veil; } q.time ||= p.time; if (q.temp && p.temp && q.temp !== p.temp) q.temp = ''; else q.temp ||= p.temp;
     } }
   return byClock(seqs) || out;
 }
@@ -951,10 +952,11 @@ async function gasPhoto(files, redraw) {
       const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()}), I = {};
       const pic = (src, alt, name) => el('button', {type:'button', class:'zm', title:'點一下放大', 'aria-label':'放大' + alt, onclick:e => { e.preventDefault(); const S = [{name:'Time／Temp', zoom:p.zoom || (() => p.head), fields:[['Time', tm], ['Temp', tp]]}, ...GP.map(([k, n]) => ({name:n, zoom:p.cells[k].zoom || (() => p.cells[k].img), row:true, fields:[[n, I[k]]]}))]; gasZoom(S, Math.max(0, S.findIndex(s => s.name === name))); }}, el('img', {src, alt}));
       const rows = GP.map(([k, n]) => { const c = p.cells[k], sure = c.sure && !limitWarn(k, c.v), i = I[k] = el('input', {type:'text', inputMode:'decimal', value:sure ? c.v : '', 'aria-label':n, oninput:() => upd()}); return el('label', {}, pic(c.img, '照片中的 ' + n, n), el('span', {}, n), i); });
-      const o = {use, node:el('section', {class:'gc'}, el('label', {class:'gu'}, use, el('b', {}, '填入這一組'), dup ? el('small', {}, `（表單已有 ${p.time} 的資料）`) : twin && el('small', {}, '（另一組時間相同，請確認）')), pic(p.head, '照片中的時間與體溫', 'Time／Temp'),
+      const note = el('small', {class:'gv', hidden:!p.veil || !!p.time}, '「Time」這行沒有完整露出（多半是被上方的書籤列蓋住），看不準，請自行輸入。拍照前把網頁捲到最上面，就能自動填入。');
+      const o = {use, node:el('section', {class:'gc'}, el('label', {class:'gu'}, use, el('b', {}, '填入這一組'), dup ? el('small', {}, `（表單已有 ${p.time} 的資料）`) : twin && el('small', {}, '（另一組時間相同，請確認）')), pic(p.head, '照片中的時間與體溫', 'Time／Temp'), note,
           el('div', {class:'g3'}, el('label', {}, 'Time', tm), el('label', {}, 'Source', src), el('label', {}, 'Temp', tp)), rows, el('small', {class:'gn'}, 'SO2 只有選 Venous 時才會填入 SvO2。')),
         value:() => ({...newBG(), time:tm.value, source:src.value, temp:tp.value.trim(), ...Object.fromEntries(GP.map(([k]) => [k, k === 'svO2' && src.value !== 'Venous' ? '' : I[k].value.trim()]))}),
-        check:() => { let n = 0; I.svO2.disabled = src.value !== 'Venous'; for (const [i, k] of [[tm, ''], [src, ''], [tp, 'temp'], ...GP.map(([k]) => [I[k], k])]) { const bad = !i.disabled && (!i.value.trim() || !!limitWarn(k, i.value)); i.classList.toggle('q', bad); if (bad) n++; } o.node.classList.toggle('off', !use.checked); return use.checked ? n : 0; }};
+        check:() => { let n = 0; note.hidden = !p.veil || !!tm.value; I.svO2.disabled = src.value !== 'Venous'; for (const [i, k] of [[tm, ''], [src, ''], [tp, 'temp'], ...GP.map(([k]) => [I[k], k])]) { const bad = !i.disabled && (!i.value.trim() || !!limitWarn(k, i.value)); i.classList.toggle('q', bad); if (bad) n++; } o.node.classList.toggle('off', !use.checked); return use.checked ? n : 0; }};
       return o;
     };
     const lost = [], upd = () => { const n = cards.reduce((t, c) => t + c.check(), 0), k = cards.filter(c => c.use.checked).length; go.disabled = !k; msg.replaceChildren(el('b', {}, '請逐一對照左邊的照片，確認數字正確。'), '點照片可以放大。', el('br'), ...lost.flatMap(t => [t, el('br')]), n ? `橘框 ${n} 格需要您看一下：空白是看不準，請自行輸入。` : '沒有待確認的欄位。'); };
@@ -1470,7 +1472,7 @@ if (chan) chan.onmessage = ({data:m}) => {
 /* 背景先下載照片辨識程式（約 5 MB，只下載一次），之後斷網也能用；手機開省流量模式時不預先下載 */
 async function preOCR() {
   if (navigator.connection && navigator.connection.saveData) return;
-  const path = f => new URL('ocr/' + f, document.baseURI).pathname, need = ['gas.js','tesseract.min.js','worker.min.js','digits-3.bin','times-1.bin','temps-1.bin','names-1.traineddata.gz','tesseract-core-simd-lstm.wasm.js'].map(path);
+  const path = f => new URL('ocr/' + f, document.baseURI).pathname, need = ['gas.js','tesseract.min.js','worker.min.js','digits-3.bin','times-2.bin','temps-1.bin','names-1.traineddata.gz','tesseract-core-simd-lstm.wasm.js'].map(path);
   try {
     const c = await caches.open('cpb-chart-page'); let all = true;
     for (const u of need) if (u === need[0] || !await c.match(u)) { const r = await fetch(u); if (r.ok) await c.put(u, r); else all = false; }

@@ -41,7 +41,7 @@ const GasOCR = (() => {
     for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) { let s = 0, n = 0; for (let j = y * fy | 0; j < Math.min(raw.h, Math.ceil((y + 1) * fy)); j++) for (let i = x * fx | 0; i < Math.min(raw.w, Math.ceil((x + 1) * fx)); i++) { s += raw.d[j * raw.w + i]; n++; } o[y * NW + x] = s / n; }
     const q = o.slice().sort(), bg = q[q.length >> 1], k = Math.max(bg - q[q.length * .015 | 0], 8); for (let i = 0; i < o.length; i++) o[i] = Math.max(-.5, Math.min(1.3, (bg - o[i]) / k)); return forward(o, use);
   }
-  /* 讀標題列的「時:分」與溫度。模型學過「上半截被捲動遮住就不讀」，避免 17 看成 11 */
+  /* 讀標題列的「時:分」與溫度 */
   async function seek(g, f, use, valid, places, hint) {
     for (const [u, v] of places) {
       await pause(); const a = [warp(g, f, u - 36 / W, u + 225 / W, v - 31 / RH, v + 135 / RH, 261, 166)], n = {}, all = {}; let seen = false, low = 1, hits = 0;
@@ -53,20 +53,32 @@ const GasOCR = (() => {
       /* 看得到像樣的讀法但不夠一致：換更多位置與柔化程度再投票 */
       for (const b of [0, 1, 2]) { await pause(); for (const y of [-16, -8, 0, 8, 16]) for (const x of [-18, -9, 0, 9, 18]) { const q = at(x, y, b); if (valid(q.text, u, v) && q.conf > .3) { const c = all[q.text] ??= [0, 0]; c[0]++; if (q.conf > .5) c[1]++; } } }
       const [p, q] = Object.entries(all).sort((p, q) => q[1][1] - p[1][1] || q[1][0] - p[1][0]); if (!p) continue;
-      if (p[1][1] >= 3 && (!q || q[1][0] * 4 <= p[1][1])) { hint.row = v; return p[0]; } if (p[1][0] >= 3 && (!q || q[1][0] * 3 <= p[1][0])) hint.weak ??= p[0];
+      if (p[1][1] >= 3 && (!q || q[1][0] * 4 <= p[1][1])) { hint.row = v; return p[0]; } if (p[1][0] >= 3 && (!q || q[1][0] * 3 <= p[1][0])) { hint.weak ??= p[0]; hint.at ??= v; }
     }
     return '';
   }
   /* 左右對齊之後位置是固定的。少一列計算值的表格，名稱欄較窄、標題整個右移；沒有 TEMPP 的表格，時間會低一列 */
   const clock = async (g, f, hint) => (await seek(g, f, clockNet, t => /^([01]\d|2[0-3])\.[0-5]\d$/.test(t), [[.6, -2], [.68, -2], [.6, -1], [.68, -1]], hint)).replace('.', ':');
+  /* 時間那一行的字露出多高（完整時 40–46 點）。網頁往下捲、上緣被瀏覽器的書籤列蓋住時會變矮；一個字都看不到時為 0，量不出來時為 -1。
+     一個字一個字量再取中間值，旁邊的框線、斜線和雜點就不會影響。露出六成以上才讀：再少的話 3 和 5、6 和 8 的下半截幾乎一樣，會看錯 */
+  const SEEN = 27, WHOLE = 36;
+  function shown(g, f, v = -2, u = .46) {
+    const m = blur(warp(g, f, u, .8, v - .5, v + 1.1), 1, 2, 0), {w, h} = m, b = blur(m, 20, 2, 0).d, q = Float32Array.from(m.d, (x, i) => x / b[i]), z = q.slice(108 * w, 130 * w).sort(), ink = z[z.length * .03 | 0], paper = z[z.length * .6 | 0]; if (ink > paper * .87) return 0;
+    const M = Uint8Array.from(q, x => x < paper - (paper - ink) * .35), many = y => { let n = 0; for (let x = 0; x < w; x++) n += M[y * w + x]; return n; }; let r = 114; for (let y = 115; y < 130; y++) if (many(y) > many(r)) r = y;
+    const top = [], end = [], mid = a => a.sort((p, q) => p - q)[a.length >> 1];
+    for (let x = 0; x < w; x++) { if (M[r * w + x] !== 1) continue; let a = r, c = r; const todo = [r * w + x]; M[todo[0]] = 2; // 從字的下半部出發，把連在一起的筆畫走完
+      while (todo.length) { const p = todo.pop(), y = p / w | 0, k = p % w; a = Math.min(a, y); c = Math.max(c, y); for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) for (let i = Math.max(0, k - 1); i <= Math.min(w - 1, k + 1); i++) if (M[j * w + i] === 1) { M[j * w + i] = 2; todo.push(j * w + i); } }
+      if (c - a >= 10 && c - a < 55) { top.push(a); end.push(c); } }
+    return top.length ? mid(end) - mid(top) + 1 : -1;
+  }
   /* 換了電腦、字型或版面，固定位置讀不到，但通用辨識多次讀到同一個時間：放大範圍、加上較窄的字寬再找 */
   async function clockWide(g, f) {
     const valid = q => q.conf > .5 && /^([01]\d|2[0-3])\.[0-5]\d$/.test(q.text);
-    for (const w of [.175, .21]) for (const v of [-2, -1.8, -2.2, -1.6, -1, -2.4, -1.2]) { await pause(); for (let u = .46; u < .75; u += .03) {
+    for (const w of [.175, .21]) for (const v of [-2, -1.8, -2.2, -1.6, -1, -2.4, -1.2]) { await pause(); for (let u = .46; u < .75; u += .015) {
       const at = (a, b) => look(warp(g, f, u + a, u + a + w, v + b, v + b + 1, 189, 104), clockNet), q = at(0, 0); if (!valid(q)) continue;
       const n = {[q.text]:1}; for (const [a, b] of [[.008, .04], [-.008, .04], [.008, -.04], [-.008, -.04]]) { const r = at(a, b); if (valid(r)) n[r.text] = (n[r.text] || 0) + 1; }
-      if (n[q.text] >= 3 && Object.keys(n).length === 1) return q.text.replace('.', ':'); } }
-    return '';
+      if (n[q.text] >= 3 && Object.keys(n).length === 1) return [q.text.replace('.', ':'), v]; } }
+    return ['', 0];
   }
   /* 溫度（TEMPP 36.00 deg C）。數字被照片邊緣切掉時不讀 */
   async function degrees(g, f, hint) {
@@ -79,7 +91,7 @@ const GasOCR = (() => {
     if (!window.Tesseract) await script(BASE + 'tesseract.min.js');
     if (!wasm) wasm = (await WebAssembly.instantiate(Uint8Array.from(atob(CONV), c => c.charCodeAt(0)))).instance.exports;
     const mk = () => Tesseract.createWorker('names-1', 1, {workerPath:BASE + 'worker.min.js', corePath:BASE + 'tesseract-core-simd-lstm.wasm.js', langPath:BASE, workerBlobURL:false, cacheMethod:'none'});
-    const nets = async () => { net ||= await loadNet('digits-3.bin'); clockNet ||= await loadNet('times-1.bin'); tempNet ||= await loadNet('temps-1.bin'); };
+    const nets = async () => { net ||= await loadNet('digits-3.bin'); clockNet ||= await loadNet('times-2.bin'); tempNet ||= await loadNet('temps-1.bin'); };
     const [a, b, c] = await Promise.all([mk(), mk(), mk(), nets()]); crew = {idle:[a, b, c], all:[a, b, c], wait:[]};
   })().finally(() => { starting = null; });
   async function stop() { const c = crew; crew = null; if (!c) return; c.over = true; for (const j of c.wait.splice(0)) j.no(new Error('已取消')); await Promise.all(c.all.map(w => w.terminate())); }
@@ -100,14 +112,15 @@ const GasOCR = (() => {
     const w0 = src.width, h0 = src.height, k = Math.min(max / Math.max(w0, h0), 2), w = Math.round(w0 * k), h = Math.round(h0 * k), c = canvas(w, h), x = c.getContext('2d', {willReadFrequently:true});
     x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h); const p = x.getImageData(0, 0, w, h).data, d = new Float32Array(w * h); for (let i = 0; i < d.length; i++) d[i] = p[i * 4] * .299 + p[i * 4 + 1] * .587 + p[i * 4 + 2] * .114; return {d, w, h};
   }
-  function box(d, w, h, r) { // 一次水平、一次垂直的平均
+  /* 一次水平、一次垂直的平均。e = 1 時最邊緣的一點會多算一份，影像會有淡淡的直條；讀數字的模型就是用這樣的影像訓練的，不能改。要量尺寸時用 e = 0（正確的平均） */
+  function box(d, w, h, r, e = 1) {
     const t = new Float32Array(d.length), o = new Float32Array(d.length), n = 2 * r + 1;
-    for (let y = 0; y < h; y++) { const b = y * w; let s = d[b] * (r + 1); for (let i = 0; i < r; i++) s += d[b + Math.min(w - 1, i)]; for (let x = 0; x < w; x++) { s += d[b + Math.min(w - 1, x + r)]; t[b + x] = s / n; s -= d[b + Math.max(0, x - r)]; } }
-    const s = new Float64Array(w); for (let x = 0; x < w; x++) s[x] = t[x] * (r + 1); for (let i = 0; i < r; i++) { const a = Math.min(h - 1, i) * w; for (let x = 0; x < w; x++) s[x] += t[a + x]; }
+    for (let y = 0; y < h; y++) { const b = y * w; let s = d[b] * (r + e); for (let i = 0; i < r; i++) s += d[b + Math.min(w - 1, i)]; for (let x = 0; x < w; x++) { s += d[b + Math.min(w - 1, x + r)]; t[b + x] = s / n; s -= d[b + Math.max(0, x - r)]; } }
+    const s = new Float64Array(w); for (let x = 0; x < w; x++) s[x] = t[x] * (r + e); for (let i = 0; i < r; i++) { const a = Math.min(h - 1, i) * w; for (let x = 0; x < w; x++) s[x] += t[a + x]; }
     for (let y = 0; y < h; y++) { const a = Math.min(h - 1, y + r) * w, b = Math.max(0, y - r) * w, q = y * w; for (let x = 0; x < w; x++) { s[x] += t[a + x]; o[q + x] = s[x] / n; s[x] -= t[b + x]; } }
     return o;
   }
-  const blur = (g, r, n = 3) => { let d = g.d; for (let i = 0; i < n; i++) d = box(d, g.w, g.h, r); return {...g, d}; };
+  const blur = (g, r, n = 3, e = 1) => { let d = g.d; for (let i = 0; i < n; i++) d = box(d, g.w, g.h, r, e); return {...g, d}; };
   function norm(g, r, R) { const a = r ? blur(g, r, 2) : g, b = blur(a, R, 2).d, o = new Float32Array(a.d.length); for (let i = 0; i < o.length; i++) o[i] = Math.max(0, Math.min(1, (a.d[i] / b[i] - .55) / .45)) * 255; return {...g, d:o}; }
   function toCanvas(g, pad = 0, k = 1) { const c = canvas(g.w + pad * 2, g.h + pad * 2), x = c.getContext('2d'), im = x.createImageData(g.w, g.h), px = new Uint32Array(im.data.buffer); for (let i = 0; i < g.d.length; i++) { const v = g.d[i], q = v <= 0 ? 0 : v >= 255 ? 255 : v + .5 | 0; px[i] = 0xff000000 | q << 16 | q << 8 | q; }
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.putImageData(im, pad, pad); if (k === 1) return c; const o = canvas(Math.round(c.width * k), Math.round(c.height * k)), y = o.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, o.width, o.height); return o; }
@@ -343,6 +356,7 @@ const GasOCR = (() => {
     let done = 0; const told = () => say(`讀取數字…（已完成 ${done} / ${found.length} 組）`); told();
     const table = async ({f, score, guess}) => {
       const o = {}, times = {}, temps = {}, clk = {}, tmp = {}; let time = await clock(g, f, clk), temp = await degrees(g, f, tmp);
+      const tall = shown(g, f, clk.row ?? -2); if (tall < SEEN) { time = ''; clk.strong = false; }
       /* 專用模型不夠有把握時，才請通用辨識核對。時間低一列的表格沒有 TEMPP，不必找溫度 */
       const needT = !clk.strong, needC = !tmp.strong && clk.row !== -1;
       const hd = warp(g, f, -.02, 1.02, -2.5, .05), V = [() => [norm(hd, 1, 40), .6], () => [contrast(hd, 1), .5], () => [norm(hd, 2, 40), .45], () => [hd, .4], () => [norm(hd, 3, 30), .35]];
@@ -383,13 +397,17 @@ const GasOCR = (() => {
       /* agree：通用辨識讀到三次以上，而且比其他讀法多得多。against：通用辨識兩次以上讀成別的，而且沒有兩次以上支持模型的讀法 */
       const agree = c => { const q = Object.entries(c).sort((a, b) => b[1] - a[1]); return q.length && q[0][1] >= 3 && (!q[1] || q[0][1] >= q[1][1] * 3) ? q[0][0] : ''; }, against = (c, v) => (c[v] || 0) < 2 && Object.entries(c).some(([t, n]) => t !== v && n > 1);
       /* 專用模型讀得出來但不夠有把握：通用辨識也讀到同一個時間兩次以上、沒有別的讀法，才採用 */
-      const weak = (clk.weak || '').replace('.', ':'); if (!time && weak && times[weak] >= 2 && Object.keys(times).length === 1) time = weak;
-      if (!time && agree(times)) time = await clockWide(g, f); if (against(times, time)) time = '';
+      const weak = (clk.weak || '').replace('.', ':'); if (!time && weak && times[weak] >= 2 && Object.keys(times).length === 1 && shown(g, f, clk.at) >= SEEN) time = weak;
+      if (!time && agree(times)) { const [t, v] = await clockWide(g, f); if (t && shown(g, f, v) >= SEEN) time = t; } if (against(times, time)) time = '';
       if (!temp) temp = agree(temps); else if (against(temps, temp)) temp = '';
-      done++; told(); return {time, temp, head:show(g, f, -.02, 1.02, -2.4, .05, .34).toDataURL('image/jpeg', .85), zoom:() => view(f, -.02, 1.02, -2.4, .05), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], {...c, zoom:() => view(f, .02, .72, c.r - 1.2, c.r + 2.2)}]))};
+      /* veil：時間沒有整行露出來。沒有 TEMPP 的表格，時間在低一列；那一列的右半段有字就是時間，不是溫度 */
+      done++; told(); return {time, temp, veil:tall < WHOLE && !(!tall && shown(g, f, -1, .68) >= WHOLE), sure:!!clk.strong && tall >= WHOLE, head:show(g, f, -.02, 1.02, -2.4, .05, .34).toDataURL('image/jpeg', .85), zoom:() => view(f, -.02, 1.02, -2.4, .05), cells:Object.fromEntries(Object.entries(o).map(([k, c]) => [NEED[k], {...c, zoom:() => view(f, .02, .72, c.r - 1.2, c.r + 2.2)}]))};
     };
     const out = [], todo = [...found.keys()], next = async () => { while (todo.length) { const i = todo.shift(); out[i] = await table(found[i]); } }; await Promise.all([next(), next(), next()]); // 同時讀三組
-    return out.filter(Boolean);
+    /* 同一張照片由左到右，時間一定往後走，也不會一次隔超過 12 小時。順序不合理就代表有一個讀錯：不是「整行露出、五次都相同」的那個留空 */
+    const T = out.filter(Boolean), min = t => t.time.slice(0, 2) * 60 + +t.time.slice(3); let last = null;
+    for (const t of T) { if (!t.time) continue; if (last && (min(t) - min(last) + 1440) % 1440 > 720) for (const q of [last, t]) if (!q.sure) q.time = ''; if (t.time) last = t; else if (!last?.time) last = null; }
+    return T;
   }
   return {read, start, stop};
 })();
