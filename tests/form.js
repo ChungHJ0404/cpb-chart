@@ -19,9 +19,19 @@ run(async () => {
   ok('手機不必左右滑、按鈕夠大、不重疊', m.wide === 390 && ![m.out, m.small, m.hit, m.cut].some(L => L.length), m); ok('年齡依手術日計算', m.age === '65', m.age); ok('明顯打錯的數值會提醒', m.warn.length === 2 && /1700/.test(m.warn[0]) && /pH 74/.test(m.warn[1]), m.warn);
   ok('正常值與新生兒不誤報', await D.evaluate(() => [{heightCm:'170', weightKg:'70'}, {heightCm:'48', weightKg:'2.8', flowRatePerM2:'100-150', ciUnit:'ml/min/kg'}, {}].every(o => !valueWarnings(normalize({...newRecord(), ...o})).length) && !limitWarn('ph', '7.4') && !limitWarn('svO2', '75') && valueWarnings(normalize({...newRecord(), heightCm:'70', weightKg:'170'})).length === 1));
 
+  // 碼表鈕、× 按錯可以復原
+  const T = n => D.locator('.bt').first().locator(n), on = () => T('[aria-label="ON"]').inputValue(), said = () => D.evaluate(() => $('snk').hidden ? '' : $('snk').textContent), quiet = () => D.evaluate(() => { $('snk').hidden = true; });
+  await quiet(); await T('button[title="記錄當前時間"]').first().click(); const now = await on(); ok('碼表鈕蓋掉原本的時間：說明改成什麼、可以復原', now !== '08:00' && (await said()).includes(`ON 已改成 ${now}（原本 08:00）`), await said()); await D.click('#snk button'); ok('復原後是原本的時間，總時間也跟著回來', await on() === '08:00' && await T('[aria-label="Total Time"]').inputValue() === '70 min' && await D.evaluate(() => R.partialBypass.onTime) === '08:00');
+  await T('button[title="清除時間"]').last().click(); ok('× 清掉時間：可以復原', /已清除 OFF 的時間 09:10/.test(await said()) && await T('[aria-label="OFF"]').inputValue() === '', await said()); await D.locator('text=Add Bypass Time').click(); await D.click('#snk button'); ok('那一段重畫過，復原一樣有效', await T('[aria-label="OFF"]').inputValue() === '09:10' && await T('button[title="清除時間"].on').count() === 2); await D.locator('.cu button[title="刪除"]').last().click();
+  await quiet(); const V = D.locator('.bt').nth(3); await V.locator('button[title="記錄當前時間"]').first().click(); ok('原本是空白的，不多跳提示', await said() === '' && /^\d\d:\d\d$/.test(await V.locator('[aria-label="ON"]').inputValue())); await V.locator('button[title="清除時間"]').first().click(); await quiet();
+
+  // 匯出前提醒漏填
+  await D.evaluate(() => { R.completeBypass = {onTime:'08:05', offTime:''}; R.aorticCrossClamping = {onTime:'09:00', offTime:'08:00'}; R.visceralOrgans[1].times[0].offTime = '10:00'; dirty(); renderForm(); }); await D.click('#form button[title="匯出 HTML"]'); let w = await D.locator('dialog .wn').first().innerText();
+  ok('匯出前提醒漏填的 ON／OFF', /Complete Bypass：只填了 ON，沒有 OFF/.test(w) && /Celiac Trunk：只填了 OFF，沒有 ON/.test(w) && /Aortic Cross-Clamping：OFF 早於 ON/.test(w) && !/Partial/.test(w), w); await D.click('dialog >> text="取消"'); ok('填寫中不顯示（還在手術中很正常）', !(await D.locator('#form').innerText()).includes('只填了')); await D.evaluate(() => { R.completeBypass = newT(); R.aorticCrossClamping = newT(); R.visceralOrgans[1].times[0].offTime = ''; dirty(); renderForm(); });
+
   // 自動儲存、關閉後再開
   await D.fill('[aria-label="Name"]', '測試一'); await D.fill('[aria-label="Ward"]', '8'); await D.click('#form button[title="返回"]'); await D.waitForSelector('tr:has-text("測試一")'); await D.reload(); await D.waitForSelector('tr:has-text("測試一")'); await open(D, '測試一'); ok('關閉、重新整理後內容都在', await D.inputValue('[aria-label="Ward"]') === '8' && await D.evaluate(() => R.monitoringData[0].bp) === '80/50');
-  await D.fill('[aria-label="Bed"]', '3'); await D.waitForFunction(() => /已自動儲存/.test(statusEl.textContent)); await D.reload(); await D.waitForSelector('tr:has-text("測試一")'); await open(D, '測試一'); ok('沒有按返回就重新整理，內容也在', await D.inputValue('[aria-label="Bed"]') === '3');
+  await D.fill('[aria-label="Bed"]', '3'); await D.waitForFunction(() => /已自動儲存/.test(statusEl.textContent)); await D.reload(); await D.waitForSelector('#form .sec'); ok('沒有按返回就重新整理：回到同一筆，內容也在', await D.inputValue('[aria-label="Bed"]') === '3' && await D.inputValue('[aria-label="Name"]') === '測試一');
   const two = await tab(D.context(), site); await open(two, '測試一'); ok('同一筆在兩個分頁開啟會提醒', await two.waitForFunction(() => /已在另一個分頁開啟/.test($('snk').textContent)).then(() => true, () => false));
 
   // 兩個分頁：清單和再次開啟都要拿到最新的內容

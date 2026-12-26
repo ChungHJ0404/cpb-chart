@@ -1,6 +1,6 @@
-// 合併規則：兩台裝置改了同一筆記錄時，哪些自動合併、哪些要請使用者選。不需要瀏覽器
+// 合併規則：兩台裝置改了同一筆記錄時，哪些自動合併、哪些要請使用者選。另外檢查血氣的先後、年齡、時間提醒。不需要瀏覽器
 const {ok, run, pure, dice, fs, path, ROOT} = require('./lib');
-const M = pure('newRecord,normalize,newBG,newP,newDrug,newBT,byClock,mix,partOf,BP,photoMark'), copy = x => JSON.parse(JSON.stringify(x));
+const M = pure('newRecord,normalize,newBG,newP,newDrug,newBT,byClock,mix,partOf,BP,photoMark,age,timeWarnings,patientWarnings'), copy = x => JSON.parse(JSON.stringify(x));
 
 /* ---------- 一、指定的情境 ---------- */
 /* 原本的內容 b，這台改成 f，另一台改成 g；first 表示衝突時先放這台的 */
@@ -58,7 +58,19 @@ function order() {
   F('順序正確不動', '08:00 10:35 11:20', '08:00*', '10:35', '11:20'); F('跨午夜不動', '22:40 00:20 01:10', '22:40', '00:20', '01:10'); F('同一時間（動靜脈）不動', '10:00 10:00', '10:00', '10:00'); F('中間讀錯只清中間', '08:00 空 11:20', '08:00*', '07:15', '11:20*'); F('第一個讀錯只清第一個', '空 08:00 09:00', '11:25', '08:00*', '09:00*'); F('分不出誰錯就都留空', '空 空', '08:00', '07:15');
 }
 
-/* ---------- 三、隨機情境：兩台各改不同地方，全部留下、不問；改到同一格一定問；兩台合併的結果相同 ---------- */
+/* ---------- 三、年齡與時間提醒 ---------- */
+function ages() {
+  const a = (dob, date) => M.age({dateOfBirth:dob && dob + 'T00:00:00.000', date:date + 'T00:00:00.000'}), T = (name, ...L) => { const bad = L.filter(([dob, date, want]) => a(dob, date) !== want); ok(name, !bad.length, bad.map(x => [...x, a(x[0], x[1])])); };
+  T('滿 1 歲用整數', ['1950-06-01','2016-01-01','65'], ['1950-06-01','2016-06-01','66'], ['1950-06-01','2016-05-31','65'], ['2025-12-26','2026-12-26','1'], ['2024-12-27','2026-12-26','1'], ['2024-02-29','2025-02-28','11 個月'], ['2024-02-29','2025-03-01','1'], ['1900-01-01','2026-01-01','126']);
+  T('滿 1 個月、未滿 1 歲用月數', ['2026-01-15','2026-02-15','1 個月'], ['2026-01-26','2026-12-26','11 個月'], ['2025-12-27','2026-12-26','11 個月'], ['2025-11-30','2026-03-01','3 個月'], ['2026-01-31','2026-04-30','2 個月']);
+  T('未滿 1 個月用天數', ['2026-12-26','2026-12-26','0 天'], ['2026-12-23','2026-12-26','3 天'], ['2026-11-27','2026-12-26','29 天'], ['2026-01-31','2026-02-28','28 天'], ['2024-02-28','2024-03-01','2 天'], ['2026-01-15','2026-02-14','30 天']);
+  T('沒填、或出生晚於手術：空白', ['','2026-01-01',''], ['2026-12-27','2026-12-26',''], ['2027-06-01','2026-12-26','']); ok('用月數、天數時，年齡過大的提醒不會誤報', !M.patientWarnings(M.normalize({dateOfBirth:'2026-01-26T00:00:00.000', date:'2026-12-26T00:00:00.000'})).dateOfBirth && /126 歲/.test(M.patientWarnings(M.normalize({dateOfBirth:'1900-01-01T00:00:00.000', date:'2026-01-01T00:00:00.000'})).dateOfBirth));
+  const w = f => { const r = M.newRecord(); f(r); return M.timeWarnings(M.normalize(r)).join('／'); }, e = (onTime, offTime) => ({onTime, offTime}), W = (name, f, want) => { const g = w(f); ok(name, g === want, g || '（沒有提醒）'); };
+  W('時間都沒填：不提醒', () => {}, ''); W('都填齊：不提醒', r => { r.partialBypass = e('08:00', '09:00'); r.cardioplegicEntries = [{...M.newP(), onTime:'08:10', offTime:'08:12'}]; }, ''); W('只填 ON', r => { r.completeBypass = e('08:00', ''); }, 'Complete Bypass：只填了 ON，沒有 OFF'); W('只填 OFF', r => { r.totalArrest = e('', '08:00'); }, 'Total Arrest：只填了 OFF，沒有 ON'); W('OFF 早於 ON', r => { r.partialBypass = e('10:00', '09:00'); }, 'Partial Bypass：OFF 早於 ON');
+  W('自訂列、灌流各區都檢查，同樣的只列一次', r => { r.customBypassTimes = [{name:'', ...e('08:00', '')}, {name:'LVAD', ...e('08:00', '')}]; r.cardioplegicEntries = [{...M.newP(), onTime:'08:00'}, {...M.newP(), onTime:'09:00'}]; r.cerebralPerfusionEntries = [{...M.newP(), offTime:'08:00'}]; r.visceralOrgans = [{name:'SMA', times:[{...M.newP(), onTime:'08:00'}]}]; }, 'Bypass Times：只填了 ON，沒有 OFF／LVAD：只填了 ON，沒有 OFF／Cardioplegic Solution：只填了 ON，沒有 OFF／Cerebral Perfusion：只填了 OFF，沒有 ON／SMA：只填了 ON，沒有 OFF');
+  W('Drug 只有一個時間，不提醒', r => { r.antiDrugEntries = [{...M.newDrug(), drug:'Heparin', onTime:'08:00'}]; }, ''); W('只填流量、沒填時間：不提醒', r => { r.cardioplegicEntries = [{...M.newP(), flow:'300'}]; }, '');
+}
+/* ---------- 四、隨機情境：兩台各改不同地方，全部留下、不問；改到同一格一定問；兩台合併的結果相同 ---------- */
 function random(seed, N) {
   const {rnd, int, pick} = dice(seed), tm = () => String(int(24)).padStart(2, '0') + ':' + String(int(12) * 5).padStart(2, '0');
   const SC = ['name','medicalRecordNo','ward','bed','heightCm','weightKg','bloodType','rh','diagnosis','venousLine','rcpLine','cardioplegicHTK','primeLR','primeNS','fiLR','fiHES','urinePreCpbMl','ultraFiltration','signature'], BO = ['ao','fa','svc','ivc','ra','iabpPreOp','ecmoPostOp'];
@@ -93,4 +105,4 @@ function random(seed, N) {
   }
   ok(`隨機 ${N} 組（種子 ${seed}）：不該問卻問 ${asked} 次、其他錯誤 ${bad - asked} 次`, !bad, first);
 }
-run(async () => { cases(); order(); for (const s of [1, 2, 3]) random(s, 1500); });
+run(async () => { cases(); order(); ages(); for (const s of [1, 2, 3]) random(s, 1500); });

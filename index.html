@@ -159,6 +159,21 @@ h4{margin:0 0 8px;font-size:14px}
 .dt input[type=range]{width:90px;accent-color:var(--pri)}
 canvas.dw{width:100%;height:520px;border:1px solid var(--bd);border-radius:5px;background:#fff;display:block;touch-action:none;cursor:crosshair}
 .sg{display:flex;justify-content:flex-end;margin-top:14px}.sg .tf{width:220px}
+.old0{margin-top:10px;display:flex;justify-content:flex-end}.btn:disabled{opacity:.45;cursor:default}
+.ol,.od{max-height:52vh;overflow:auto;margin:8px 0}.ol:empty{display:none}.ol button{display:block;width:100%;padding:9px 8px;border-top:1px solid #c9ccd4;text-align:left}.ol button:hover{background:#0000000c}.ol small,.od small{display:block;color:var(--mut);font-size:13px;line-height:1.5}
+.od label{display:flex;gap:10px;padding:10px 0;border-top:1px solid #c9ccd4;font-size:14px;line-height:1.55;overflow-wrap:anywhere;cursor:pointer}.od input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--pri)}.od label>div{flex:1;min-width:0}
+.dwb{position:relative}.dgo,.jump{display:none}
+@media (pointer:coarse){
+  .dwb:not(.live)>.dgo{position:absolute;inset:0;width:100%;display:flex;align-items:center;justify-content:center}.dwb.has>.dgo{align-items:flex-end;padding-bottom:14px}.dgo span{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:22px;background:#36618ee6;color:#fff;font-weight:600;font-size:15px}
+  .dwb.live>.dw{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
+}
+@media (pointer:coarse),(max-width:640px){
+  #body{padding-bottom:86px}
+  .jump{position:fixed;right:12px;bottom:16px;z-index:15;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-radius:23px;background:var(--sec);color:#123a61;font-weight:600;font-size:15px;box-shadow:0 3px 7px #0004;transition:bottom .15s}.jump svg{font-size:20px}.jump.fin{background:var(--pri);color:#fff}
+  body:has(#snk:not([hidden])) .jump{bottom:64px}
+  #form:has(textarea:focus,input:not([readonly],[type=checkbox],[type=range]):focus) .jump{display:none}
+}
+.jl button{display:block;width:100%;min-height:42px;padding:6px 12px;border-radius:8px;text-align:left;font-size:16px}.jl button:hover{background:#0000000c}.jl .on{background:#d3e4f8;color:var(--pri);font-weight:600}
 
 /* ---------- 設定頁 ---------- */
 .card{background:#eff2f8;border-radius:12px;box-shadow:0 1px 3px #0003;margin:12px 10px 22px;padding:10px 13px 13px}
@@ -187,7 +202,7 @@ dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{back
 .tm input:focus{border-color:var(--pri);background:#d3e4f8}.tm div{font-size:13px;text-align:center}.tm input.bad{border-color:var(--red)}
 .tb{height:280px;overflow:auto}.tb .it{min-height:52px}.tb small{color:var(--mut);display:block}
 #snk{position:fixed;left:0;right:0;bottom:0;background:#2e3135;color:#fff;min-height:48px;display:flex;align-items:center;padding:6px 20px;z-index:50;font-size:15px}
-#snk.w{background:#ef8f00}#snk.e{background:#c62828}#snk button{margin-left:auto;color:#a0cafd;font-weight:600;padding:6px 14px}
+#snk.w{background:#ef8f00}#snk.e{background:#c62828}#snk button{margin-left:auto;color:#a0cafd;font-weight:600;padding:6px 14px}#snk.w button{color:#fff;text-decoration:underline;text-underline-offset:3px}
 
 @media (max-width:1000px){
   .r{flex-wrap:wrap}.r>*,.r>.f2{flex:1 1 210px}
@@ -385,22 +400,22 @@ function flowCalc(r) {
   return parts.map(x => Math.round(x * base * (isKg(r) ? 1 : 1000))).join('-');
 }
 const flowOf = r => r.flowRateCcMinOverride || flowCalc(r);
-/* 手術當天的年齡；沒有手術日期時才用今天 */
+/* 手術當天的年齡；沒有手術日期時才用今天。未滿 1 歲用月數，未滿 1 個月用天數 */
 function age(r) {
   if (!r.dateOfBirth) return '';
   const [y, m, d] = day(r.dateOfBirth).split('-').map(Number), [ny, nm, nd] = (day(r.date) || isoDay(new Date())).split('-').map(Number);
-  let a = ny - y;
-  if (nm < m || (nm === m && nd < d)) a--;
-  return a < 0 ? '' : String(a);
+  const months = (ny - y) * 12 + nm - m - (nd < d ? 1 : 0), days = Math.round((Date.UTC(ny, nm - 1, nd) - Date.UTC(y, m - 1, d)) / 864e5);
+  return !(days >= 0) ? '' : months >= 12 ? String(Math.floor(months / 12)) : months >= 1 ? months + ' 個月' : days + ' 天';
 }
+/* 匯出前的時間提醒：OFF 早於 ON、只填了其中一個 */
 function timeWarnings(r) {
-  const w = [], ck = (e, n) => { const t = total(e); if (t && t.warn && !w.includes(n)) w.push(n); };
+  const w = new Set(), ck = (e, n) => { const t = total(e), on = !!e.onTime, off = !!e.offTime; if (t && t.warn) w.add(n + '：OFF 早於 ON'); else if (on !== off) w.add(n + (on ? '：只填了 ON，沒有 OFF' : '：只填了 OFF，沒有 ON')); };
   for (const [k, n] of BP) ck(r[k], n);
   r.customBypassTimes.forEach(e => ck(e, e.name.trim() || 'Bypass Times'));
   r.cardioplegicEntries.forEach(e => ck(e, 'Cardioplegic Solution'));
   r.cerebralPerfusionEntries.forEach(e => ck(e, 'Cerebral Perfusion'));
   r.visceralOrgans.forEach(o => o.times.forEach(e => ck(e, o.name)));
-  return w.map(n => n + '：OFF 早於 ON');
+  return [...w];
 }
 
 /* 數值提醒：只提醒、不擋輸入，也不會印在報表上。範圍刻意放寬（含新生兒），只抓明顯打錯的數字 */
@@ -729,11 +744,12 @@ const tx = (store, mode, fn) => new Promise((ok, no) => {
   t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('儲存失敗'));
 });
 /* 讀出後在同一個交易裡改寫：fn 回傳新的列（或好幾列）；null 刪除；undefined 不動 */
-const mutRec = (id, fn) => new Promise((ok, no) => {
+const putRow = (id, fn) => new Promise((ok, no) => {
   const t = db.transaction('records', 'readwrite'), s = t.objectStore('records'), q = s.get(id); let out, err;
-  q.onsuccess = () => { try { out = fn(q.result); if (out === null) s.delete(id); else if (out) [out].flat().forEach(x => s.put(x)); } catch (e) { err = e; t.abort(); } };
+  q.onsuccess = () => { try { out = fn(q.result); if (out === null) s.delete(id); else if (out) [out].flat().forEach(x => s.put(x)); Past.keep(id, q.result, out); } catch (e) { err = e; t.abort(); } };
   t.oncomplete = () => { wrote(id, out); ok(out); }; t.onerror = t.onabort = () => no(err || t.error || new Error('儲存失敗'));
 });
+const mutRec = (id, fn) => putRow(id, fn).catch(async e => { if (e && e.name === 'QuotaExceededError' && await Past.clear().catch(() => 0)) return putRow(id, fn); throw e; }); // 空間不夠：先拿掉以前的內容，再存一次
 const getRow = id => tx('records', 'readonly', s => s.get(id)), fullRec = async id => { const x = await getRow(id); return x && x.rec ? normalize(x.rec) : null; };
 /* 分批讀出全部的列，不會一次把所有照片放進記憶體 */
 async function eachRow(fn) { for (let from = null;;) { const L = await tx('records', 'readonly', s => s.getAll(from === null ? null : IDBKeyRange.lowerBound(from, true), 20)); L.forEach(fn); if (L.length < 20) return; from = L.at(-1).id; } }
@@ -755,8 +771,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ca
 /* 改一筆：第一次改動前先留下原本的內容，兩台都改過時才分得出各改了哪裡 */
 const touch = (o, patch) => ({...o, ...patch, dirty:true, n:(o.n || 0) + 1, at:Date.now(), dev:Cloud.devName, past:known(o)});
 const putRec = async ({id, rec}) => { await mutRec(id, o => touch(o || {id}, {rec, gone:false})); Cloud.kick(); };
-/* 上傳過的記錄留下刪除標記，才能通知其他裝置 */
-const delRec = async (id, ok = () => true) => { await mutRec(id, o => !o || !ok(o) ? undefined : o.md5 || o.pend ? touch(o, {rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
+/* 同步中的記錄留下刪除標記，才能通知其他裝置。已停止同步就直接移除：之後重新加入時，不會把其他裝置的也刪掉 */
+const delRec = async (id, ok = () => true) => { const told = !!await kvGet('cloud').catch(() => null); await mutRec(id, o => !o || !ok(o) ? undefined : told && (o.md5 || o.pend) ? touch(o, {rec:null, gone:true, conflictOf:''}) : null); Cloud.kick(); };
 const setTrash = async (id, at) => { await mutRec(id, o => o && o.rec ? touch(o, {rec:{...o.rec, deletedAt:at}}) : undefined); Cloud.kick(); };
 /* 清單三方合併：以上次一致的內容為準，兩邊各自的新增與刪除都保留 */
 const PK = ['surgeons','technologists','oxygenators','procedures'], pickP = p => Object.fromEntries(PK.map(k => [k, [...(p[k] || [])]]));
@@ -766,6 +782,47 @@ const localNow = () => { const n = new Date(); return new Date(n - n.getTimezone
 const strip = r => { const c = normalize(structuredClone(r)); c.monitoringData.forEach(m => delete m.id); return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
 const kvGet = k => tx('kv', 'readonly', s => s.get(k));
 const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
+/* 清空這台裝置：記錄、名單、同步設定、以前的內容。先收掉畫面，正在填的才不會又存回去 */
+function blankOut() { clearTimeout(saveT); R = drawState = null; pending = false; $('form').replaceChildren(); $('home').replaceChildren(el('div', {class:'empty'}, '清除中…')); show('home'); }
+const clearAll = () => new Promise((ok, no) => { const t = db.transaction(['records', 'kv'], 'readwrite'); t.objectStore('records').clear(); t.objectStore('kv').clear(); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error || new Error('清除失敗')); });
+/* 以前的內容：改寫一筆記錄前，先把原本的內容留一份在這台裝置（不上傳），改錯時可以還原。
+   只是加寫時每 5 分鐘留一份，有內容被改掉或刪掉時每 1 分鐘留一份；每筆最多 40 份、留 30 天，記錄永久刪除時一起刪除。
+   附圖只記指紋，圖片被刪掉時才另存。放在 kv：h:記錄:時間 是內容，p:記錄:指紋:時間 是圖片。這裡出錯不影響存檔 */
+const Past = (() => {
+  const MAX = 40, DAYS = 30, last = new Map(), warn = e => console.warn('沒有留下以前的內容', e), from = s => IDBKeyRange.bound(s, s + '\uffff');
+  const empty = x => x == null || x === '' || x === false || (typeof x === 'object' && Object.keys(x).every(k => k === 'id' || k === 'dosageUnit' || empty(x[k])));
+  /* 0 一樣；1 只有加寫，原本的都還在；2 有內容被改掉或刪掉 */
+  const delta = (a, b) => {
+    if (a === b || (empty(a) && empty(b))) return 0;
+    if (a && b && typeof a === 'object' && typeof b === 'object') return Math.max(0, ...[...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => k !== 'id' && k !== 'deletedAt').map(k => delta(a[k], b[k])));
+    return empty(a) || (typeof a === 'string' && typeof b === 'string' && b.startsWith(a)) ? 1 : 2;
+  };
+  function keep(id, old, out) {
+    try {
+      if (out === undefined) return;
+      const x = [out || []].flat().find(x => x.id === id), now = Date.now(), at = String(now).padStart(13, '0');
+      if (!x || !x.rec) return old && tx('kv', 'readwrite', s => { s.delete(from(`h:${id}:`)); s.delete(from(`p:${id}:`)); }).catch(warn);
+      if (!old || !old.rec) return last.set(id, now);
+      const d = old.rec === x.rec ? 0 : delta(old.rec, x.rec); if (!d) return;
+      const pics = old.rec.commentImages || [], gone = pics.filter(b => !(x.rec.commentImages || []).includes(b)), due = now - (last.get(id) || 0) >= (d > 1 ? 6e4 : 3e5);
+      if (due) last.set(id, now); else if (!gone.length) return;
+      tx('kv', 'readwrite', s => {
+        for (const b of gone) { const k = `p:${id}:${photoMark(b)}:`; s.delete(from(k)); s.put(b, k + at); }
+        if (!due) return;
+        s.put({at:old.at || 0, to:now, dev:old.dev || '', rec:{...old.rec, commentImages:pics.map(photoMark)}}, `h:${id}:${at}`);
+        const q = s.getAllKeys(from(`h:${id}:`)); // 太多時，拿掉前後時間最近的那一份，頭尾一定留著
+        q.onsuccess = () => { const K = q.result, t = K.map(k => +k.slice(-13)); if (K.length <= MAX) return; let i = 1; for (let j = 2; j < K.length - 1; j++) if (t[j + 1] - t[j - 1] < t[i + 1] - t[i - 1]) i = j; s.delete(K[i]); };
+      }).catch(warn);
+    } catch (e) { warn(e); }
+  }
+  const list = async id => (await tx('kv', 'readonly', s => s.getAll(from(`h:${id}:`)))).reverse();
+  /* 依指紋找回圖片：還在表單裡的直接用，刪掉的從另存的拿；找不到的略過 */
+  async function pics(id, marks, now) { const have = new Map(now.map(b => [photoMark(b), b])), out = []; for (const m of marks) { const b = have.get(m) || (await tx('kv', 'readonly', s => s.getAll(from(`p:${id}:${m}:`))))[0]; if (b) out.push(b); } return out; }
+  const every = ['h', 'p'].map(k => () => IDBKeyRange.bound(k + ':', k + ';'));
+  const tidy = () => tx('kv', 'readwrite', s => { for (const r of every) { const q = s.getAllKeys(r()); q.onsuccess = () => q.result.forEach(k => { if (+k.slice(-13) < Date.now() - DAYS * 864e5) s.delete(k); }); } });
+  const clear = async () => { let n = 0; await tx('kv', 'readwrite', s => { for (const r of every) { const q = s.count(r()); q.onsuccess = () => { n += q.result; s.delete(r()); }; } }); return n; };
+  return {keep, list, pics, tidy, clear, now:id => last.delete(id)}; // now：下一次改寫一定先留一份
+})();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const chan = 'BroadcastChannel' in window ? new BroadcastChannel('cpb_chart') : null;
 const tabId = uid();
@@ -808,20 +865,46 @@ const btn = (t, onclick, cls = 'text', icon) => el('button', {type:'button', cla
 
 let snkT;
 function snack(msg, {action, fn, kind = '', ms = 4000} = {}) {
-  const s = $('snk'); clearTimeout(snkT); s.className = kind; s.hidden = false;
+  const s = $('snk'); clearTimeout(snkT); s.className = kind; s.hidden = false; s.dataset.form = action && action !== '登入' && R ? recId : ''; // 「復原」這類按鈕只對開著的那張表單有用，關閉表單時一起收掉
   s.replaceChildren(el('span', {}, msg)); if (action) s.append(el('button', {type:'button', onclick:() => { s.hidden = true; fn(); }}, action));
   snkT = setTimeout(() => s.hidden = true, action ? 8000 : ms);
 }
-/* 對話框：回傳 Promise，按 Esc 或取消得到 undefined */
+/* 對話框：回傳 Promise，按 Esc、上一頁或取消得到 undefined。d.keep 傳回 false 時先不關（例如還有沒填入的結果） */
 function modal(build, width) {
   return new Promise(res => {
     let val; const d = el('dialog', {}); if (width) d.style.width = width + 'px';
-    const close = v => { val = v; d.close(); };
-    d.append(...[build(close, d)].flat()); d.addEventListener('close', () => { d.remove(); res(val); });
-    document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready'));
+    const close = v => { val = v; d.close(); }; d.quit = async () => { if (!d.keep || await d.keep()) d.close(); };
+    d.append(...[build(close, d)].flat()); d.addEventListener('close', () => { d.remove(); res(val); settle(); });
+    d.addEventListener('cancel', e => { if (e.target === d && d.keep) { e.preventDefault(); d.quit(); } });
+    document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready')); settle();
   });
 }
 const confirmDlg = (title, text, ok, danger) => modal(c => [el('h3', {}, title), el('div', {style:'white-space:pre-line'}, text), el('div', {class:'ac'}, btn('取消', () => c(false)), btn(ok, () => c(true), danger ? 'fill' : 'fill'))], 420);
+
+/* ---------- 瀏覽器的「上一頁」----------
+   每打開一層（表單、設定頁、對話框）就加一筆瀏覽記錄。按上一頁（手機的返回鍵、從螢幕左緣往右滑）只關掉最上面那層，不會離開網站。
+   deep 是目前在第幾層；firm 是其中有幾層確定不會被瀏覽器跳過（沒有使用者操作時加的會被跳過，等下次操作時重新加） */
+let deep = (history.state || {}).d || 0, firm = deep, moving = null, settleT = null, touched = 0; history.scrollRestoration = 'manual';
+const layers = () => ($('home').hidden ? 1 : 0) + document.querySelectorAll('dialog[open]').length, spotNow = n => ({d:n, id:R ? recId : ''});
+function settle() {
+  clearTimeout(settleT); settleT = setTimeout(() => {
+    if (moving) return;
+    const n = layers(), fresh = Date.now() - touched < 4000, to = fresh ? Math.min(n, firm) : n;
+    if (deep > to) { moving = setTimeout(() => { moving = null; deep = firm = layers(); history.replaceState(spotNow(deep), ''); }, 1500); return history.go(to - deep); }
+    try { while (deep < n) { history.pushState(spotNow(deep + 1), ''); deep++; if (fresh) firm = deep; } } catch (e) { console.warn(e); } // iPhone 限制 30 秒內最多 100 次
+  }, deep > layers() ? 250 : 0); // 關閉後隔一下才退回：剛按的匯出、列印先開始；馬上又打開下一個對話框時也不必來回
+}
+for (const t of ['pointerdown', 'click', 'keydown']) addEventListener(t, () => { touched = Date.now(); if (firm < deep) settle(); }, true);
+addEventListener('popstate', async e => {
+  deep = (e.state || {}).d || 0; firm = Math.min(firm, deep);
+  try { if (moving) { clearTimeout(moving); moving = null; } else if (deep < layers()) await closeTop(); } finally { settle(); }
+});
+/* 重新載入。瀏覽記錄還在移動時先等它停下來：兩件事同時進行，重新載入會被瀏覽器取消 */
+function reload() { if (moving) return setTimeout(reload, 50); moving = setTimeout(() => { moving = null; }, 5000); location.reload(); }
+async function closeTop() {
+  const d = [...document.querySelectorAll('dialog[open]')].pop();
+  if (d) await d.quit(); else if (!$('form').hidden) await closeForm(); else if (!$('settings').hidden) await leaveSettings();
+}
 
 /* ---------- 表單元件 ---------- */
 function TF(o) {
@@ -913,7 +996,12 @@ function flush() {
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
 addEventListener('beforeunload', e => { if (pending || (drawState && drawState.unsaved())) { flush(); e.preventDefault(); } });
 
-function show(id) { for (const x of ['home','form','settings']) $(x).hidden = x !== id; scrollTo(0, 0); }
+function show(id) { for (const x of ['home','form','settings']) $(x).hidden = x !== id; scrollTo(0, 0); if (deep) try { history.replaceState(spotNow(deep), ''); } catch {} settle(); }
+/* 記住看到表單的哪裡（第幾段、離上緣多遠）。手機常把背景的網頁關掉，回來重新載入時回到原處 */
+const SPOT = 'cpb-spot'; let spotT;
+function keepSpot() { if (!R || $('form').hidden) return; const L = [...$('body').children], i = L.findIndex(x => x.getBoundingClientRect().bottom > 60); try { sessionStorage.setItem(SPOT, JSON.stringify({id:recId, i, y:i < 0 ? 0 : Math.round(L[i].getBoundingClientRect().top)})); } catch {} }
+function goSpot() { let s; try { s = JSON.parse(sessionStorage.getItem(SPOT)); } catch {} const x = s && s.id === recId && !$('form').hidden && $('body').children[s.i]; if (x) scrollBy(0, x.getBoundingClientRect().top - s.y); }
+addEventListener('scroll', () => { clearTimeout(spotT); spotT = setTimeout(keepSpot, 300); }, {passive:true}); addEventListener('pagehide', keepSpot); document.addEventListener('visibilitychange', () => document.hidden && keepSpot());
 /* 表單開著時鎖住該筆，雲端同步不會在背後改動它 */
 let unlock = null;
 const holdRec = id => !navigator.locks ? null : new Promise(ok => navigator.locks.request('cpb-rec-' + id, {mode:'shared'}, () => new Promise(rel => { unlock = rel; ok(); })));
@@ -927,10 +1015,13 @@ async function openForm(item) {
   show('form');
   chan && chan.postMessage({t:'open', id:recId, tab:tabId});
 }
-async function closeForm() {
+let closing = null;
+const closeForm = () => closing || (closing = leaveForm().finally(() => { closing = null; }));
+async function leaveForm() {
+  if (!R) return;
   if (drawState && drawState.unsaved() && !await confirmDlg('繪圖尚未儲存', '繪圖還沒有存成圖片，離開後會消失。\n要放棄這張繪圖嗎？', '放棄繪圖')) return;
   if (await flush() === false && !await confirmDlg('儲存失敗', '這筆記錄無法寫入瀏覽器，離開會遺失剛才的修改。\n建議先取消，按「下載」匯出 JSON。', '仍要離開')) return;
-  await backupCurrent(); R = null; drawState = null; if (unlock) unlock(); unlock = null; shown = PAGE; await renderHome(); show('home'); Cloud.kick(0);
+  await backupCurrent(); R = null; drawState = null; if ($('snk').dataset.form) $('snk').hidden = true; if (unlock) unlock(); unlock = null; shown = PAGE; await renderHome(); show('home'); Cloud.kick(0);
 }
 /* 表單開著時，把另一台裝置的修改直接加進畫面。join 傳回合併結果（見 merge）。
    正在打字、開著對話框、還能按「復原」時先不動。回傳有變動的區塊；不能加入時回傳 {why} */
@@ -967,13 +1058,14 @@ function section(title, build) {
   const redraw = () => { sync = sync.filter(f => !own.includes(f)); own.length = 0; const n = sync.length; body.replaceChildren(...[build(redraw)].flat()); own.push(...sync.slice(n)); recalc(); };
   s.append(h, body); redraw(); areas[title] = {box:s, draw:redraw}; return s;
 }
-/* [碼表][時間欄][×] */
-function timeCells(e, key, label, after) {
+/* [碼表][時間欄][×]。碼表和 × 按一下就生效，所以蓋掉原本的時間時可以復原 */
+function timeCells(e, key, label) {
   const f = TF({obj:e, key, label, icon:'clock', pick:async () => { const t = await pickTime(e[key]); if (t) put(t); }});
-  const clr = ib('x', '清除時間', () => put(''), 'sm x');
-  const put = t => { e[key] = t; f.sync(); mark(); dirty(); recalc(); after && after(); };
-  const mark = () => { clr.classList.toggle('on', !!e[key]); clr.tabIndex = e[key] ? 0 : -1; }; mark();
-  return [ib('timer', '記錄當前時間', () => put(nowStr()), 'sm'), f, clr];
+  const put = t => { if (e[key] === t) return; e[key] = t; dirty(); recalc(); };
+  const tap = t => { const old = e[key]; put(t); if (old && old !== t) snack(t ? `${label} 已改成 ${t}（原本 ${old}）` : `已清除 ${label} 的時間 ${old}`, {action:'復原', fn:() => put(old)}); };
+  const clr = ib('x', '清除時間', () => tap(''), 'sm x');
+  const mark = () => { f.sync(); clr.classList.toggle('on', !!e[key]); clr.tabIndex = e[key] ? 0 : -1; }; mark(); sync.push(mark);
+  return [ib('timer', '記錄當前時間', () => tap(nowStr()), 'sm'), f, clr];
 }
 function totalCell(e) {
   const f = TF({ro:true, label:'Total Time', get:() => totalStr(e)}); const w = ico('warn'); w.classList.add('wi'); f.append(w);
@@ -1066,7 +1158,14 @@ function renderForm() {
   const comments = section('Comments', () => commentUI());
 
   const sg = el('div', {class:'sg'}), sign = () => sg.replaceChildren(TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]})); sign(); areas.Signature = {box:sg, draw:sign};
-  $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(), sg));
+  const jump = el('button', {type:'button', class:'jump', onclick:() => drawState.live() ? drawState.stop(true) : jumpTo()});
+  $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(jump), sg, el('div', {class:'old0'}, el('button', {type:'button', class:'link', onclick:pastDialog}, ico('hist'), '以前的內容'))), jump);
+}
+/* 手機：表單很長，直接跳到某一段。收合的段落會打開 */
+async function jumpTo() {
+  const L = [...$('body').children].map(x => [(x.querySelector('.sh') || x.querySelector('h4') || x.querySelector('label') || {}).textContent, x]).filter(x => x[0]), now = L.filter(([, x]) => x.getBoundingClientRect().top < 130).pop() || L[0];
+  const to = await modal(c => [el('h3', {}, '跳到'), el('div', {class:'jl'}, L.map(x => el('button', {type:'button', class:x === now ? 'on' : '', onclick:() => c(x[1])}, x[0]))), el('div', {class:'ac'}, btn('取消', () => c()))], 330);
+  if (!to) return; if (to.classList.contains('cl')) to.querySelector('.sh').click(); scrollBy({top:to.getBoundingClientRect().top - 64, behavior:'instant'});
 }
 addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => b.classList.toggle('sc', scrollY > 4)), {passive:true});
 
@@ -1113,7 +1212,8 @@ function gasZoom(S, i) {
 async function gasPhoto(files, redraw) {
   let open = true; const turn = gasPhoto.turn = (gasPhoto.turn || 0) + 1;
   const res = await modal((close, d) => {
-    d.style.maxWidth = '96vw'; const box = el('div', {class:'gp'}), msg = el('div', {role:'status', style:'line-height:1.7'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
+    d.style.maxWidth = '96vw'; d.keep = async () => !cards.length || confirmDlg('放棄拍照結果', '讀出來的數字還沒有填進表單，關掉後要重新拍照。', '放棄');
+    const box = el('div', {class:'gp'}), msg = el('div', {role:'status', style:'line-height:1.7'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
     const card = p => {
       const dup = p.time && R.monitoringData.some(m => m.time === p.time), twin = p.time && all.some(q => q !== p && q.time === p.time), use = el('input', {type:'checkbox', checked:!dup, onchange:() => upd()}), tm = el('input', {type:'time', value:p.time, 'aria-label':'Time', oninput:() => upd()});
       const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()}), I = {};
@@ -1174,22 +1274,57 @@ async function camera() {
   const shot = await modal(c => [el('h3', {}, '拍照'), v, el('div', {class:'ac'}, cams.length > 1 && btn('切換相機', async () => { n = (n + 1) % cams.length; try { await start(); } catch { snack('無法開啟相機', {kind:'e'}); } }), btn('取消', () => c()), btn('拍照', () => v.videoWidth && c(shrink(v)), 'fill', 'cam'))]);
   stop(); if (shot) addImage(shot);
 }
-function drawUI() {
-  const cv = el('canvas', {class:'dw', 'aria-label':'繪圖區'}), x = cv.getContext('2d'), S = []; let color = '#000000', size = 2, erase = false, cur = null, saved = true;
+/* 手機上繪圖區幾乎佔滿畫面：先點一下才開始畫，沒在畫時手指滑過去一樣可以捲動。jump 是右下角的按鈕，畫的時候變成「畫完了」 */
+function drawUI(jump) {
+  const cv = el('canvas', {class:'dw', 'aria-label':'繪圖區'}), x = cv.getContext('2d'), S = [], box = el('div', {class:'dwb'}, cv, el('button', {type:'button', class:'dgo', onclick:() => arm(true)}, el('span', {}, ico('edit'), '點一下開始畫圖')));
+  const arm = on => { box.classList.toggle('live', on); jump.classList.toggle('fin', on); jump.replaceChildren(ico(on ? 'check' : 'list'), on ? '畫完了' : '跳到'); }, live = () => box.classList.contains('live'); arm(false);
+  const keepPic = () => { const c = el('canvas', {width:cv.width, height:cv.height}), y = c.getContext('2d'); y.fillStyle = '#fff'; y.fillRect(0, 0, c.width, c.height); y.drawImage(cv, 0, 0); addImage(c.toDataURL('image/png').split(',')[1]); saved = true; paint(); snack('繪圖已加入 Comments'); arm(false); }; let color = '#000000', size = 2, erase = false, cur = null, saved = true;
   const cols = ['#000000','#f44336','#2196f3','#4caf50'].map((c, i) => el('button', {type:'button', class:'col' + (i ? '' : ' on'), style:'background:' + c, title:['黑','紅','藍','綠'][i], 'aria-label':'筆色 ' + ['黑','紅','藍','綠'][i], onclick:e => { color = c; erase = false; er.classList.remove('on'); cols.forEach(b => b.classList.toggle('on', b === e.currentTarget)); }}));
   const er = el('button', {type:'button', class:'er', title:'橡皮擦', 'aria-label':'橡皮擦', onclick:() => { erase = !erase; er.classList.toggle('on', erase); }}, ico('eraser'));
-  const bU = ib('undo', '復原', () => { S.pop(); saved = !S.length; paint(); }), bC = ib('del', '清除畫布', () => { S.length = 0; saved = true; paint(); }), bS = ib('save', '儲存繪圖為圖片', () => { const c = el('canvas', {width:cv.width, height:cv.height}), y = c.getContext('2d'); y.fillStyle = '#fff'; y.fillRect(0, 0, c.width, c.height); y.drawImage(cv, 0, 0); addImage(c.toDataURL('image/png').split(',')[1]); saved = true; paint(); snack('繪圖已加入 Comments'); });
+  const bU = ib('undo', '復原', () => { S.pop(); saved = !S.length; paint(); }), bC = ib('del', '清除畫布', () => { S.length = 0; saved = true; paint(); }), bS = ib('save', '儲存繪圖為圖片', keepPic);
   const paint = () => { const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(devicePixelRatio || 1, 2); if (!w) return; if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.lineCap = x.lineJoin = 'round';
     for (const s of S) { x.strokeStyle = s.c; x.lineWidth = s.w; x.beginPath(); s.p.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); if (s.p.length === 1) x.lineTo(s.p[0][0] + .1, s.p[0][1]); x.stroke(); }
-    bU.disabled = bC.disabled = !S.length; bS.disabled = !S.length || saved; };
+    bU.disabled = bC.disabled = !S.length; bS.disabled = !S.length || saved; box.classList.toggle('has', !!S.length); };
   const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.addEventListener('pointerdown', e => { if (e.button) return; cv.setPointerCapture(e.pointerId); cur = {c:erase ? '#ffffff' : color, w:erase ? size * 6 + 8 : size, p:[pos(e)]}; S.push(cur); saved = false; paint(); });
   cv.addEventListener('pointermove', e => { if (cur) { cur.p.push(pos(e)); paint(); } });
   for (const t of ['pointerup','pointercancel']) cv.addEventListener(t, () => { cur = null; });
-  new ResizeObserver(paint).observe(cv); drawState = {unsaved:() => !saved};
-  return el('div', {}, el('h4', {style:'margin-top:4px'}, 'Drawing'), el('div', {class:'dt'}, cols, er, el('span', {style:'font-size:13px'}, 'Size:'), el('input', {type:'range', min:1, max:20, value:2, 'aria-label':'筆粗', oninput:e => { size = +e.target.value; }}), el('span', {style:'flex:1'}), bU, bC, bS), cv);
+  new ResizeObserver(paint).observe(cv); new IntersectionObserver(e => { if (!e.at(-1).isIntersecting) arm(false); }).observe(cv);
+  drawState = {unsaved:() => !saved, live, stop:say => { arm(false); if (say && !saved) snack('畫好的圖還沒有存進 Comments', {action:'存進去', fn:() => R && !saved && keepPic(), kind:'w'}); }};
+  return el('div', {}, el('h4', {style:'margin-top:4px'}, 'Drawing'), el('div', {class:'dt'}, cols, er, el('span', {style:'font-size:13px'}, 'Size:'), el('input', {type:'range', min:1, max:20, value:2, 'aria-label':'筆粗', oninput:e => { size = +e.target.value; }}), el('span', {style:'flex:1'}), bU, bC, bS), box);
 }
+
+/* ---------- 以前的內容：查看與還原 ---------- */
+/* 每一段的文字內容（和純文字的寫法相同），用來比較兩個時間點；附圖用指紋代表 */
+function partLines(r) {
+  const m = new Map(PART.map(p => [p[0], []])), tidy = s => s.split(/\n| {2}\| {2}/).map(x => x.trim()).filter(Boolean); let at = null;
+  for (const s of plainText({...r, comment:'', signature:''}).split('\n')) { const h = /^【(.+)】$/.exec(s); if (h) at = m.get(h[1]); else if (at && !/^─+$/.test(s)) at.push(...tidy(s)); }
+  return m.set('Comments', [...r.comment.split('\n').map(s => s.trim()).filter(Boolean), ...r.commentImages.map(photoMark)]).set('Signature', tidy(r.signature));
+}
+const minus = (a, b) => { const c = [...b]; return a.filter(s => { const i = c.indexOf(s); if (i >= 0) c.splice(i, 1); return i < 0; }); }; // 在 a 不在 b 的
+function whenText(t) { const d = new Date(t), n = new Date(), days = Math.round((new Date(isoDay(n) + 'T00:00') - new Date(isoDay(d) + 'T00:00')) / 864e5); return (['今天', '昨天'][days] || `${d.getMonth() + 1}/${d.getDate()}`) + ` ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+async function pastDialog() {
+  if (await flush() === false || !R) return;
+  const id = recId, now = partLines(R), L = [];
+  for (const x of await Past.list(id)) try { const rec = normalize(x.rec), then = partLines(rec), parts = PART.map(([p]) => [p, minus(then.get(p), now.get(p)), minus(now.get(p), then.get(p))]).filter(p => p[1].length || p[2].length); if (parts.length) L.push({rec, parts, dev:x.dev, name:whenText(x.at || x.to)}); } catch (e) { console.warn(e); }
+  const got = await modal(c => [el('h3', {}, '以前的內容'), el('div', {style:'font-size:14px;line-height:1.7'}, L.length ? '點一個時間，看當時填了什麼，再選要還原哪幾段。' : '還沒有可以還原的內容。修改這筆記錄時，會自動留下修改前的內容。'),
+    el('div', {class:'ol'}, L.map(x => el('button', {type:'button', onclick:async () => { const p = await pastPick(x); if (p) c([x, p]); }}, el('b', {}, x.name), el('small', {}, `${x.dev && x.dev + '　'}和現在不同：${x.parts.map(p => p[0]).join('、')}`)))),
+    el('small', {style:'color:var(--mut)'}, '只存在這台裝置，保留 30 天。'), el('div', {class:'ac'}, btn('關閉', () => c()))], 520);
+  if (!got || !R || recId !== id) return;
+  const [x, parts] = got, before = structuredClone(R), rec = structuredClone(R); let lost = 0;
+  for (const k of Object.keys(x.rec)) if (k !== 'commentImages' && parts.includes(partOf(k))) rec[k] = structuredClone(x.rec[k]);
+  if (parts.includes('Comments')) { rec.commentImages = await Past.pics(id, x.rec.commentImages, R.commentImages); lost = x.rec.commentImages.length - rec.commentImages.length; }
+  if (!R || recId !== id) return; Past.now(id); putIn(rec); dirty(); // 還原前的內容也會留一份
+  snack(`已還原 ${parts.join('、')}` + (lost ? `，但有 ${lost} 張附圖已經不在了` : ''), {action:'復原', fn:() => { putIn(before); dirty(); }});
+}
+const pastPick = x => modal(c => {
+  const pick = new Set(x.parts.length === 1 ? [x.parts[0][0]] : []), go = btn('還原勾選的部分', () => c([...pick]), 'fill'); go.disabled = !pick.size;
+  const say = L => { const n = L.filter(s => /^#\d+\.\w+$/.test(s)).length, t = L.filter(s => !/^#\d+\.\w+$/.test(s)); return [...t, ...(n ? [`附圖 ${n} 張`] : []), ...(L.length ? [] : ['（沒有）'])].map(s => el('div', {}, s)); };
+  return [el('h3', {}, x.name + ' 的內容'), el('div', {style:'font-size:14px;line-height:1.7'}, '勾選的段落會整段換成當時的內容，沒有勾的不動。下面只列出不同的地方。'),
+    el('div', {class:'od'}, x.parts.map(([p, was, is]) => el('label', {}, el('input', {type:'checkbox', checked:pick.has(p), onchange:e => { if (e.target.checked) pick.add(p); else pick.delete(p); go.disabled = !pick.size; }}), el('div', {}, el('b', {}, p), el('small', {}, '當時'), say(was), el('small', {}, '現在'), say(is))))),
+    el('div', {class:'ac'}, btn('返回', () => c()), go)];
+}, 560);
 
 /* ---------- 匯出、備份、匯入 ---------- */
 function download(name, data, type) { const u = URL.createObjectURL(new Blob([data].flat(), {type:type + ';charset=utf-8'})), a = el('a', {href:u, download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
@@ -1270,13 +1405,13 @@ function drawHome() {
     tb.replaceChildren(...L.slice(0, shown).flatMap(row)); more();
     host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
     const n = multiSel ? multiSel.size : 0, chosen = () => items.filter(x => multiSel.has(x.id)), F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
-    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？`, '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n)]
+    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？` + (Cloud.linked ? '\n所有同步的裝置都會一起移走。\n\n只想清空這台裝置的話，請按清單上方的「已同步」→「停止同步」→「只清除這台裝置」。' : ''), '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n)]
       : [F('','list','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
   };
   $('home').replaceChildren(
     el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : ''), file),
     el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; shown = PAGE; drawHome(); }, 'sm')),
-    Cloud.bar(), newer ? el('button', {type:'button', class:'cb0 run', onclick:() => location.reload()}, el('i'), el('span', {}, '有新版本，點這裡更新')) : '',
+    Cloud.bar(), newer ? el('button', {type:'button', class:'cb0 run', onclick:reload}, el('i'), el('span', {}, '有新版本，點這裡更新')) : '',
     broken.length ? el('button', {type:'button', class:'cb0 err', onclick:async () => { const L = []; for (const x of broken) L.push(await getRow(x.id)); download('CPB_損壞記錄.json', JSON.stringify(L.map(x => x && x.rec), null, 2), 'application/json'); }}, el('i'), el('span', {}, `有 ${broken.length} 筆記錄的內容損壞，無法顯示，點這裡下載原始內容`)) : '', host, fabs);
   body();
 }
@@ -1287,14 +1422,15 @@ async function pickRange() {
 }
 async function trashItems(list) {
   const at = localNow(); for (const x of list) { x.rec.deletedAt = at; await setTrash(x.id, at); } drawHome();
-  snack('已移至垃圾桶，30 天內可復原', {action:'復原', fn:async () => { for (const x of list) await setTrash(x.id, null); renderHome(); }});
+  snack((Cloud.linked ? '已移至垃圾桶（其他裝置也會）' : '已移至垃圾桶') + '，30 天內可復原', {action:'復原', fn:async () => { for (const x of list) await setTrash(x.id, null); renderHome(); }});
 }
 async function trashDialog() {
-  await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。`, '永久刪除全部')) { for (const x of t) await delRec(x.id); items = items.filter(x => !t.includes(x)); draw(); drawHome(); } }, 'text danger');
+  const also = Cloud.linked ? '\n雲端和所有同步的裝置都會一起刪除。' : '';
+  await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。` + also, '永久刪除全部')) { for (const x of t) await delRec(x.id); items = items.filter(x => !t.includes(x)); draw(); drawHome(); } }, 'text danger');
     const del = () => items.filter(x => x.rec.deletedAt);
     const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt)) / 864e5))} 天`)),
-      btn('復原', async () => { r.deletedAt = null; await setTrash(x.id, null); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。`, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
-    draw(); return [el('h3', {style:'margin-bottom:4px'}, '垃圾桶'), el('div', {style:'font-size:13px;color:#8a8d94;margin-bottom:8px'}, '以下記錄將在 30 天後永久刪除'), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
+      btn('復原', async () => { r.deletedAt = null; await setTrash(x.id, null); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。` + also, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
+    draw(); return [el('h3', {style:'margin-bottom:4px'}, '垃圾桶'), el('div', {style:'font-size:13px;color:#8a8d94;margin-bottom:8px'}, '以下記錄將在 30 天後永久刪除' + (Cloud.linked ? '（所有同步的裝置都會一起刪除）' : '')), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
 }
 async function batchHTML(list) {
   if (canDir) {
@@ -1305,7 +1441,7 @@ async function batchHTML(list) {
 }
 
 /* ---------- 雲端同步（Google 雲端硬碟，先加密再上傳）----------
-   - 每筆記錄一個加密檔；雲端只看得到亂碼。金鑰由同步密碼推導，密碼不會上傳，忘記就無法解開。
+   - 每筆記錄一個加密檔；雲端只看得到亂碼。金鑰由同步密碼推導，密碼不會上傳；忘記時只能在還能同步的裝置上重設。
    - 每筆記錄帶版本向量 vv {裝置代號:次數}。雲端版本「包含」本機版本時直接更新；兩邊都改過時自動合併（見 merge），改到同一格才兩份都保留、請使用者選。
    - 雲端檔案遺失不視為刪除，會重新上傳；永久刪除則以刪除標記同步。 */
 const Cloud = (() => {
@@ -1341,11 +1477,11 @@ const Cloud = (() => {
   let gis = null;
   const loadGis = () => gis || (gis = new Promise((ok, no) => { const s = el('script', {src:'https://accounts.google.com/gsi/client', async:true, onload:() => ok(), onerror:() => { gis = null; s.remove(); no(fail('net', '無法連到 Google，請確認網路')); }}); document.head.append(s); }));
   /* 必須由點擊觸發，否則瀏覽器會擋下登入視窗 */
-  async function signIn(hint) {
+  async function signIn(hint, prompt = '') {
     await loadGis();
     const r = await new Promise((ok, no) => {
       google.accounts.oauth2.initTokenClient({client_id:CLOUD_CLIENT_ID, scope:SCOPE, login_hint:hint || undefined, callback:ok,
-        error_callback:e => no(fail('auth', e.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器擋住，請允許彈出視窗' : '登入視窗已關閉'))}).requestAccessToken({prompt:''});
+        error_callback:e => no(fail('auth', e.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器擋住，請允許彈出視窗' : '登入視窗已關閉'))}).requestAccessToken({prompt});
     });
     if (r.error) throw fail('auth', 'Google 登入失敗：' + r.error);
     if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) throw fail('auth', '請在 Google 視窗勾選雲端硬碟權限');
@@ -1495,6 +1631,7 @@ const Cloud = (() => {
 
   /* --- 排程與狀態 --- */
   let running = null;
+  const owing = async () => [...(await rows().catch(() => new Map())).values()].filter(x => owes(x) && !(x.gone && !x.md5)).length; // 還沒上傳的筆數
   function run() {
     if (!cfg) return Promise.resolve();
     if (running) { again = true; return running; }
@@ -1510,7 +1647,7 @@ const Cloud = (() => {
       let tries = 0; do { again = false; await pass(); } while (again && ++tries < 3);
       state = 'ok'; note = nowStr();
     }).catch(e => { console.error(e); state = ['auth', 'net', 'pw'].includes(e.kind) ? e.kind : 'err'; note = e.message; }).finally(async () => {
-      running = null; step = null; left = [...(await rows().catch(() => new Map())).values()].filter(x => owes(x) && !(x.gone && !x.md5)).length; draw(); refresh();
+      running = null; step = null; left = await owing(); draw(); refresh();
       if (state === 'auth' && was !== 'auth' && R && !undoing()) snack('Google 登入已過期。填寫的內容都存在這台裝置，登入後會繼續同步。', {action:'登入', fn:relogin, kind:'w'});
     });
   }
@@ -1534,35 +1671,74 @@ const Cloud = (() => {
   /* --- 更換同步密碼 --- */
   const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf', style:'background:none;margin-top:14px'}, i, el('label', {}, label)); };
   /* work 回傳錯誤文字表示不通過；回傳空值表示完成 */
-  const askPw = (title, intro, fields, ok, work) => modal((c, d) => {
+  const askPw = (title, intro, fields, ok, work, more) => modal((c, d) => {
     const go = btn(ok, submit, 'fill');
     async function submit() { if (go.disabled) return; go.disabled = true; alertIn('處理中…'); let m; try { m = await work(...fields.map(f => f.firstChild.value)); } catch (e) { console.error(e); m = e.message; } go.disabled = false; if (m) alertIn(m); else c(true); }
     d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } }); d.addEventListener('ready', () => fields[0].firstChild.focus());
-    return [el('h3', {}, title), el('div', {style:'font-size:14px;line-height:1.7'}, intro), ...fields, el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
+    return [el('h3', {}, title), el('div', {style:'font-size:14px;line-height:1.7'}, intro), ...fields, ...(more ? [more(c)] : []), el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
   }, 460);
   const checkPw = async (v, pw) => { const key = await derive(pw, unb64(v.salt), v.iter); try { await open(key, 'vault', unb64(v.check)); return key; } catch { return null; } };
   async function newVault(pw, extra) { const salt = crypto.getRandomValues(new Uint8Array(16)), key = await derive(pw, salt, ITER); return {key, vault:{v:1, id:uid(), salt:b64(salt), iter:ITER, check:b64(await seal(key, 'vault', 'ok')), ...extra}}; }
+  const FORGOT = '忘記的話，請到還能同步的裝置，按「已同步」→「更換密碼」→「忘記目前的密碼？」重新設定。';
+  const newPw = () => [F('新的同步密碼', 'password'), F('再輸入一次新密碼', 'password')], badNew = (b, b2) => b.length < 10 ? '新密碼至少要 10 個字' : b !== b2 ? '兩次輸入的新密碼不同' : '';
+  const about = () => ['換好後，其他裝置都要輸入新密碼才能繼續同步。', el('br'), '雲端檔案會全部用新密碼重新加密，完成前請不要關閉網頁。', el('b', {style:'display:block;margin-top:6px'}, '請記好新密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。')];
+  async function swapKey(pw) {
+    const k = await newVault(pw, {rot:(cfg.vault.rot || 0) + 1});
+    return navigator.locks.request('cpb-sync', async () => {
+      const L = await list(); if (!L.vaults.length || (await readVault(L.vaults[0])).id !== cfg.vault.id) return '另一台裝置剛更換過密碼，請關閉後重試';
+      cfg = {...cfg, next:k}; await kvSet('cloud', cfg); // 先記下來，中途斷線下次會接著完成
+      await put(L.vaults[0].id, {}, enc.encode(JSON.stringify(k.vault))); await adopt(k);
+    });
+  }
+  /* 忘記密碼：這台還能同步，表示金鑰還在，不需要舊密碼。先重新登入 Google 確認是本人 */
+  async function resetPw() {
+    if (!await modal(c => [el('h3', {}, '重設同步密碼'), el('div', {style:'line-height:1.7;font-size:15px'}, '這台裝置還能同步，所以不需要舊密碼，直接設一組新的就可以，記錄都不會變。', el('div', {style:'margin-top:8px'}, '請先重新登入 Google，確認是您本人：', el('br'), cfg.email)), el('div', {class:'er0', role:'alert'}),
+      el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { alertIn(''); try { await signIn(cfg.email, 'select_account'); await kvSet('cloudTok', tok); c(true); } catch (e) { alertIn(e.message); } }, 'fill'))], 460)) return false;
+    return askPw('設定新的同步密碼', about(), newPw(), '設定新密碼', async (b, b2) => badNew(b, b2) || (await checkPw(cfg.vault, b) ? '這組就是目前的密碼，可以直接在其他裝置使用，不必重設' : swapKey(b)));
+  }
   async function changePw() {
     if (state === 'auth') await relogin(); else await run();
     if (state !== 'ok' || left) return snack('請先等狀態變成「已同步」，再更換密碼。', {kind:'w', ms:7000});
-    const done = await askPw('更換同步密碼', ['換好後，其他裝置都要輸入新密碼才能繼續同步。', el('br'), '雲端檔案會全部用新密碼重新加密，完成前請不要關閉網頁。', el('b', {style:'display:block;margin-top:6px'}, '請記好新密碼。忘記的話，雲端資料沒有人能解開。')],
-      [F('目前的同步密碼', 'password'), F('新的同步密碼', 'password'), F('再輸入一次新密碼', 'password')], '更換密碼', async (a, b, b2) => {
-        if (b.length < 10) return '新密碼至少要 10 個字'; if (b !== b2) return '兩次輸入的新密碼不同'; if (a === b) return '新密碼和目前的一樣';
-        if (!await checkPw(cfg.vault, a)) return '目前的同步密碼不正確';
-        const k = await newVault(b, {rot:(cfg.vault.rot || 0) + 1});
-        return navigator.locks.request('cpb-sync', async () => {
-          const L = await list(); if (!L.vaults.length || (await readVault(L.vaults[0])).id !== cfg.vault.id) return '另一台裝置剛更換過密碼，請關閉後重試';
-          cfg = {...cfg, next:k}; await kvSet('cloud', cfg); // 先記下來，中途斷線下次會接著完成
-          await put(L.vaults[0].id, {}, enc.encode(JSON.stringify(k.vault))); await adopt(k);
-        });
-      });
+    let done = await askPw('更換同步密碼', about(), [F('目前的同步密碼', 'password'), ...newPw()], '更換密碼', async (a, b, b2) => badNew(b, b2) || (a === b ? '新密碼和目前的一樣' : !await checkPw(cfg.vault, a) ? '目前的同步密碼不正確' : swapKey(b)),
+      c => el('button', {type:'button', class:'link', style:'margin-top:8px', onclick:() => c('forgot')}, '忘記目前的密碼？'));
+    if (done === 'forgot') done = await resetPw();
     if (!done) return; await run();
     snack(state === 'ok' && !left ? '同步密碼已更換，請到其他裝置輸入新密碼' : '新密碼已生效，還有檔案沒換完，連上網路後會自動繼續', {ms:9000, kind:state === 'ok' && !left ? '' : 'w'});
   }
   async function enterNew() {
     let v; try { if (!tok || tok.exp < Date.now()) { await signIn(cfg.email); await kvSet('cloudTok', tok); } const L = await list(); if (!L.vaults.length) return run(); v = await readVault(L.vaults[0]); } catch (e) { return snack(e.message, {kind:'e', ms:7000}); }
     if (v.id === cfg.vault.id) return run();
-    if (await askPw('輸入新的同步密碼', '同步密碼已在另一台裝置更換。這台裝置的記錄都還在，輸入新密碼後會繼續同步。', [F('新的同步密碼', 'password')], '繼續同步', async pw => { const key = await checkPw(v, pw); if (!key) return '同步密碼不正確'; await adopt({key, vault:v}); })) await run();
+    if (await askPw('輸入新的同步密碼', '同步密碼已在另一台裝置更換。這台裝置的記錄都還在，輸入新密碼後會繼續同步。', [F('新的同步密碼', 'password')], '繼續同步', async pw => { const key = await checkPw(v, pw); if (!key) return '同步密碼不正確。' + FORGOT; await adopt({key, vault:v}); })) await run();
+  }
+
+  /* --- 停止同步 --- */
+  async function stop() {
+    const how = await modal(c => [el('h3', {}, '停止同步'), el('div', {style:'line-height:1.7;font-size:15px'}, '這台裝置不再同步。原本存在這台裝置上的記錄，要留著還是清除？', el('div', {style:'margin-top:8px'}, '不論選哪一個，雲端和其他裝置上的記錄都不受影響。')),
+      el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('取消', () => c()), btn('只清除這台裝置', () => c('clear'), 'text danger'), btn('留著', () => c('keep'), 'fill'))], 460);
+    if (how === 'clear') return clearHere();
+    if (how) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
+  }
+  /* 清空這台裝置：直接清掉資料庫，不留刪除標記，所以不會傳到其他裝置。清除前先把還沒上傳的傳上去 */
+  async function clearHere() {
+    await flush(); if (state !== 'auth') { snack('正在確認記錄都已經上傳…'); await run(); }
+    const n = [...(await rows()).values()].filter(x => !x.gone).length, st = await kvGet('presetSync') || {}, sent = (st.vaultAcc === cfg.email && ((st.sent || {}).lists || st.base)) || pickP(DEFAULTS), dir = await kvGet('backupDir').catch(() => null);
+    const many = await owing(), lists = !eqJ(pickP({...DEFAULTS, ...(await kvGet('presets') || {})}), sent), owe = many ? `有 ${many} 筆記錄` + (lists ? '和名單的修改' : '') : lists ? '名單的修改' : '';
+    const text = (owe ? `${owe}還沒有上傳到雲端，清除後就沒有了。\n建議先取消，等狀態變成「已同步」再清除。\n\n` : '') + `這台裝置上的 ${n} 筆記錄、名單和同步設定都會清除。\n雲端和其他裝置不受影響；之後在這台重新設定同步，就會再下載回來。` + (dir ? `\n備份資料夾「${dir.name}」裡的檔案不會刪除。` : '');
+    if (!await confirmDlg('只清除這台裝置', text, owe ? '仍要清除' : '清除', true)) return;
+    if (running) await running; clearTimeout(kickT); cfg = tok = null; blankOut(); if (chan) chan.postMessage({t:'clear', tab:tabId});
+    let said = 'cleared'; try { await wait(300); await navigator.locks.request('cpb-sync', clearAll); } catch (e) { console.error(e); said = 'stuck'; } // 等其他分頁停下來再清
+    if (chan) chan.postMessage({t:'clear', done:true, tab:tabId}); sessionStorage.clear(); sessionStorage.setItem('cpb-said', said); reload();
+  }
+  /* 停止同步期間在這台刪除的記錄，重新加入時以雲端的為準，不會把其他裝置的也刪掉。
+     只丟進垃圾桶、內容沒改過的，回到同步過的樣子就好：如果其他裝置也刪了，才不會又跑回來 */
+  async function unDelete(L) {
+    const local = await rows();
+    for (const f of L.recs) { const id = f.name.replace(/\.cpb$/, ''), x = local.get(id); if (!x || !(x.gone || (x.rec && x.rec.deletedAt))) continue;
+      await mutRec(id, o => {
+        if (!o) return; if (o.gone) return null;
+        const p = (o.past || [])[0] || {}; if (!o.rec || !o.rec.deletedAt || o.dirty === false || (p.rec || {}).deletedAt) return;
+        const y = {...o, rec:{...o.rec, deletedAt:null}}; return p.rec && o.md5 && !o.pend && covers(p.vv, o.vv) && strip(snap({}, y).rec) === strip(p.rec) ? {...y, dirty:false} : touch(o, {rec:y.rec});
+      }); }
   }
 
   /* --- 設定 --- */
@@ -1572,7 +1748,7 @@ const Cloud = (() => {
         el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('停止同步', () => c('stop'), 'text danger'), btn('更換密碼', () => c('pw')), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
       if (a === 'run') return state === 'auth' ? relogin() : run();
       if (a === 'pw') return changePw();
-      if (a === 'stop' && await confirmDlg('停止同步', '這台裝置不再同步。\n記錄仍會留在這台裝置，雲端的加密檔也不會刪除。', '停止同步')) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
+      if (a === 'stop') return stop();
       return;
     }
     const n = [...(await rows()).values()].filter(x => !x.gone).length; loadGis().catch(() => {});
@@ -1589,18 +1765,18 @@ const Cloud = (() => {
         go.disabled = true; alertIn('');
         try {
           let v = vault, key;
-          if (v) { key = await checkPw(v, pw); if (!key) return bad('同步密碼不正確'); }
+          if (v) { key = await checkPw(v, pw); if (!key) return bad('同步密碼不正確。' + FORGOT); }
           else {
             ({key, vault:v} = await newVault(pw));
             const mine = await putVault(L, v), now = await list(); // 兩台同時建立時，以先建立的為準
             if (now.vaults[0] && now.vaults[0].id !== mine.id) { await drop(mine); return bad('另一台裝置剛建立了同步密碼，請關閉後重新設定並輸入那組密碼'); }
           }
           const x = {email:tok.email, dev:uid(), devName:nm.firstChild.value.trim() || devGuess, key, vault:v};
-          await kvSet('cloud', x); await kvSet('cloudTok', tok); cfg = x; c(true);
+          await unDelete(L); await kvSet('cloud', x); await kvSet('cloudTok', tok); cfg = x; c(true);
         } catch (e) { console.error(e); bad(e.message); }
       }
       d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go.disabled || submit(); } }); d.addEventListener('ready', () => p1.firstChild.focus());
-      return [el('h3', {}, vault ? '輸入同步密碼' : '建立同步密碼'), el('div', {style:'font-size:14px;line-height:1.7'}, '帳號：' + tok.email, el('br'), vault ? '這個帳號已經有同步資料，請輸入第一台裝置設定的同步密碼。' : '這個帳號還沒有同步資料。如果別台裝置已經設定過，請先取消，並確認登入的是同一個帳號。', !vault && el('b', {style:'display:block;margin-top:6px'}, '請記好這組密碼。忘記的話，雲端資料沒有人能解開。')),
+      return [el('h3', {}, vault ? '輸入同步密碼' : '建立同步密碼'), el('div', {style:'font-size:14px;line-height:1.7'}, '帳號：' + tok.email, el('br'), vault ? '這個帳號已經有同步資料，請輸入第一台裝置設定的同步密碼。' : '這個帳號還沒有同步資料。如果別台裝置已經設定過，請先取消，並確認登入的是同一個帳號。', !vault && el('b', {style:'display:block;margin-top:6px'}, '請記好這組密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。')),
         p1, p2, nm, el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
     }, 460);
     if (!done) { tok = null; return; }
@@ -1625,19 +1801,20 @@ const Cloud = (() => {
   async function start() {
     if (!on() || !navigator.locks) return;
     cfg = await kvGet('cloud') || null; if (!cfg) return;
-    loadGis().catch(() => {}); run();
+    state = 'wait'; loadGis().catch(() => {}); run();
   }
   setInterval(() => { refresh(); if (cfg && !document.hidden && state !== 'auth') run(); }, 60000);
   addEventListener('online', () => run()); addEventListener('offline', () => { if (cfg) { state = 'net'; draw(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg) run(); });
-  return {start, run, kick, bar, chip, pairOf, choose, get devName() { return cfg ? cfg.devName : devGuess; }};
+  return {start, run, kick, bar, chip, pairOf, choose, get linked() { return !!cfg; }, get devName() { return cfg ? cfg.devName : devGuess; }};
 })();
 
 /* ---------- 設定頁 ---------- */
+let leaveSettings = () => {};
 function openSettings() {
   const work = structuredClone(presets), snap = structuredClone(presets), G = [['surgeons','外科醫師 Surgeons'],['technologists','體外循環技師 Technologists'],['oxygenators','氧合器 Oxygenators'],['procedures','手術項目 Procedures']];
   const save = async () => { try { const p = {...presets, ...merge3(pickP(snap), pickP(work), pickP(presets))}; await kvSet('presets', p); presets = p; chan && chan.postMessage({t:'presets', tab:tabId}); Cloud.kick(); snack('已儲存'); drawHome(); show('home'); } catch (e) { snack('儲存失敗：' + e.message, {kind:'e'}); } };
-  const leave = async () => { if (JSON.stringify(work) !== JSON.stringify(presets) && !await confirmDlg('尚未儲存', '清單的修改還沒有儲存，要放棄嗎？', '放棄修改')) return; show('home'); };
+  const leave = leaveSettings = async () => { if (JSON.stringify(work) !== JSON.stringify(presets) && !await confirmDlg('尚未儲存', '清單的修改還沒有儲存，要放棄嗎？', '放棄修改')) return; show('home'); };
   const card = ([k, t]) => { const c = el('div', {class:'card'}); let from = null;
     const draw = () => { const q = el('input', {type:'text', placeholder:' ', autocomplete:'off'}), add = () => { const v = q.value.trim(); if (!v) return; if (work[k].includes(v)) return snack('清單中已有此項目', {kind:'w'}); work[k].push(v); draw(); c.querySelector('.ad input').focus(); }; q.addEventListener('keydown', e => e.key === 'Enter' && add());
       c.replaceChildren(el('header', {}, t, el('button', {type:'button', class:'link', onclick:async () => { if (await confirmDlg('恢復預設值', '確定要恢復為原始預設清單嗎？', '確定')) { work[k] = [...DEFAULTS[k]]; draw(); } }}, ico('hist'), '恢復預設')),
@@ -1661,6 +1838,7 @@ async function checkNew() {
     newer = true; changed();
   } catch {}
 }
+setTimeout(() => db && Past.tidy().catch(() => {}), 20000);
 setTimeout(checkNew, 8000); setInterval(checkNew, 6e4); document.addEventListener('visibilitychange', checkNew);
 
 /* ---------- 啟動 ---------- */
@@ -1669,6 +1847,7 @@ if (chan) chan.onmessage = ({data:m}) => {
   if (m.t === 'row') { reread(m.ids); changed(); }
   if (m.t === 'presets') kvGet('presets').then(p => { if (p) presets = {...DEFAULTS, ...p}; });
   if (m.t === 'saved' && !m.v) { cache = null; changed(); } // 還開著的舊版分頁只會送這個，沒有說改了哪幾筆
+  if (m.t === 'clear') m.done ? reload() : blankOut(); // 另一個分頁正在清空這台裝置：先停下來，清完再重新載入
   if (m.t === 'open' && R && m.id === recId) { chan.postMessage({t:'busy', id:recId, tab:tabId}); }
   if (m.t === 'busy' && R && m.id === recId) snack('這筆記錄已在另一個分頁開啟，同時修改會互相覆蓋，請關閉其中一個。', {kind:'w', ms:12000});
 };
@@ -1684,7 +1863,12 @@ async function preOCR() {
 }
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => setTimeout(preOCR, 6000)).catch(e => console.warn('離線開啟功能未啟用', e));
 (async () => {
-  try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); await renderHome(); Cloud.start(); }
+  try { db = await openDB(); const p = await kvGet('presets'); if (p) presets = {...DEFAULTS, ...p}; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+    await Cloud.start().catch(e => console.error(e)); // 先讀同步設定，表單上方才會有同步狀態
+    const id = (history.state || {}).id, x = id && await getRow(id); if (x && x.rec && !x.rec.deletedAt) { await openForm(x); goSpot(); const y = scrollY; setTimeout(() => scrollY === y && goSpot(), 80); } // 重新載入：回到剛才那筆記錄的同一個位置；圖片排好後再對一次，已經捲動過就不動
+    if (!R) await renderHome(); settle();
+    let said; try { said = sessionStorage.getItem('cpb-said'); sessionStorage.removeItem('cpb-said'); } catch {}
+    if (said) snack(said === 'cleared' ? '這台裝置已清空，雲端和其他裝置的記錄不受影響' : '沒有清除成功，記錄還在。請再試一次，或在瀏覽器設定裡刪除這個網站的資料', {kind:said === 'cleared' ? '' : 'e', ms:9000}); }
   catch (e) { console.error(e); $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '無法開啟資料庫'), '請確認不是無痕模式，並使用 Chrome 或 Edge 開啟。（' + e.message + '）')); }
 })();
 </script>
