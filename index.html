@@ -2101,11 +2101,13 @@ function openSettings() {
         el('div', {class:'ad'}, el('div', {class:'tf'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
     draw(); return c; };
   const look = [['', '跟隨裝置'], ['light', '淺色'], ['dark', '深色']].map(([v, t]) => el('button', {type:'button', onclick:() => { Look.set(v); lit(); }}, t)), lit = () => look.forEach((b, i) => { const on = Look.pick === ['', 'light', 'dark'][i]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); lit();
-  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定'), ib('save', '儲存', save)), el('div', {class:'card'}, el('div', {class:'ty lk'}, el('b', {}, '外觀'), look)), ...G.map(card), el('div', {class:'end'}, btn('儲存並返回', save, 'fill', 'check'), el('small', {class:'ver'}, '版本 ' + VERSION + ' · Made by ChungHJ')));
+  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定'), ib('save', '儲存', save)), el('div', {class:'card'}, el('div', {class:'ty lk'}, el('b', {}, '外觀'), look)), ...G.map(card), el('div', {class:'end'}, btn('儲存並返回', save, 'fill', 'check'), el('small', {class:'ver'}, '版本 ' + RELEASE + ' · Created by ChungHJ')));
   show('settings');
 }
 
-/* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ---------- */
+/* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
+   RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
+const RELEASE = '1.0.0';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {
