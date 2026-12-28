@@ -40,7 +40,7 @@ node all.js
 | `password.js` | 名單同步、更換同步密碼、忘記密碼時重設 |
 | `clear.js` | 只清除一台裝置、停止同步期間的刪除，都不影響其他裝置 |
 | `update.js` | 新版提示、斷網開啟、從舊版升級、新舊版本同時使用 |
-| `compare.js` | 和以前的版本比對表單位置、畫面、報表、匯出。不在 `all.js` 裡，需要時單獨執行：`node compare.js 25eb2df` |
+| `compare.js` | 和以前的版本比對表單位置、畫面、報表、列印出來的 PDF、匯出。不在 `all.js` 裡，需要時單獨執行：`node compare.js f389973`。只改外觀時加上 `data`，只比報表、PDF、存下的記錄和匯出：`node compare.js f389973 data` |
 | `lib.js` | 共用工具 |
 
 ## 修改時請注意

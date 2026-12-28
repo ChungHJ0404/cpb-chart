@@ -7,7 +7,7 @@ run(async () => {
   for (const n of ['甲','乙','丙','丁','庚']) await add(A, 'r' + n, n); await A.evaluate(async () => { presets = {...presets, surgeons:['醫師甲']}; await kvSet('presets', presets); }); await join(A, PW, true); await join(B, PW); await sync(B); await sync(A); ok('（準備）兩台都有 5 筆', await names(A) === await names(B) && (await all(B)).length === 5);
 
   // 同步中刪除：說清楚會影響其他裝置
-  await B.click('text=多選'); await B.click('tr:has-text("甲")'); await B.click('.fab.r'); let t = await B.textContent('dialog'); ok('多選刪除：說明其他裝置也會一起移走，並指出只清空這台的做法', /所有同步的裝置都會一起移走/.test(t) && /只清除這台裝置/.test(t), t); await B.click('dialog >> text=取消'); await B.click('.fab.g');
+  await B.click('text=多選'); await B.click('tr:has-text("甲")'); await B.click('.fab.del'); let t = await B.textContent('dialog'); ok('多選刪除：說明其他裝置也會一起移走，並指出只清空這台的做法', /所有同步的裝置都會一起移走/.test(t) && /只清除這台裝置/.test(t), t); await B.click('dialog >> text=取消'); await B.click('.fab.g');
   await B.click('tr:has-text("甲") button[title="刪除"]'); await B.waitForFunction(() => /垃圾桶/.test($('snk').textContent)); ok('單筆刪除：提示其他裝置也會', /其他裝置也會/.test(await text(B)), await text(B)); await B.waitForSelector('#snk button'); await B.click('#home button[title="垃圾桶"]'); ok('垃圾桶也有說明', /所有同步的裝置都會一起刪除/.test(await B.textContent('dialog'))); await B.click('text="永久刪除"'); t = await dlg(B).textContent(); ok('永久刪除前說明雲端和其他裝置都會刪除', /雲端和所有同步的裝置都會一起刪除/.test(t), t); await dlg(B).locator('text=取消').click(); await B.click('dialog >> text="復原"'); await B.click('dialog >> text=關閉'); await sync(B); await sync(A); ok('（準備）已復原', (await all(A)).filter(x => !x.trash).length === 5, await names(A));
 
   // 只清除這台裝置

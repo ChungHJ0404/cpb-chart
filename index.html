@@ -4,256 +4,414 @@
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#cfe1fb">
 <title>人工心肺機使用記錄系統</title>
 <style id="css">
+/* 外觀：Apple 風格的透明玻璃。淡藍底色上放半透明的卡片；浮在內容上面的按鈕和視窗，看得到後面的內容。
+   間距只有一套規則。圖示的框剛好貼著圖示的左右邊界（見 ico），所以這裡寫的數字就是眼睛看到的距離：
+   圖示和文字 8、文字或圖示離欄位的邊 12、欄位之間 8；卡片裡的文字和圖示都對齊同一條線，電腦離卡片邊 24、手機 16。 */
 :root{
-  --bg:#f8f9fe; --sec:#d0e4fd; --sectx:#1c4a75; --pri:#36618e; --bd:#73777f; --tx:#191c20; --mut:#74777f;
-  --ro:#f4f6f5; --hd:#edefee; --line:#dfe2e8; --red:#e53935;
+  --bg:#e7eef9; --card:#ffffff85; --tx:#000; --tx2:#3a3a3c; --mut:#565a66; --ter:#757d92; --pri:#0062cc; --link:#0057b8;
+  --red:#ff3b30; --redt:#c4000f; --grn:#34c759; --org:#f07f00; --orgt:#a03c00; --line:#2c417029; --fill:#4a659a24; --fill2:#4a659a17;
+  --g:linear-gradient(#ffffff66,#ffffff2b); --gb:blur(5px) saturate(1.7); --blue:#0062cfe0;
+  --gs:inset 0 5px 7px -5px #fff,inset 0 -7px 11px -7px #4a7fca4d,inset 0 0 7px 1px #5b8fd624,0 0 0 .5px #1f30541a,0 1px 3px #1f305414,0 10px 26px #1f305429;
+  --rim:linear-gradient(145deg,#fff 3%,#ffffffa6 24%,#ffffff33 50%,#ffffffa6 76%,#fff 98%);
+  --cs:inset 0 0 0 .5px #ffffffb8,inset 0 1px 0 #fffffff2,0 1px 2px #1f30540a,0 8px 26px #1f305412;
+  --ud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23757d92' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m.9 4.8 3.6-3.6 3.6 3.6M.9 9.2l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E");
+  --ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.6 8.4 3 3 5.8-6.6'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--tx);font:16px/1.4 "Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif}
-button,input,select,textarea{font:inherit;color:inherit}
+body{color:var(--tx);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang TC","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+/* 底色。上下各多畫 100，iPhone 的工具列收起來時才不會露出邊 */
+body::before{content:"";position:fixed;z-index:-1;left:0;right:0;top:-100px;height:calc(100vh + 200px);pointer-events:none;background:
+  radial-gradient(62vmax 50vmax at 4% calc(100px - 4vh),#a6cdff,#a6cdff00 72%),radial-gradient(52vmax 46vmax at 104% calc(100px + 26vh),#b2e4f4,#b2e4f400 72%),
+  radial-gradient(60vmax 54vmax at 92% calc(100px + 104vh),#c0ccff,#c0ccff00 72%),radial-gradient(50vmax 44vmax at -6% calc(100px + 76vh),#bbdfff,#bbdfff00 72%),var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit;margin:0}
 button{cursor:pointer;background:none;border:0;padding:0}
-svg{width:1em;height:1em;fill:currentColor;display:block;flex:none}
-:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+svg{height:1em;fill:currentColor;display:block;flex:none}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}.tap :focus-visible{outline:0} /* 用手指或滑鼠操作時不畫外框 */
 [hidden]{display:none!important}
 
 /* ---------- 共用元件 ---------- */
-.ib{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:24px;color:#43474e;flex:none}
-.ib:hover{background:#0000000f}
-.ib.sm{width:30px;height:30px;font-size:20px}
-.ib.red{color:var(--red)} .ib:disabled{opacity:.35;cursor:default;background:none}
-.btn{height:40px;padding:0 22px;border-radius:20px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.btn.fill{background:var(--pri);color:#fff}.btn.fill:hover{background:#2d5379}
-.btn.text{color:var(--pri);padding:0 14px}.btn.text:hover{background:#36618e14}
-.btn.danger{color:var(--red)}
-.link{color:var(--pri);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:16px}
-.link:hover{background:#36618e14}.link svg{font-size:18px}
+/* 玻璃：半透明、模糊、邊緣反光 */
+.grp,.bar>.ib,.fab,.jump,.sb .tf,.chip{position:relative;background:var(--g);-webkit-backdrop-filter:var(--gb);backdrop-filter:var(--gb);box-shadow:var(--gs)}
+.btn.fill,.fab.p{position:relative;background:var(--blue);color:#fff;-webkit-backdrop-filter:var(--gb);backdrop-filter:var(--gb);box-shadow:inset 0 6px 8px -6px #ffffff8c,inset 0 -8px 12px -8px #7cc0ff80,0 0 0 .5px #003f8a26,0 8px 22px #0062cf47}
+.grp::after,.bar>.ib::after,.fab::after,.jump::after,.sb .tf::after,.chip::after,.btn.fill::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--rim);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.btn.fill::after,.fab.p::after,.jump.fin::after{background:linear-gradient(145deg,#ffffffe6 2%,#ffffff59 26%,#ffffff1f 50%,#ffffff59 76%,#ffffffbf 98%)}
 
-.tf{position:relative;height:40px;border:1px solid var(--bd);border-radius:5px;display:flex;align-items:center;min-width:0;background:var(--bg)}
-.tf>input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;outline:0;padding:0 14px;letter-spacing:.3px;text-overflow:ellipsis}
-.tf>label{position:absolute;left:11px;top:50%;transform:translateY(-50%);padding:0 4px;color:#43474e;pointer-events:none;transition:.12s;white-space:nowrap;letter-spacing:.3px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
-.tf>input:focus~label,.tf>input:not(:placeholder-shown)~label,.tf.fl>label{top:0;font-size:12px;line-height:14px;background:linear-gradient(var(--bg),var(--bg)) center/100% 3px no-repeat}
-.tf:focus-within{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
-.tf:focus-within>label{color:var(--pri)}
-.tf>.sfx{padding-right:12px;color:#43474e;white-space:nowrap}
-.tf>input:placeholder-shown~.sfx{visibility:hidden}
-.tf>.ic{font-size:21px;color:#43474e;margin-right:12px}
+.ib{width:44px;height:44px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.ib.sm{width:40px;height:40px;font-size:24px}
+.ib.red{color:var(--red)}.ib:disabled{opacity:.3;cursor:default}
+.grp{display:inline-flex;align-items:center;height:44px;padding:0 3px;border-radius:22px;flex:none}.grp .ib{width:auto;min-width:36px;height:38px;padding:0 10px}
+.btn{height:44px;padding:0 20px;border-radius:22px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.i{padding-left:16px}.btn svg{font-size:22px}
+.btn.text{color:var(--link)}.btn.danger{color:var(--redt)}.btn:disabled{opacity:.45;cursor:default}
+.link{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:20px;color:var(--link);font-weight:500;text-align:left}.link svg{font-size:23px}
+@media (hover:hover){.ib:not(:disabled):hover,.btn.text:not(:disabled):hover,.link:hover{background-color:var(--fill2)}.btn.fill:not(:disabled):hover,.fab.p:hover{background:#0056b8e6}}
+.ib:active,.btn:active,.link:active,.fab:active,.jump:active,.chip:active{opacity:.6}
+
+/* 輸入欄：灰底圓角，名稱在欄位裡的上方 */
+.tf{position:relative;display:flex;align-items:center;min-width:0;height:46px;border-radius:12px;background:var(--fill2)}
+.tf>input{flex:1;min-width:0;width:100%;height:100%;padding:17px 12px 0;border:0;border-radius:inherit;background:none;outline:0;font-size:16px;text-overflow:ellipsis}
+.tf>label{position:absolute;left:12px;top:50%;max-width:calc(100% - 24px);transform:translateY(-50%);color:var(--mut);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.tf>input:focus~label,.tf>input:not(:placeholder-shown)~label,.tf.fl>label{top:7px;transform:none;font-size:12px;line-height:14px}
+.tf>input:only-child{padding-top:0}
+.tf:focus-within{background:#fff;box-shadow:0 0 0 2px var(--pri)}
+.tf>.ic{margin-right:12px;font-size:23px;color:var(--ter)}
+.tf>.sfx{margin-left:-8px;padding:17px 12px 0 0;color:var(--mut);font-size:14px;white-space:nowrap}.tf>input:placeholder-shown~.sfx{visibility:hidden}
+.tf>.ud{flex:none;width:9px;height:14px;margin-right:12px;background:var(--ud) center/9px 14px no-repeat}
+.tf>select{flex:1;width:100%;min-width:0;height:100%;padding:17px 29px 0 12px;border:0;border-radius:inherit;outline:0;font-size:16px;cursor:pointer;-webkit-appearance:none;appearance:none;background:var(--ud) right 12px center/9px 14px no-repeat}
+.tf>select:only-child{padding-top:0}.tf>select~label{max-width:calc(100% - 41px)}
+.tf>select.unit{flex:none;width:auto;padding-left:4px;color:var(--link);font-size:14px}
 .tf.pick,.tf.pick>input{cursor:pointer}
-.tf.ro{background:var(--ro);border-color:#a5a8ae}
-.tf.ro>input:not(:placeholder-shown)~label{background:linear-gradient(var(--ro),var(--ro)) center/100% 3px no-repeat}
-.tf.warn{background:#feebed;border:2px solid var(--red)}
-.tf.warn>label{background:linear-gradient(#feebed,#feebed) center/100% 3px no-repeat!important}
-.tf>.wi{display:none}.tf.warn>.wi{display:block;color:var(--red);font-size:18px;margin-right:12px}
-.tf>select{flex:1;width:100%;height:100%;border:0;background:none;outline:0;padding:0 8px 0 12px;min-width:0;cursor:pointer}
-.tf>select.unit{flex:none;width:auto;font-size:13px;font-weight:600;padding:0 4px}
-.tf.s{height:34px}.tf.s>input{font-size:14px;padding:0 10px}.tf.s>select{font-size:14px;padding:0 2px 0 6px}
+.tf.ro{background:none;box-shadow:inset 0 0 0 1px #2c417024}
+.tf>.wi{display:none}.tf.warn{background:#ffe9e7;box-shadow:inset 0 0 0 1.5px var(--red)}.tf.warn>.wi{display:block;margin-right:12px;font-size:20px;color:var(--red)}
+.tf.chk{background:#fff3e0;box-shadow:inset 0 0 0 1.5px var(--org)}
+/* 沒有名稱的小欄位 */
+.tf.s{height:36px;border-radius:10px}.tf.s>input{padding:0 12px}.tf.s>select{padding:0 29px 0 12px}.tf.s>.sfx{padding-top:0}
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:23px;height:23px;border:1.5px solid #8b95ac;border-radius:50%;background:#ffffffb8;cursor:pointer}
+input[type=checkbox]:checked{border-color:var(--pri);background:var(--pri) var(--ck) center/17px 17px no-repeat}
+input[type=range]{accent-color:var(--pri)}
 
 /* ---------- 清單頁 ---------- */
 #home{min-height:100%;display:flex;flex-direction:column;padding-bottom:110px}
-.hh{display:flex;align-items:center;padding:16px 20px 6px;gap:4px}
-.hh h1{font-size:20px;line-height:1.45;margin:0 auto 0 0;font-weight:600}
-.hh .cnt{font-size:14px;color:var(--mut);margin-right:14px}
-.sb{display:flex;gap:10px;padding:0 20px 9px;align-items:center}
-.sb .tf{flex:1;background:#f1f2f7}.sb .tf svg{margin-left:12px;font-size:20px}
-.chip{height:28px;border:1px solid var(--bd);border-radius:14px;color:var(--pri);font-size:13px;font-weight:600;padding:0 12px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-.chip.on{background:var(--sec);border-color:var(--pri)}
+.hh{display:flex;align-items:flex-end;gap:14px;padding:26px 32px 0}
+.hh h1{flex:1;margin:0;font-size:32px;font-weight:700;line-height:1.25;white-space:nowrap}.hh h1::first-line{font-size:15px;font-weight:600;line-height:1.8;color:var(--mut)}
+.hh .cnt{font-size:15px;line-height:44px;color:var(--mut);white-space:nowrap}
+.sb{display:flex;align-items:center;gap:8px;padding:16px 32px 12px}
+.sb .tf{flex:1;height:40px;border-radius:20px}.sb .tf svg{margin-left:14px;font-size:21px;color:var(--mut)}.sb .tf>input{padding:0 14px 0 8px;border-radius:0 20px 20px 0}.sb .tf:focus-within{background:#ffffffd9;box-shadow:0 0 0 2px var(--pri)}
+.sb .tf>input::placeholder,.cm textarea::placeholder{color:var(--mut);opacity:1}
+.chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 14px;border-radius:20px;color:var(--link);font-size:15px;font-weight:500;white-space:nowrap}.chip svg{font-size:21px}
+.sb .tf,.chip{box-shadow:inset 0 4px 6px -5px #fff,inset 0 0 6px 1px #5b8fd61a,0 0 0 .5px #1f305414,0 2px 10px #1f305414}
+.chip.on{background:linear-gradient(#ffffffd9,#ffffffa6)}
+.box{margin:0 32px;border-radius:22px;background:var(--card);box-shadow:var(--cs);overflow:hidden}
 table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
-.lst th{background:#ebf1fd;text-align:left;font-weight:600;font-size:15px;height:56px;padding:0 16px;border-top:1px solid #d6dae2;border-bottom:1px solid #d6dae2;cursor:pointer;user-select:none;white-space:nowrap}
-.lst th svg{display:inline-block;vertical-align:-3px;font-size:17px;margin-right:4px}
-.lst td{height:52px;padding:4px 16px;border-bottom:1px solid #c9ccd4;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lst tbody tr{cursor:pointer}.lst tbody tr:hover{background:#eef2fb}.lst tr.sel{background:#e4effc}
-.lst td.nm{font-weight:600}.lst td.nm svg,.lst td.nm input{display:inline-block;vertical-align:-3px;margin-right:8px;color:var(--pri);font-size:17px;width:17px;height:17px;accent-color:var(--pri)}
-.empty{margin:14vh auto;text-align:center;color:var(--mut)}.empty b{display:block;font-size:20px;margin-bottom:6px;font-weight:500}
-.cp{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:#a9acb3;pointer-events:none}
-.fabs{position:fixed;right:16px;bottom:18px;display:flex;gap:12px;transition:bottom .15s}
-body:has(#snk:not([hidden])) .fabs{bottom:62px}
-.fab{height:56px;padding:0 20px;border-radius:16px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:12px;box-shadow:0 3px 7px #0004;background:var(--hd)}
-.fab svg{font-size:23px}.fab.p{background:var(--sec);color:#123a61}
-.fab.g{background:#bdbdbd}.fab.r{background:#ef5350;color:#fff}.fab.t{background:#00897b;color:#fff}.fab.b{background:#1e88e5;color:#fff}
-.fab:disabled{opacity:.5;cursor:default}
-.dot{position:relative}.dot::after{content:"";position:absolute;right:7px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+.lst col:nth-child(1),.lst col:nth-child(5){width:17%}.lst col:nth-child(2){width:12%}.lst col:nth-child(3){width:150px}.lst col:nth-child(6){width:60px} /* 剩下的寬度都給診斷 */
+.lst th{height:44px;padding:0 18px;text-align:left;font-size:13px;font-weight:600;color:var(--mut);border-bottom:.5px solid var(--line);cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
+.lst th svg{display:inline-block;margin-left:6px;vertical-align:-2.5px;font-size:15px;color:var(--pri)}
+.lst td{height:58px;padding:0 18px;border-bottom:.5px solid var(--line);font-size:16px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lst tbody tr:last-child td{border:0}
+.lst td:nth-child(3){font-variant-numeric:tabular-nums}.lst tbody tr{cursor:pointer}.lst tr.sel{background:#0062cc1f}
+.lst td.nm{font-size:17px;font-weight:600;color:var(--tx)}.lst td.nm svg{display:inline-block;margin-right:12px;vertical-align:-12.5px;font-size:38px;color:#b7bccb}.lst td.nm input{margin:0 16.4px 0 4.7px;vertical-align:-5px}
+.lst td:last-child{padding:0 7.5px 0 0;text-align:right}.lst .ib.red{color:var(--ter)}
+@media (hover:hover){.lst tbody tr:hover{background:#ffffff66}.lst tr.sel:hover{background:#0062cc2b}.lst .ib.red:hover{color:var(--red)}}
+.empty{margin:14vh auto;padding:0 32px;text-align:center;font-size:16px;color:var(--mut)}.empty b{display:block;margin-bottom:6px;font-size:20px;font-weight:600;color:var(--tx)}
+.fabs{position:fixed;right:32px;bottom:calc(28px + var(--up,0px));display:flex;gap:12px;transition:bottom .15s}
+.fab{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px 0 18px;border-radius:26px;font-weight:600;white-space:nowrap}
+.fab svg{font-size:25px}.fab.del{color:var(--redt)}.fab.t,.fab.b{color:var(--link)}.fab:disabled{color:var(--mut);cursor:default}.fab:disabled svg{opacity:.55}
+.dot{position:relative}.dot::after{content:"";position:absolute;right:8px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px #e9f1fc}
 
 /* ---------- 雲端同步 ---------- */
-.cb0{display:flex;align-items:center;gap:8px;margin:0 20px 9px;font-size:13px;color:#43474e;text-align:left;align-self:flex-start;padding:4px 0}
-.cb0 i{width:9px;height:9px;border-radius:50%;background:#a5a8ae;flex:none}.cb0.ok i{background:#2e7d32}.cb0.run i{background:var(--pri)}.cb0.warn i{background:#ef6c00}.cb0.err i{background:var(--red)}
-@media (max-width:640px){#home .cb0{margin-left:12px}}
-.cb0.in{align-self:center;margin:0 14px 0 0;color:var(--mut);white-space:nowrap}.cb0.in.warn{color:#b34700}.cb0.in.err{color:var(--red)}.tt{display:contents}.ver{display:block;margin-top:18px;text-align:center;color:var(--mut)}
-.cb0.warn,.cb0.err{font-weight:600}.cb0 span{text-decoration:underline;text-decoration-color:#0003;text-underline-offset:3px}
-.lst tr.cf,.lst tbody tr.cf:hover{background:#fff4e0;cursor:default}.lst tr.cf td{height:auto;padding:0;white-space:normal}
-.cf button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 16px;font-size:14px;font-weight:600;color:#8a4b00;text-align:left}.cf svg{font-size:18px}
-.tf.chk{border-color:#ef6c00;box-shadow:inset 0 0 0 1px #ef6c00}
-.vw{margin:8px 3px 0;color:#b34700;font-size:14px;font-weight:600}.vw div{display:flex;gap:6px;align-items:flex-start;margin-bottom:3px}.vw svg{font-size:17px;margin-top:1px}
-.gl{display:flex;flex-wrap:wrap}
-.gp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}.gp:empty{display:none}
-.gc{border:1px solid var(--bd);border-radius:10px;padding:10px;min-width:0}.gc.off>:not(.gu){opacity:.35}.gc .gu{display:flex;align-items:center;gap:8px;min-height:32px}.gc .gu input{width:20px;height:20px;accent-color:var(--pri)}
-.gc img{display:block;min-width:0;max-width:100%;border-radius:3px}
-.gc>label:not(.gu){display:grid;grid-template-columns:minmax(0,1fr) 44px 74px;gap:6px;align-items:center;margin-bottom:4px;font-size:13px}.gc>label img{width:100%}.zm{display:block;width:100%;min-width:0;padding:0;border:0;background:none;cursor:zoom-in}.zm+.g3{margin-top:0}.gc>.zm{margin:4px 0 8px}.gc>.zm img{width:100%}
-.gz{position:relative;margin-top:10px}.gz img{display:block;width:100%;border-radius:6px}.gz i{position:absolute;left:0;right:0;top:35.3%;height:29.4%;border:2px solid #ef6c00;border-radius:4px;pointer-events:none}.gz i[hidden]{display:none}
-.gzi{display:flex;gap:10px;margin-top:12px}.gzi label{flex:1;min-width:0;font-size:13px;color:var(--mut)}.gzi input{display:block;width:100%;min-width:0;height:48px;margin-top:4px;border:1px solid var(--bd);border-radius:6px;padding:0 10px;background:#fff;font-size:22px}.gzi input:disabled{background:#0000000d;color:#0006}.gzi .q{border-color:#ef6c00;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8}
-.gc input[type=text],.gc input[type=time],.gc select{width:100%;min-width:0;height:36px;border:1px solid var(--bd);border-radius:5px;padding:0 6px;background:#fff;font-size:16px}.gc input:disabled{background:#0000000d;color:#0006}
-.gc input[type=time],.gzi input[type=time]{-webkit-appearance:none;appearance:none}.gc input::-webkit-date-and-time-value,.gzi input::-webkit-date-and-time-value{text-align:left}.gv{display:block;margin:-2px 0 8px;color:#b45309;line-height:1.55}
-.gc .q{border-color:#ef6c00!important;box-shadow:inset 0 0 0 1px #ef6c00;background:#fff6e8!important}.g3{display:grid;grid-template-columns:1.25fr 1.15fr .8fr;gap:6px;margin-bottom:8px;font-size:12px}.gn{color:var(--mut)}
-.er0{color:var(--red);font-size:14px;font-weight:600;margin-top:8px}.er0:empty{display:none}
-.v2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-.vs{border:1px solid var(--bd);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}.vs small{color:var(--mut)}.vs .btn{justify-content:center}
-.vs .df{flex:1;font-size:13px;line-height:1.6;overflow-wrap:anywhere;max-height:30vh;overflow:auto;margin:4px 0 8px}
+.cb0{display:flex;align-items:center;gap:8px;align-self:flex-start;margin:0 32px 12px;padding:2px 0;font-size:14px;color:var(--mut);text-align:left}
+.cb0 i{flex:none;width:9px;height:9px;border-radius:50%;background:#a5a8ae}.cb0.ok i{background:var(--grn)}.cb0.run i{background:var(--pri)}.cb0.warn i{background:var(--org)}.cb0.err i{background:var(--red)}
+.cb0.warn{color:var(--orgt);font-weight:600}.cb0.err{color:var(--redt);font-weight:600}
+.cb0.in{align-self:center;margin:0;color:#333845;white-space:nowrap}.cb0.in.warn{color:var(--orgt)}.cb0.in.err{color:var(--redt)}.tt{display:contents}
+.lst tr.cf{background:#fff3e0;cursor:default}.lst tr.cf td{height:auto;padding:0;text-align:left;white-space:normal}
+.cf button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 18px;font-size:15px;font-weight:600;color:var(--orgt);text-align:left}.cf svg{font-size:20px;color:var(--org)}
+.v2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.vs{display:flex;flex-direction:column;gap:3px;min-width:0;padding:16px;border-radius:20px;background:#ffffff80;box-shadow:inset 0 0 0 .5px #fff,0 1px 4px #1f305414}.vs small{color:var(--mut);font-size:14px}
+.vs .df{flex:1;margin:6px 0 12px;max-height:30vh;overflow:auto;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
 
 /* ---------- 表單頁 ---------- */
-.bar{position:sticky;top:0;z-index:20;height:56px;background:var(--bg);display:flex;align-items:center;gap:0;padding:0 8px}
-.bar.sc{background:#dde3eb}
-.bar h2{font-size:21px;font-weight:400;margin:0 auto 0 24px;letter-spacing:.3px;white-space:nowrap}
-.bar .st{font-size:13px;color:var(--mut);margin-right:10px;white-space:nowrap}.bar .st.err{color:var(--red);font-weight:600}
-#body{padding:7px 12px 30px}
-.sec>.sh{display:flex;align-items:center;width:100%;height:36px;background:var(--sec);color:var(--sectx);border-radius:5px;font-weight:700;font-size:14.5px;padding:0 10px;text-align:left}
-.sec>.sh svg{margin-left:auto;font-size:24px;transition:.15s}.sec.cl>.sh svg{transform:rotate(180deg)}
-.sec.cl>.sb0{display:none}
-.sb0{padding:7px 0 10px}
-.r{display:flex;gap:7px;margin:0 3px 7px}.r>*{flex:1 1 0}
-.r>.f2{flex-grow:2;flex-basis:7px}
-.ln{width:100%;border-collapse:collapse;font-size:14px}
-.ln th{background:var(--hd);text-align:left;height:36px;padding:0 12px;font-size:14px}
-.ln td{padding:5px 12px;border-bottom:1px solid var(--line)}
-.ln .sz{display:flex;gap:5px;align-items:center;width:166px}.ln .sz .tf{flex:1}.ln .sz .tf.u{flex:0 0 70px}
-.ln .sz small,.fi small,.ub small{color:#9a9da4;font-size:13px}
-.ck{display:inline-flex;align-items:center;gap:7px;width:98px;font-size:14px;cursor:pointer;height:25px}
-.ck input{width:18px;height:18px;accent-color:var(--pri);margin:0}
-.tr{display:grid;align-items:center;gap:0 4px;margin-bottom:6px}
-.tr>.nm{font-size:14px;white-space:nowrap}
-.tr .ib.sm{justify-self:center;font-size:18px}
-.tr .ib.sm.x{font-size:16px;color:#8e9198}.tr .ib.sm.x.on{color:var(--red)}
-.bt{grid-template-columns:166px 30px 1fr 30px 30px 1fr 30px 1fr;margin-right:3px}
-.cn{display:flex;align-items:center;gap:2px;min-width:0}.cn .tf{flex:1}.cn .tf>input{padding:0 8px;font-size:14px}
-.cx{grid-template-columns:160px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
-.cb{grid-template-columns:120px 40px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
-.vo{grid-template-columns:46px 1fr 30px 38px 1fr 30px 1fr 1fr 1fr 36px}
-.on{font-size:14px;font-weight:500;margin:6px 0 7px}
-.ty{display:flex;align-items:center;gap:16px;margin:0 4px 8px;font-size:14px}
-.ty button{height:34px;border:1px solid #a5a8ae;border-radius:8px;padding:0 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;color:#43474e}
-.ty button.on{background:#c9dbee;border-color:#c9dbee;color:#123a61;margin:0}
-.vol{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:13px;font-weight:600;min-height:34px}.vol .tf{width:122px}.vol .tf+span{margin-left:16px}
-hr{border:0;border-top:1px solid #c9ccd4;margin:12px 0}
-.fi{display:grid;grid-template-columns:113px 122px auto;align-items:center;gap:5px 7px;font-size:14px;justify-content:start}
-.fi .tf{height:28px}.fi .al{display:flex;align-items:center;gap:4px;justify-content:space-between;padding-right:2px}
-.fi .al select{border:0;background:none;font-size:13px;cursor:pointer;max-width:58px}
-h4{margin:0 0 8px;font-size:14px}
-.ub{display:flex;align-items:center;gap:6px;font-size:14px;flex-wrap:wrap;margin-bottom:8px}.ub>span{width:102px}.ub b{margin-left:4px}
-.ub .c{width:130px;height:46px}.ub .m{width:70px}.ub b+.c+small+.m+small{margin-right:12px}
-.dr{grid-template-columns:140px 40px 132px 34px 108px 60px 36px;justify-content:start}
-.bgw{overflow-x:auto}
-.bg{display:grid;grid-template-columns:1.1fr 1.25fr 1fr 1fr 1fr 1fr 1.35fr repeat(10,1fr) 1.65fr 34px;gap:4px;min-width:1240px;align-items:center;margin-bottom:5px;padding:0 3px}
-.bg.h{background:var(--hd);height:34px;font-weight:700;font-size:13px;text-align:center}
-.bg .tf>input{font-size:14px;padding:0 8px}.bg .tf>.ic{font-size:15px;margin:0 3px 0 0}.bg .tf>select{font-size:13px;padding:0 2px 0 6px}
-.hh2{display:flex;align-items:center;gap:2px}.hh2 .tf{flex:1}
-.cm{border:1px solid var(--bd);border-radius:5px;padding:8px 10px}
-.cm textarea{width:100%;min-height:62px;border:0;background:none;resize:vertical;outline:0;display:block;letter-spacing:.3px}
-.cm:focus-within{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
-.th{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0}
-.th figure{margin:0;position:relative}.th img{height:96px;max-width:260px;border:1px solid var(--line);border-radius:6px;background:#fff;display:block;object-fit:contain;cursor:zoom-in}
-.th .ib{position:absolute;right:-8px;top:-8px;width:22px;height:22px;font-size:14px;background:var(--red);color:#fff}
-.cm .ib.c{background:var(--hd);font-size:20px;margin-right:4px}
-.dt{display:flex;align-items:center;gap:6px;margin:8px 0}.dt .col{width:28px;height:28px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px #0002}
-.dt .col.on{border-color:#ff9800;box-shadow:0 0 0 1px #ff9800}
-.dt .er{width:33px;height:33px;border-radius:5px;border:1px solid #a5a8ae;font-size:20px;display:inline-flex;align-items:center;justify-content:center;margin:0 8px}.dt .er.on{background:#c9dbee;border-color:var(--pri)}
-.dt input[type=range]{width:90px;accent-color:var(--pri)}
-canvas.dw{width:100%;height:520px;border:1px solid var(--bd);border-radius:5px;background:#fff;display:block;touch-action:none;cursor:crosshair}
-.sg{display:flex;justify-content:flex-end;margin-top:14px}.sg .tf{width:220px}
-.old0{margin-top:10px;display:flex;justify-content:flex-end}.btn:disabled{opacity:.45;cursor:default}
-.ol,.od{max-height:52vh;overflow:auto;margin:8px 0}.ol:empty{display:none}.ol button{display:block;width:100%;padding:9px 8px;border-top:1px solid #c9ccd4;text-align:left}.ol button:hover{background:#0000000c}.ol small,.od small{display:block;color:var(--mut);font-size:13px;line-height:1.5}
-.od label{display:flex;gap:10px;padding:10px 0;border-top:1px solid #c9ccd4;font-size:14px;line-height:1.55;overflow-wrap:anywhere;cursor:pointer}.od input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--pri)}.od label>div{flex:1;min-width:0}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;height:64px;padding:0 20px}
+/* 內容捲到上方列底下時漸漸模糊，沒有整條底色 */
+.bar::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(#dfebfb80 60%,#dfebfb00);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask:linear-gradient(#000 83%,#0000);mask:linear-gradient(#000 83%,#0000)}.sc .bar::before{opacity:1}
+.bar h2{margin:0 auto 0 0;font-size:22px;font-weight:700;white-space:nowrap}
+.bar .st{font-size:14px;color:#333845;white-space:nowrap}.bar .st:empty{display:none}.bar .st.err{color:var(--redt);font-weight:600}
+.lt{display:none}
+#body{padding:0 20px 40px}
+.sec>.sh{display:flex;align-items:center;width:100%;height:46px;padding:12px 24px 0;font-size:19px;font-weight:700;text-align:left}
+.sec>.sh svg{margin-left:auto;font-size:21px;color:var(--pri);transition:transform .15s}.sec.cl>.sh svg{transform:rotate(-90deg)}
+.sb0{padding:12px;border-radius:22px;background:var(--card);box-shadow:var(--cs)}.sec.cl>.sb0{display:none}
+.r{display:flex;gap:8px}.r+.r{margin-top:8px}.r>*{flex:1 1 0}.r>.f2{flex-grow:2;flex-basis:8px}.r7>.tf:nth-child(-n+2){flex-grow:.93}.r>.nw{flex-grow:.75}.r>.ci,.r>.pf{flex-grow:1.64}
+
+.ln{width:100%;border-collapse:collapse;font-size:16px}
+.ln th{height:28px;padding:0 12px 4px;text-align:left;font-size:13px;font-weight:600;color:var(--mut);border-bottom:.5px solid var(--line)}.ln th:nth-child(1){width:172px}.ln th:nth-child(2){width:206px}
+.ln td{height:48px;padding:0 12px;border-bottom:.5px solid var(--line)}.ln tbody tr:last-child td{height:44px;border:0}
+.sz{display:flex;align-items:center;gap:8px}.sz .tf{flex:none;width:96px}.sz .tf.u{width:78px}.sz small{padding-left:12px;font-size:16px;color:var(--mut)}
+.ck{display:inline-flex;align-items:center;gap:8px;width:106px;height:36px;cursor:pointer}
+
+/* 時間：碼表、時間、× 是同一格 */
+.tr{display:grid;align-items:center;gap:8px}.tr+.tr{margin-top:8px}
+.tr>.nm{padding-left:12px;font-size:16px;font-weight:500;white-space:nowrap}
+.tc{display:flex;align-items:center;min-width:0;height:46px;border-radius:12px;background:var(--fill2)}
+.tc>.tf{flex:1;height:100%;border-radius:0;background:none}.tc>.tf>input{padding:17px 0 0}.tc>.tf>label{left:0;max-width:100%}
+.tc>.ib{width:auto;height:100%;padding:0 8px 0 12px;border-radius:12px 0 0 12px;font-size:25px;color:var(--pri)}
+.tc>.x{display:none;padding:0 12px 0 8px;border-radius:0 12px 12px 0;font-size:22px;color:var(--ter)}.tc>.x.on{display:inline-flex}.tc.has>.tf>.ic{margin-right:4px}
+.tc:focus-within{background:#fff;box-shadow:0 0 0 2px var(--pri)}.tc>.tf:focus-within{background:none;box-shadow:none}
+.tr>.ib.red,.bg>.ib.red{width:36px;height:46px;padding-right:12px;justify-content:flex-end;border-radius:12px}
+.bt{grid-template-columns:200px 1.3fr 1.3fr 1fr}
+.cn{display:flex;align-items:center;gap:2px;min-width:0}.cn .tf{flex:1}.cn .ib{width:36px;margin-right:-6px}
+.cx{grid-template-columns:172px 1.5fr 1.5fr 1fr 1fr 1fr 36px}.cb{grid-template-columns:132px 1.5fr 1.5fr 1fr 1fr 1fr 36px}.vo{grid-template-columns:1.5fr 1.5fr 1fr 1fr 1fr 36px}
+.dr{grid-template-columns:220px 210px 150px 76px 36px;justify-content:start}
+.sb0>.link{margin:4px 0 -4px}
+.on0{margin:4px 12px 8px;font-size:16px;font-weight:600}.link+.on0{margin-top:14px}
+.ty{display:flex;align-items:center;margin-bottom:8px;padding-left:12px;font-size:16px}.ty b{margin-right:12px;font-weight:500}
+.ty button{position:relative;z-index:0;min-width:104px;height:38px;padding:0 14px;background:var(--fill);font-size:15px;font-weight:500}.ty b+button{border-radius:19px 0 0 19px}.ty button:last-child{border-radius:0 19px 19px 0}
+.ty button.on{font-weight:600}.ty button.on::before{content:"";position:absolute;inset:2px;z-index:-1;border-radius:17px;background:linear-gradient(#fffffff2,#ffffffb8);box-shadow:inset 0 0 0 .5px #fff,0 1px 2px #1f30541f,0 3px 9px #1f30541f}
+.vol{display:flex;align-items:center;gap:8px;padding-left:12px;font-size:16px;font-weight:500}.vol.one{padding-left:0}.vol .tf{width:132px;font-weight:400}.vol .tf+span{margin-left:16px}
+hr{margin:12px;border:0;border-top:.5px solid var(--line)}
+h4{margin:0 12px 8px;font-size:17px}
+.fi{display:grid;grid-template-columns:150px 132px auto;align-items:center;justify-content:start;gap:8px;padding-left:12px;font-size:16px}.fi small,.ub small{font-size:15px;color:var(--mut)}
+.al{display:flex;align-items:center;justify-content:space-between;gap:8px}.al select{height:36px;padding:0 21px 0 8px;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;background:var(--ud) right 4px center/9px 14px no-repeat;color:var(--link);font-size:15px;cursor:pointer}
+.ub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:12px;font-size:16px}.ub+.ub{margin-top:8px}.ub>span{width:118px}.ub b{font-weight:500}.ub .c{width:116px}.ub .m{width:84px}.ub small+b{margin-left:20px}.ub .uf{width:132px}
+.bgw{margin:-4px -12px 0;padding:4px 12px 2px;overflow-x:auto}
+.bg{display:grid;grid-template-columns:1.14fr 1.72fr .94fr 1.22fr 1fr .92fr 1.8fr .94fr .96fr repeat(4,1fr) .97fr .94fr 1fr 1.08fr 1.42fr 36px;gap:4px;min-width:1130px;align-items:center}.bg+.bg{margin-top:6px}
+.bg.h{height:22px;font-size:13px;font-weight:600;color:var(--mut);text-align:center;white-space:nowrap}.bg.h+.bg{margin-top:2px}
+.bg .tf{height:38px;border-radius:10px}.bg .tf>input{padding:0 2px;font-size:15px;text-align:center}.bg .tf>.ic{display:none}.bg .tf>select{padding:0 20px 0 10px;font-size:15px;background-position:right 8px center;background-size:8px 12.4px}
+.bg>.ib.red{height:38px}
+.hh2{display:flex;align-items:center;gap:3px;color:var(--mut)}.hh2 .tf{flex:1}.hh2 input{color:var(--tx)}
+.gl{display:flex;flex-wrap:wrap;gap:0 16px;margin:4px 0 -4px}
+.vw{margin:10px 12px 2px;font-size:15px;font-weight:600;color:var(--orgt)}.vw div{display:flex;gap:8px;text-wrap:balance}.vw div+div{margin-top:4px}.vw svg{margin-top:1.5px;font-size:18px;color:var(--org)}
+.cm{padding:12px;border-radius:12px;background:var(--fill2)}.cm:focus-within{background:#fff;box-shadow:0 0 0 2px var(--pri)}
+.cm textarea{display:block;width:100%;min-height:62px;padding:0;border:0;background:none;outline:0;resize:vertical;font-size:16px;line-height:1.45}
+.cm .ib.c{margin:8px 8px 0 0;background:#ffffffb8;box-shadow:inset 0 0 0 .5px #fff,0 1px 4px #1f305424;font-size:24px;color:var(--pri)}
+.th{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 4px}.th:empty{display:none}
+.th figure{position:relative;margin:0}.th img{display:block;height:96px;max-width:260px;border-radius:12px;background:#fff;box-shadow:0 0 0 .5px #1f305433;object-fit:contain;cursor:zoom-in}
+.th .ib,.th .ib:hover{position:absolute;right:-9px;top:-9px;width:26px;height:26px;background:var(--red);box-shadow:0 0 0 2px #fff;color:#fff;font-size:15px}
+.dh{margin:0;padding:20px 24px 6px;font-size:19px}
+.dt{display:flex;align-items:center;gap:4px;margin-left:-5px;padding:0 24px 10px}
+.dt .col{flex:none;width:38px;height:38px;padding:5px;border-radius:50%;background-clip:content-box!important}.dt .col.on{box-shadow:inset 0 0 0 2.5px var(--pri)} /* 圓點四周留空，按得到的範圍比較大；選到的外面多一圈 */
+.dt .er{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;margin:0 16px 0 8px;border-radius:50%;background:var(--fill);font-size:24px}.dt .er.on{background:var(--pri);color:#fff}
+.dt .sl{display:flex;align-items:center;gap:8px;margin-right:auto;font-size:15px}.dt input{width:120px}.dt .ib{margin-right:-4px;color:var(--pri)}.dt .ib:last-child{margin-right:-11.5px}.dt .ib:disabled{color:var(--tx)}
+canvas.dw{display:block;width:100%;height:520px;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 .5px var(--line),0 8px 26px #1f305412;touch-action:none;cursor:crosshair}
+.sg{display:flex;justify-content:flex-end;margin-top:14px}.sg .tf{width:260px;background:var(--card);box-shadow:var(--cs)}.sg .tf:focus-within{background:#fff;box-shadow:0 0 0 2px var(--pri)}
+.old0{display:flex;justify-content:flex-end;margin-top:8px}
 .dwb{position:relative}.dgo,.jump{display:none}
 @media (pointer:coarse){
-  .dwb:not(.live)>.dgo{position:absolute;inset:0;width:100%;display:flex;align-items:center;justify-content:center}.dwb.has>.dgo{align-items:flex-end;padding-bottom:14px}.dgo span{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:22px;background:#36618ee6;color:#fff;font-weight:600;font-size:15px}
-  .dwb.live>.dw{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}
+  .dwb:not(.live)>.dgo{position:absolute;inset:0;width:100%;display:flex;align-items:center;justify-content:center}.dwb.has>.dgo{align-items:flex-end;padding-bottom:16px}
+  .dgo span{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border-radius:24px;background:var(--blue);color:#fff;font-weight:600}.dgo svg{font-size:22px}
+  .dwb.live>.dw{box-shadow:0 0 0 2.5px var(--pri)}
+  .bg{min-width:1210px}.bg .tf>input,.bg .tf>select,.al select,.tf>select.unit{font-size:16px} /* 小於 16，iPhone 點欄位時會自動放大畫面 */
 }
 @media (pointer:coarse),(max-width:640px){
-  #body{padding-bottom:86px}
-  .jump{position:fixed;right:12px;bottom:16px;z-index:15;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-radius:23px;background:var(--sec);color:#123a61;font-weight:600;font-size:15px;box-shadow:0 3px 7px #0004;transition:bottom .15s}.jump svg{font-size:20px}.jump.fin{background:var(--pri);color:#fff}
-  body:has(#snk:not([hidden])) .jump{bottom:64px}
+  #body{padding-bottom:104px}
+  .jump{position:fixed;right:20px;bottom:calc(24px + var(--up,0px));z-index:15;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border-radius:24px;font-weight:600;transition:bottom .15s}.jump svg{font-size:24px;color:var(--pri)}
+  .jump.fin{background:var(--blue);color:#fff}.jump.fin svg{color:#fff}
   #form:has(textarea:focus,input:not([readonly],[type=checkbox],[type=range]):focus) .jump{display:none}
 }
-.jl button{display:block;width:100%;min-height:42px;padding:6px 12px;border-radius:8px;text-align:left;font-size:16px}.jl button:hover{background:#0000000c}.jl .on{background:#d3e4f8;color:var(--pri);font-weight:600}
 
 /* ---------- 設定頁 ---------- */
-.card{background:#eff2f8;border-radius:12px;box-shadow:0 1px 3px #0003;margin:12px 10px 22px;padding:10px 13px 13px}
-.card header{display:flex;align-items:center;border-bottom:1px solid #c9ccd4;padding-bottom:6px;font-weight:700;font-size:15px}.card header .link{margin-left:auto;font-size:13px}
-.it{display:flex;align-items:center;min-height:40px;padding:0 8px;font-size:14.5px;border-radius:6px}.it span{flex:1}.it.ov{box-shadow:inset 0 2px var(--pri)}
-.it .hd{cursor:grab;font-size:22px;color:#43474e;padding:0 4px}
-.ad{display:flex;gap:9px;margin-top:6px}.ad .tf{flex:1}
+.card{margin:0 20px 16px;padding:4px 12px 12px;border-radius:22px;background:var(--card);box-shadow:var(--cs)}
+.card header{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 0 6px 12px;line-height:1.3;border-bottom:.5px solid var(--line);font-weight:700}.card header .link{flex:none;margin-left:auto;font-size:15px}.card header .link svg{font-size:20px}
+.it{display:flex;align-items:center;min-height:46px;padding-left:12px;border-bottom:.5px solid var(--line);font-size:16px}.it>span:first-child{flex:1;min-width:0;padding:8px 8px 8px 0;overflow-wrap:anywhere}.it.ov{box-shadow:inset 0 2px var(--pri)}
+.card .it .ib{color:var(--pri)}.card .it .ib.red{color:var(--red)}.it .hd{display:flex;align-items:center;justify-content:flex-end;flex:none;width:42px;height:40px;padding-right:12px;font-size:23px;color:var(--ter);cursor:grab}
+.ad{display:flex;gap:8px;margin-top:12px}.ad .tf{flex:1;height:44px}
+.end{padding:8px 20px 32px;text-align:center}.end .btn{width:100%;height:50px;border-radius:25px}.ver{display:block;margin-top:16px;font-size:14px;color:var(--mut)}
 
 /* ---------- 對話框 ---------- */
-dialog{border:0;border-radius:26px;background:#e6e9ee;padding:24px;box-shadow:0 8px 30px #0006;color:inherit;max-width:94vw;max-height:92vh}
-dialog::backdrop{background:#0000008a}
-dialog h3{margin:0 0 14px;font-weight:400;font-size:23px;display:flex;align-items:center;gap:10px}
-dialog .ac{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
-dialog .tf>input:focus~label,dialog .tf>input:not(:placeholder-shown)~label{background:none}
-.kv{display:grid;grid-template-columns:130px 1fr;gap:7px 0;font-size:15px}.kv span{color:#8a8d94}
-.wn{border-top:1px solid #ffb74d;margin-top:12px;padding-top:10px;color:#e07b00;font-size:14px}.wn b{display:flex;gap:8px;align-items:center;font-size:15px}
-.pl{height:360px;overflow:auto;margin-top:8px}.pl label{display:flex;align-items:center;min-height:40px;padding:4px 44px 4px 16px;font-size:15px;cursor:pointer;border-radius:4px;gap:16px}
-.pl label:hover{background:#0000000c}.pl label span{flex:1}.pl input{width:18px;height:18px;accent-color:var(--pri)}
-.wh{display:flex;height:180px;position:relative;font-size:16px}
-.wh::before{content:"";position:absolute;left:0;right:0;top:72px;height:36px;background:#d7e3f1;border-radius:4px}
-.wh ul{list-style:none;margin:0;padding:72px 0;flex:1;overflow-y:scroll;scroll-snap-type:y mandatory;text-align:center;position:relative;scrollbar-width:none}
-.wh ul:first-child{flex:2}.wh ul::-webkit-scrollbar{display:none}
-.wh li{height:36px;line-height:36px;scroll-snap-align:center;cursor:pointer;color:#5d6067}.wh li.on{color:var(--pri);font-weight:700}
-.wt{display:flex;color:var(--pri);font-weight:600;font-size:14px;text-align:center;margin-bottom:4px}.wt span{flex:1}.wt span:first-child{flex:2}
-.tm{display:flex;gap:10px;font-size:46px;align-items:flex-start}.tm input{display:block;margin-bottom:4px;width:96px;height:74px;font-size:44px;text-align:center;border:2px solid transparent;border-radius:9px;background:#dadde2;outline:0}
-.tm input:focus{border-color:var(--pri);background:#d3e4f8}.tm div{font-size:13px;text-align:center}.tm input.bad{border-color:var(--red)}
-.tb{height:280px;overflow:auto}.tb .it{min-height:52px}.tb small{color:var(--mut);display:block}
-#snk{position:fixed;left:0;right:0;bottom:0;background:#2e3135;color:#fff;min-height:48px;display:flex;align-items:center;padding:6px 20px;z-index:50;font-size:15px}
-#snk.w{background:#ef8f00}#snk.e{background:#c62828}#snk button{margin-left:auto;color:#a0cafd;font-weight:600;padding:6px 14px}#snk.w button{color:#fff;text-decoration:underline;text-underline-offset:3px}
+dialog{max-width:94vw;max-height:92vh;max-height:92dvh;padding:24px 22px 22px;border:0;border-radius:34px;color:inherit;background:linear-gradient(#ffffffad,#ffffff85);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+  box-shadow:inset 0 0 0 1px #ffffff99,inset 0 1px 0 #fff,inset 0 0 14px 1px #ffffff80,0 0 0 .5px #1f30541f,0 24px 70px #0f1c3859}
+dialog~dialog{background:linear-gradient(#f4f8fdf2,#e9f0f9e6)} /* 疊在另一個視窗上面時，底下有照片和文字，底色要濃一點 */
+dialog::backdrop{background:#14234433}
+dialog h3{display:flex;align-items:center;gap:8px;margin:0 4px 12px;font-size:21px;font-weight:700}dialog h3 svg{font-size:26px;color:var(--pri)}
+.say{margin:0 4px;font-size:15px;line-height:1.6;color:var(--tx2);overflow-wrap:anywhere}.say p{margin:8px 0 0}.say b{color:var(--tx)}.say.pre{white-space:pre-line}
+.ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.ac .btn{flex:1 1 0;min-width:max-content;height:50px;border-radius:25px}
+dialog .btn.text{background:#ffffff8c;box-shadow:inset 0 0 0 .5px #fff,inset 0 1px 0 #fff,0 1px 4px #1f305414;color:var(--tx)}dialog .btn.danger{color:var(--redt)}
+.many:has(>:nth-child(4)){display:grid;grid-template-columns:1fr 1fr} /* 四顆按鈕排成 2×2 */
+dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
+.kv{display:grid;grid-template-columns:auto 1fr;margin:0 4px;font-size:16px}.kv>*{padding:10px 0;border-bottom:.5px solid var(--line)}.kv>:nth-last-child(-n+2){border:0}.kv span{padding-right:16px;color:var(--mut);white-space:nowrap}.kv div{text-align:right;overflow-wrap:anywhere}
+.wn{margin-top:10px;padding:12px;border-radius:16px;background:#fff3e0cc;box-shadow:inset 0 0 0 .5px #f0a03c80;font-size:15px;line-height:1.5;color:var(--orgt)}.wn b{display:flex;align-items:center;gap:8px;margin-bottom:2px;font-size:16px;color:var(--orgt)}.wn svg{font-size:20px;color:var(--org)}
+.er0{margin:12px 4px 0;font-size:15px;font-weight:600;color:var(--redt)}.er0:empty{display:none}
+.pq{display:flex;align-items:center;gap:8px}.pq .tf{flex:1}.pq .ib{width:40px;margin-right:3.5px;font-size:32px;color:var(--pri)}
+.pl{height:360px;margin-top:10px;overflow:hidden auto}.pl label{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-bottom:.5px solid var(--line);font-size:16px;cursor:pointer}.pl label:last-child{border:0}.pl span{flex:1;min-width:0;overflow-wrap:anywhere}
+/* 可以捲動的清單：最下面漸漸淡掉，看得出來後面還有 */
+.pl,.jl,.ol,.od,.tb{padding-bottom:18px;-webkit-mask:linear-gradient(#000 calc(100% - 26px),#0000);mask:linear-gradient(#000 calc(100% - 26px),#0000)}.pl+.ac,.jl+.ac,.ol+.ac,.od+.ac,.tb+.ac{margin-top:10px}
+.jl,.ol{display:grid;overflow:hidden auto}.jl{max-height:62vh;max-height:62dvh}.jl button{min-height:44px;padding:6px 14px;border-radius:14px;text-align:left}.jl .on{background:#ffffff8c;font-weight:600;color:var(--link)}
+.ol,.od{max-height:52vh;margin:10px 0 0;overflow:hidden auto}.ol:empty{display:none}.ol button{padding:10px 4px;border-bottom:.5px solid var(--line);text-align:left}.ol button:last-child{border:0}.ol small,.od small{display:block;font-size:14px;line-height:1.5;color:var(--mut)}
+.od label{display:flex;gap:12px;padding:12px 4px;border-bottom:.5px solid var(--line);font-size:15px;line-height:1.55;overflow-wrap:anywhere;cursor:pointer}.od label:last-child{border:0}.od label>div{flex:1;min-width:0}.od span{display:inline-block}.od small{margin-top:4px}
+@media (hover:hover){.jl button:not(.on):hover,.ol button:hover,.pl label:hover{background:#ffffff59}}
+.wt{display:flex;margin-bottom:4px;text-align:center;font-size:13px;font-weight:600;color:var(--mut)}.wt span{flex:1}.wt span:first-child{flex:2}
+.wh{position:relative;display:flex;height:180px;font-size:20px;-webkit-mask:linear-gradient(#0000,#000 38%,#000 62%,#0000);mask:linear-gradient(#0000,#000 38%,#000 62%,#0000)}
+.wh::before{content:"";position:absolute;left:0;right:0;top:72px;height:36px;border-radius:12px;background:#ffffff8c;box-shadow:inset 0 0 0 .5px #fff,0 1px 4px #1f305414}
+.wh ul{position:relative;flex:1;margin:0;padding:72px 0;list-style:none;text-align:center;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}.wh ul:focus-visible{outline:0}body:not(.tap) .wh ul:focus-visible li.on{border-radius:12px;box-shadow:inset 0 0 0 2px var(--pri)}.wh ul:first-child{flex:2}.wh ul::-webkit-scrollbar{display:none}
+.wh li{height:36px;line-height:36px;scroll-snap-align:center;color:#656b7c;cursor:pointer;white-space:nowrap}.wh li.on{font-weight:600;color:var(--tx)}.wf{margin-top:10px;text-align:center;font-size:15px;color:var(--mut)}
+.tm{display:flex;justify-content:center;gap:12px;font-size:44px;line-height:74px}.tm div{font-size:14px;line-height:1.4;text-align:center;color:var(--mut)}
+.tm input{display:block;width:104px;height:74px;margin-bottom:6px;padding:0;border:0;border-radius:18px;background:#ffffff8c;box-shadow:inset 0 0 0 .5px #fff,0 1px 4px #1f305414;outline:0;font-size:44px;text-align:center;color:var(--tx)}.tm input:focus{background:#fff;box-shadow:0 0 0 2px var(--pri)}.tm input.bad{box-shadow:0 0 0 2px var(--red)}
+.dd{display:flex;gap:10px}.dd label{flex:1;min-width:0;font-size:14px;text-indent:4px;color:var(--mut)}
+.dd input,.gc input:not([type=checkbox]),.gc select,.gzi input{display:block;width:100%;min-width:0;height:46px;margin-top:5px;padding:0 12px;border:0;border-radius:12px;background-color:var(--fill2);outline:0;font-size:16px;color:var(--tx);-webkit-appearance:none;appearance:none}
+.dd input,.gc input[type=time],.gzi input[type=time]{display:flex;align-items:center} /* Safari 靠這個讓日期、時間上下置中 */
+.dd input:focus,.gc input:not([type=checkbox]):focus,.gc select:focus,.gzi input:focus{background-color:#fff;box-shadow:0 0 0 2px var(--pri)}
+.tb{height:280px;margin:12px 0 0;overflow:hidden auto}.tb .it{gap:8px;padding:8px 4px}.tb .it:last-child{border:0}.tb .it>span:first-child{padding:0}.tb small{display:block;font-size:14px;color:var(--mut)}.tb .btn{height:38px;padding:0 14px;border-radius:19px;font-size:15px}.tb .none{padding:60px 0;text-align:center;font-size:16px;color:var(--mut)}
+.pv{display:block;max-width:100%;max-height:74vh;border-radius:16px;background:#fff}video.pv{width:640px;background:#000}
+/* 拍照填入血氣 */
+.gp{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:12px;margin-top:14px}.gp:empty{display:none}
+.gc{min-width:0;padding:12px;border-radius:20px;background:#ffffff80;box-shadow:inset 0 0 0 .5px #fff,0 1px 4px #1f305414}.gc.off>:not(.gu){opacity:.35}
+.gu{display:flex;align-items:center;gap:8px;min-height:32px;font-size:16px}.gu small{font-size:13px;color:var(--mut)}
+.gc img{display:block;width:100%;min-width:0;border-radius:6px}.zm{display:block;width:100%;min-width:0;cursor:zoom-in}.gc>.zm{margin:8px 0 10px}
+.gc>label:not(.gu){display:grid;grid-template-columns:minmax(0,1fr) 42px 80px;align-items:center;gap:8px;margin-top:6px;font-size:14px}.gc>label:not(.gu) input{height:38px;margin:0;padding:0 10px;border-radius:10px}
+.g3{display:grid;grid-template-columns:1.25fr 1.25fr .8fr;gap:8px;margin-bottom:10px;font-size:13px;color:var(--mut)}.g3 label{min-width:0}.gc .g3 input,.gc .g3 select{height:40px;padding:0 10px;border-radius:10px}.gc .g3 select{padding-right:22px;background:var(--ud) right 9px center/8px 12.4px no-repeat var(--fill2)}
+.gn,.gv{display:block;margin-top:10px;font-size:13px;line-height:1.5;color:var(--mut)}.gv{margin:0 0 10px;color:var(--orgt)}
+.gc input:disabled,.gzi input:disabled{background:#0000000d;color:#00000094;opacity:1}.gc .q:not(:focus),.gzi .q:not(:focus){background-color:#fff3e0!important;box-shadow:inset 0 0 0 1.5px var(--org)}
+.gc input::-webkit-date-and-time-value,.gzi input::-webkit-date-and-time-value,.dd input::-webkit-date-and-time-value{text-align:left}
+.gz{position:relative}.gz img{display:block;width:100%;border-radius:12px}.gz i{position:absolute;left:0;right:0;top:35.3%;height:29.4%;border:2px solid var(--org);border-radius:6px;pointer-events:none}
+.gzi{display:flex;gap:10px;margin-top:14px}.gzi label{flex:1;min-width:0;font-size:14px;text-indent:4px;color:var(--mut)}.gzi input{height:52px;border-radius:14px;font-size:22px}
 
+/* 訊息：浮在下方；--up 是它佔的高度，其他浮動按鈕會往上讓開 */
+#snk{position:fixed;left:50%;bottom:20px;z-index:50;display:flex;align-items:center;gap:20px;width:max-content;max-width:calc(100% - 32px);min-height:50px;padding:10px 22px;border-radius:25px;transform:translateX(-50%);background:#101a2ed1;-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);box-shadow:0 8px 30px #0f1c3847;color:#fff;font-size:16px;line-height:1.4}
+#snk.w{background:#a34a00e6}#snk.e{background:#b3101ce6}#snk button{flex:none;min-height:44px;margin:-7px -14px;padding:0 14px;font-weight:600;color:#8cc5ff}#snk.w button,#snk.e button{color:#fff;text-decoration:underline;text-underline-offset:3px}
+
+@media (max-width:1200px){.r7>.tf>label{font-size:14px}.r7>.fl>label{font-size:12px}}
+/* ---------- 平板、較窄的視窗：表單的時間分兩行，不必左右滑 ---------- */
 @media (max-width:1000px){
-  .r{flex-wrap:wrap}.r>*,.r>.f2{flex:1 1 210px}
-  .sb0{overflow-x:auto}.tr:not(.dr){min-width:960px}
-  .bar h2{margin-left:8px;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis}.lg{display:none}
-  .lst th,.lst td{padding:0 8px}
+  /* 病人資料：每一列剛好排滿，不會有一格自己佔一整列 */
+  .r3,.r5,.r7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.r5{grid-template-columns:1.4fr 1fr 1fr 1.2fr .9fr}
+  .r7{grid-template-columns:repeat(12,minmax(0,1fr))}.r7>*{grid-column:span 3}.r7>:nth-child(5){grid-column:span 2}.r7>.ci,.r7>.pf{grid-column:span 5}
+  .bar h2{min-width:0;font-size:19px;overflow:hidden;text-overflow:ellipsis}.lg{display:none}
+  .hh{padding:22px 20px 0}.hh h1{font-size:28px}.sb{padding:14px 20px 12px}.box{margin:0 20px}.cb0{margin:0 20px 12px}.fabs{right:20px}
+  .lst th,.lst td,.cf button{padding-left:12px;padding-right:12px}.lst col:nth-child(1){width:21%}.lst col:nth-child(2){width:15%}.lst col:nth-child(3){width:130px}.lst col:nth-child(6){width:52px}
+  .tc>.tf>.ic{display:none}
+  .bt{grid-template-columns:200px 1.2fr 1.2fr 1fr}
+  /* 部位：四個一排、兩個一排都對齊同樣的直線 */
+  .ln th:nth-child(1){width:130px}.ck{width:clamp(78px,10.5vw,106px)}.ln .two .ck,.ln .n .ck{width:clamp(156px,21vw,212px)}
+  .ub:first-child{display:grid;grid-template-columns:118px auto 116px auto 84px auto;justify-content:start}.ub:first-child>b{grid-column:2;margin:0}
+  .cx,.cb{grid-template-columns:repeat(3,minmax(0,1fr)) 36px}.cx>.ib.red,.cb>.ib.red{grid-area:1/4}
+  .vo{grid-template-columns:repeat(2,minmax(0,1fr)) 36px}.vo>.ib.red{grid-area:1/3}
+  .vo>.tf{grid-area:2/1/3/3;width:calc((100% - 16px)/3);justify-self:center}.vo>.tf.ro{justify-self:start}.vo>.tf:nth-child(5){justify-self:end}
+  .cx+.cx,.cb+.cb,.vo+.vo{padding-top:12px;margin-top:12px;border-top:.5px solid var(--line)}
+  .dr{grid-template-columns:1.3fr 1.2fr 1fr 76px 36px}
 }
 
-/* 手機：同步狀態放在標題下方第二行，不增加上方列的高度；點標題那一塊也算 */
-@media (max-width:767px){
-  .tt{display:flex;flex-direction:column;flex:1;min-width:0;margin-left:8px}.tt h2{margin:0;line-height:20px}.cb0.in{position:relative;align-self:flex-start;margin:0;padding:0;gap:5px;font-size:11.5px;line-height:15px;max-width:100%}
-  .cb0.in span{overflow:hidden;text-overflow:ellipsis}.cb0.in i{width:7px;height:7px}.cb0.in::after{content:'';position:absolute;inset:-22px 0 -9px}
-}
-@media (max-width:374px){.cb0.in i{display:none}}
+@media (max-width:900px){.wd.r3{grid-template-columns:repeat(2,minmax(0,1fr))}.wd.r3>:last-child{grid-column:1/-1}}
+
+/* ---------- 手機：直式，一列一項 ---------- */
 @media (max-width:640px){
-  .bar h2{font-size:16px}.bar .st:not(.err){display:none}.bar .btn{padding:0 12px;font-size:13px}.bar .ib{width:34px}
-  .hh{padding:12px 12px 6px}.hh h1{font-size:16px}.hh .cnt{margin-right:2px}.hh .ib{width:34px}.sb{padding:0 12px 9px}
-  .lst th:nth-child(4),.lst td:nth-child(4),.lst col:nth-child(4),.lst th:nth-child(5),.lst td:nth-child(5),.lst col:nth-child(5){display:none}
-  .lst col:nth-child(1){width:36%!important}.lst col:nth-child(2){width:26%!important}.lst col:nth-child(3){width:28%!important}.lst col:nth-child(6){width:10%!important}
-  .fabs{flex-wrap:wrap;justify-content:flex-end;left:12px}
-  /* 手機：按鈕放大到約 40px，時間與血氧表格改為直式，不必左右滑；字級 16px 可避免 iPhone 點欄位時自動放大畫面 */
-  .bar .ib,.hh .ib{width:40px}.bar{padding:0 4px}.bar .btn{padding:0 10px}
-  .ib.sm,.tr .ib.sm{width:40px;height:40px;font-size:22px}.lst td .ib.sm{margin-left:-6px}
-  .tf>input,.tf.s>input,.bg .tf>input,.cn .tf>input,.tf>select,.tf.s>select,.bg .tf>select,.cm textarea{font-size:16px}
-  .tf,.tf.s,.fi .tf,.ub .c{height:42px}.ck{height:38px;width:auto;min-width:64px;margin-right:4px}.ck input{width:21px;height:21px}
-  .link{padding:10px 12px;min-height:40px}.ty{gap:8px}.ty button{height:42px;padding:0 13px}.r>*{min-width:0}
-  .sb0{overflow:visible}
-  .tr,.tr.bt,.tr.dr,.tr:not(.dr){min-width:0;margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line);grid-template-columns:40px minmax(0,1fr) 40px 40px minmax(0,1fr) 40px;gap:9px 2px;justify-content:stretch}
-  .tr .tf>.ic{display:none}.tr .tf>input{padding:0 10px}
-  .bt>:first-child,.bt>:last-child{grid-column:1/-1}.bt>.nm{font-weight:600}
-  .cx>:first-child,.cb>:first-child,.dr>:first-child{grid-row:1;grid-column:1/6}.cx>:last-child,.cb>:last-child,.dr>:last-child{grid-row:1;grid-column:6}
-  .cx>:nth-last-child(4),.cb>:nth-last-child(4){grid-column:1/-1}.vo>:nth-last-child(4){grid-column:1/6}.vo>:last-child{order:1;grid-column:6}.vo>:nth-last-child(3),.vo>:nth-last-child(2){order:2}
-  .cx>:nth-last-child(3),.cb>:nth-last-child(3),.vo>:nth-last-child(3){grid-column:1/4}.cx>:nth-last-child(2),.cb>:nth-last-child(2),.vo>:nth-last-child(2){grid-column:4/7}
-  .dr>:nth-child(3){grid-column:2/6}.dr>:nth-child(5){grid-column:1/4}.dr>:nth-child(6){grid-column:4/7}
-  .bgw{overflow:visible}.bg.h{display:none}
-  .bg{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 6px;border:1px solid var(--line);border-radius:8px;padding:15px 8px 10px;margin-bottom:10px}
-  .bg>:nth-child(1),.bg>:nth-child(2),.bg>.hh2{grid-column:span 2}.bg>:nth-child(18){grid-column:span 3}.bg>.ib{justify-self:center}
-  .bg [data-l]::before{content:attr(data-l);position:absolute;left:6px;top:-8px;padding:0 3px;font-size:12px;line-height:14px;color:#43474e;background:linear-gradient(var(--bg),var(--bg)) center/100% 3px no-repeat;pointer-events:none}
-  .ln th,.ln td{padding:5px 6px}.ln th:nth-child(1){width:78px!important;min-width:78px!important}.ln th:nth-child(2){width:136px!important}.ln .sz{width:128px}.ln .sz .tf.u{flex:0 0 62px}.ln .sz .tf.u select{padding:0 0 0 4px}
-  .fi{grid-template-columns:120px 130px auto}
-  .ub>span{width:100%;font-weight:600}.ub b{width:80px;margin:0}.ub .c{width:104px}.ub .m{width:76px}.ub b+.c+small+.m+small{margin-right:0}
-  .dt{flex-wrap:wrap}.dt .col{width:36px;height:36px;flex:none}.dt .er{width:40px;height:40px;margin:0 4px}
-  .th .ib{width:32px;height:32px;font-size:18px}
+  #home{padding-bottom:120px}
+  .hh{flex-wrap:wrap;gap:0;padding:7px 16px 0}.hh .grp{margin-left:auto}.grp .ib{padding:0 9px}
+  .hh h1{order:1;flex:0 0 100%;margin:8px 4px 0;font-size:min(30px,calc((100vw - 40px)/11.1))}.hh .cnt{order:2;margin-left:4px;line-height:30px}
+  #home .cb0{order:1;position:relative;margin:4px 20px 0;font-size:15px}#home #cloudbar:not(.warn,.err){align-self:flex-end;height:30px;margin-top:-30px;padding:0}#home .cb0::after{content:"";position:absolute;inset:-8px -10px}
+  .sb{order:2;flex-wrap:wrap;padding:14px 16px 12px}.sb .tf{flex:1 1 200px}.lw{order:3}.box{margin:0 16px;border-radius:0;background:none;box-shadow:none;overflow:visible}
+  .lst,.lst thead,.lst tbody{display:block}.lst colgroup{display:none}
+  /* 排序：三選一的長條 */
+  .lst thead tr{display:flex;align-items:center;margin-bottom:14px}.lst thead tr::before{content:"排序";margin:0 12px 0 4px;font-size:15px;color:var(--mut)}
+  .lst th{position:relative;z-index:0;flex:1;display:flex;align-items:center;justify-content:center;height:38px;padding:0;border:0;background:var(--fill);font-size:15px;font-weight:500;color:var(--tx)}.lst th:nth-child(1){border-radius:19px 0 0 19px}.lst th:nth-child(3){border-radius:0 19px 19px 0}.lst th:nth-child(n+4){display:none}
+  .lst th.on{font-weight:600}.lst th.on::before{content:"";position:absolute;inset:2px;z-index:-1;border-radius:17px;background:linear-gradient(#fffffff2,#ffffffb8);box-shadow:inset 0 0 0 .5px #fff,0 1px 2px #1f30541f,0 3px 9px #1f30541f}
+  .lst tbody{border-radius:26px;background:var(--card);box-shadow:var(--cs);overflow:hidden}
+  .lst tbody tr{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:28px 24px;align-items:center;padding:10px 5.5px 10px 67px}
+  .lst tbody tr+tr::before{content:"";position:absolute;left:67px;right:16px;top:0;border-top:.5px solid var(--line)}
+  .lst td{height:auto;padding:0;border:0;line-height:24px}.lst td.nm{grid-area:1/1/2/3;font-size:18px}.lst td.nm svg{position:absolute;left:16px;top:13px;margin:0;font-size:46px}.lst td.nm input{position:absolute;left:23px;top:24px;margin:0;width:25px;height:25px}
+  .lst td:nth-child(2){grid-area:2/1;color:var(--mut)}.lst td:nth-child(3){grid-area:1/3;padding-left:8px;font-size:15px;color:var(--mut)}.lst td:nth-child(4){grid-area:2/2/3/4;color:var(--mut)}.lst td:nth-child(4):not(:empty)::before{content:"·";margin:0 6px}.lst td:nth-child(5){display:none}
+  .lst td:nth-child(6){grid-area:1/4/3/5;min-width:10.5px;padding:0}.lst td .ib{margin:0;width:40px;height:44px}
+  .lst tbody tr.cf{display:block;padding:0}.lst tbody tr.cf::before{display:none}.cf button{padding:8px 16px}
+  .fabs{left:16px;right:16px;bottom:calc(24px + var(--up,0px));justify-content:space-between}.fabs.ms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fabs.ms .fab{padding:0;font-size:15px}.fabs.ms svg{font-size:23px}
+
+  /* 上方列：標題放在下面一行，字比較大 */
+  .bar{height:58px;padding:0 16px;gap:7px}#form .bar h2{display:none}.bar .btn{padding:0 12px;font-size:15px}#form .grp{padding:0 2px}#form .grp .ib{padding:0 8px}.bar .btn svg{display:none}
+  .tt{display:flex;flex:1;min-width:0}#form .bar .grp{margin-left:auto}
+  .cb0.in{min-width:0;padding:4px 0;font-size:13px;line-height:15px;white-space:normal}.cb0.in>span{min-width:3em;text-wrap:balance}.cb0.in i{width:7px;height:7px}
+  .bar .st{display:none}.bar .st.err{position:absolute;left:16px;right:16px;top:calc(100% + 2px);display:block;padding:10px 14px;border-radius:16px;background:#b3101c;box-shadow:0 8px 24px #1f305429;color:#fff;font-size:15px;white-space:normal}
+  .lt{display:block;margin:6px 20px 0;font-size:min(30px,calc((100vw - 40px)/10.5));font-weight:700;line-height:1.25}
+  #body{padding:0 16px 104px}
+  .sec>.sh{height:54px;padding:18px 16px 0;font-size:20px}
+  .sb0{padding:0 16px;border-radius:26px}
+
+  /* 一般欄位：左邊名稱、右邊內容。選取時底色往兩側各多 10，文字才不會貼著邊 */
+  .r{display:block}.r+.r{margin:0}
+  .r>.tf{height:48px;border-radius:0;background:none;box-shadow:none}.r>.tf+.tf,.r+.r>.tf{border-top:.5px solid var(--line)}
+  .r>.tf>label,.r>.tf>input:focus~label,.r>.tf>input:not(:placeholder-shown)~label{position:static;order:-1;flex:none;max-width:none;transform:none;font-size:17px;line-height:24px;color:var(--tx)}
+  .r>.tf>input{padding:0 0 0 12px;text-align:right;font-size:17px;color:var(--tx2)}.r>.tf>select{padding:0 17px 0 12px;font-size:17px;color:var(--tx2);text-align-last:right;direction:rtl;background-position:right center}
+  .r>.tf>select.unit{padding:0 17px 0 8px;color:var(--link)}.r>.tf>.ic,.r>.tf>.ud{margin:0 0 0 8px}.r>.tf.ro>input{color:var(--mut)}
+  .r>.tf:focus-within,.r>.tf.chk{margin:0 -10px;padding:0 10px;border-radius:12px;border-color:#0000}.r>.tf:focus-within{background:#ffffffb3;box-shadow:none}.r>.tf.chk{background:#fff3e0;box-shadow:inset 0 0 0 1.5px var(--org)}
+  .r>.tf.day>input:not(:placeholder-shown){flex:none;width:122px;height:36px;margin-left:auto;padding:0;border-radius:18px;background:var(--fill);text-align:center;color:var(--tx)}.r>.tf.day>input:not(:placeholder-shown)~.ic{display:none}
+  /* 內容可能很長的欄位：名稱在上、內容在下 */
+  .r.wd>.tf{height:60px}.r.wd>.tf>input{padding:21px 0 0;text-align:left;color:var(--tx)}
+  .r.wd>.tf>label,.r.wd>.tf>input:focus~label,.r.wd>.tf>input:not(:placeholder-shown)~label{position:absolute;left:0;top:9px;font-size:14px;line-height:18px;color:var(--mut)}.r.wd>.tf:focus-within>label{left:10px!important}
+
+  /* Lines：名稱與尺寸一行，部位在第二行；沒有尺寸的放在同一行 */
+  .ln,.ln tbody{display:block}.ln thead{display:none}.ln tr{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;padding:8px 0}.ln tr+tr{border-top:.5px solid var(--line)}
+  .ln td,.ln tbody tr:last-child td{height:auto;padding:0;border:0;font-size:17px}.ln td:last-child{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}.ln .two .ck:nth-child(2){grid-column:3}
+  .ln .n{grid-template-columns:1fr 2fr}.ln .n td:nth-child(2){display:none}.ln .n td:last-child{grid-column:2;grid-template-columns:1fr 1fr}.ln .n .ck:last-child{grid-column:2}
+  .sz .tf{width:90px;height:40px}.sz .tf>input{padding:0 6px;text-align:center;font-size:17px}.sz .tf.u{width:76px}.sz .tf.u select{font-size:17px}.sz small{width:76px;font-size:17px}
+  .ck,.ln .two .ck,.ln .n .ck{width:auto;height:40px}.ck input{width:25px;height:25px}
+
+  /* 時間：名稱與總時間一行，下面是 ON、OFF 兩格 */
+  .tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:14px 0}.tr+.tr{margin:0;padding-top:14px;border-top:.5px solid var(--line)}
+  .tr>.tf,.tc{height:50px}.tr>.tf>input,.tr>.tf>select{font-size:17px}.tc>.tf>input{font-size:18px;font-weight:500}.tc>.ib{font-size:27px}.tc>.x{font-size:23px}
+  .bt>.nm{padding:0;font-weight:600}.bt>.nm,.bt>.cn{grid-area:1/1/2/3;justify-self:start}.bt>.cn{justify-self:stretch}.cn .tf{height:50px}.cn .tf>input{font-size:17px}
+  .bt>.tf.ro{grid-area:1/1/2/3;justify-self:end;height:24px;background:none;box-shadow:none}.bt.cu>.tf.ro{grid-row:3}
+  .bt>.tf.ro>input{order:1;width:75px;flex:none;padding:0;text-align:right;font-size:16px}.bt>.tf.ro>label{position:static;transform:none;max-width:none;font-size:13px;line-height:24px}.bt>.tf.ro:has(input:placeholder-shown)::after{content:"–";position:absolute;right:0;line-height:24px;color:var(--ter)}
+  .bt>.tf.ro.warn>input{color:var(--redt);font-weight:600}.bt>.tf.ro.warn>label{display:none}.bt>.tf.ro.warn>.wi{margin:0 6px 0 0;font-size:19px}
+  @supports (field-sizing:content){.bt>.tf.ro.warn>input{field-sizing:content;width:auto}.bt>.tf.ro.warn>.wi{margin-right:8px}} /* 欄位和文字一樣寬，圖示到文字才會剛好是 8 */
+  .tr>.ib.red,.cn .ib{width:36px;height:50px;margin:0;padding:0;justify-content:flex-end;font-size:26px}
+  .cx>:first-child,.cb>:first-child,.dr>:first-child{grid-area:1/1/2/-1;margin-right:36px}.cx>.ib.red,.cb>.ib.red{grid-area:1/2;justify-self:end}
+  /* 總時間、Flow、Pressure 排成一行；Flow 的單位比較長，所以寬一點 */
+  .cx>.tf:nth-child(n+4),.cb>.tf:nth-child(n+4),.vo>.tf{--u:calc(100% - 16px);grid-area:3/1/4/-1;justify-self:start;width:calc(var(--u)*.333)}.vo>.tf{grid-row:2}
+  .cx>.tf:nth-child(5),.cb>.tf:nth-child(5),.vo>.tf:nth-child(4){width:calc(var(--u)*.36);margin-left:calc(var(--u)*.333 + 8px)}.cx>.tf:nth-child(6),.cb>.tf:nth-child(6),.vo>.tf:nth-child(5){width:calc(var(--u)*.307);justify-self:end}
+  .cx .sfx,.cb .sfx,.vo .sfx{margin-left:-9px;padding-right:9px;font-size:12px}.cx>.tf:nth-child(n+4)>input,.cb>.tf:nth-child(n+4)>input,.vo>.tf>input{padding-left:10px;font-size:16px}.cx>.tf:nth-child(n+4)>label,.cb>.tf:nth-child(n+4)>label,.vo>.tf>label{left:10px;max-width:calc(100% - 20px)}
+  .vo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px}.vo>.ib.red{grid-area:1/3;width:36px;justify-self:end}
+  .dr{grid-template-columns:minmax(138px,1.25fr) minmax(0,1fr) 68px}.dr>.ib.red{grid-area:1/3;justify-self:end}
+  .on0{margin:0;padding:14px 0 0;font-size:17px}.on0+.tr{padding-top:8px}.link+.on0{margin:0;border-top:.5px solid var(--line)}
+  .sb0>.link{width:100%;min-height:50px;margin:0;padding:0;border-radius:0}.tr+.link{border-top:.5px solid var(--line)}.gl{justify-content:space-between;margin:0}.gl .link{min-height:50px;padding:0}
+
+  .ty{margin:0;padding:14px 0 0}.ty b{font-size:17px;font-weight:400}.ty button{flex:1;min-width:0;height:40px;padding:0}.vol{padding:10px 0 0;font-size:17px}.vol .tf{flex:1;width:auto;height:44px}.vol .tf>input{font-size:17px}.vol .tf+span{margin-left:8px}
+  hr{margin:14px 0 0}hr+h4{margin:16px 0 0}
+
+  /* 血氣：四欄小格，名稱在格子上方 */
+  .bgw{margin:0;padding:0;overflow:visible}.bg.h{display:none}
+  .bg{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 0}.bg.h+.bg{margin:0}.bg+.bg{margin:0;border-top:.5px solid var(--line)}.bg.h+.bg{border:0}
+  .bg .tf{height:52px;border-radius:12px}.bg .tf>input{padding:19px 2px 0;font-size:17px}.bg .tf>select{padding:19px 23px 0;font-size:17px;text-align-last:center;background-position:right 12px center;background-size:9px 14px}
+  .bg [data-l]::before{content:attr(data-l);position:absolute;left:0;right:0;top:7px;text-align:center;font-size:12.5px;line-height:16px;color:var(--mut);pointer-events:none}
+  .bg>:nth-child(1),.bg>:nth-child(2),.bg>.hh2{grid-column:span 2}.bg>:nth-child(18){grid-column:span 3}.bg>.ib.red{width:auto;height:52px;padding:0;font-size:26px}
+  .hh2{position:relative;gap:8px}.hh2>.tf{flex:1 1 0}.hh2>span{position:absolute;left:0;right:0;font-size:15px;text-align:center;pointer-events:none}
+
+  .fi{grid-template-columns:1fr 92px 34px;gap:0;padding:0;font-size:17px}.fi>*{height:48px}.fi>:nth-child(n+4){border-top:.5px solid var(--line)}.fi>span:not(.al),.fi>small{display:flex;align-items:center}.fi .tf{height:48px;border-radius:0;background:none}.fi .tf>input{padding:0 8px;text-align:right;font-size:17px}.fi .tf:focus-within{border-color:#0000;border-radius:10px;background:#ffffffb3;box-shadow:none}.fi small{font-size:17px}.al select{font-size:17px}
+  .ub,.ub:first-child{display:grid;grid-template-columns:1fr 100px 68px auto;justify-content:stretch;padding:14px 0;font-size:17px}.ub+.ub{margin:0;border-top:.5px solid var(--line)}.ub>span{width:auto;font-weight:600}.ub b{font-weight:400;white-space:nowrap}.ub .tf{width:auto;height:44px}.ub .tf>input{padding:0 6px;text-align:center;font-size:17px}.ub .tf>select{font-size:17px}.ub small{font-size:17px}.ub small+b{margin:0}
+  .ub:first-child>b{grid-column:1;white-space:nowrap}.ub>small:nth-child(4){grid-area:1/2/2/5;padding-left:12px;font-size:14px}.ub>small:nth-child(9){display:none}.ub+.ub>span{grid-column:1/3;font-weight:400}
+  .vw{margin:0;padding:12px 0 14px}.vw div+div{margin-top:6px}
+  .cm{padding:14px 0 16px;border-radius:0;background:none}.cm:focus-within{background:none;box-shadow:none}.cm textarea{font-size:17px}
+  .dh{padding:24px 16px 8px;font-size:20px}.dt{flex-wrap:wrap;gap:12px 0;padding:0 16px 12px}.dt .col{width:40px;height:40px;padding:4.5px}.dt .er{width:40px;height:40px;margin:0 auto 0 8px}.dt .sl{order:1;flex:1 0 100%;gap:12px;margin:0;padding-left:5px}.dt input{flex:1;width:auto;min-width:0}.dt .ib{width:40px;margin-right:0}.dt .ib:last-child{margin-right:-9.5px}canvas.dw{border-radius:26px}
+  .sg .tf{width:100%;height:52px;border-radius:26px}.sg .tf>input,.sg .tf>select{padding-left:16px;font-size:17px}.sg .tf>select{padding-right:33px;background-position:right 16px center}.sg .tf>label{left:16px;max-width:calc(100% - 32px)}
+  .old0 .link{padding:0 16px}
+  .jump{right:16px}
+  .th .ib,.th .ib:hover{width:36px;height:36px;right:-13px;top:-13px;font-size:18px}.th{gap:20px;margin-top:16px}
+
+  .card{margin:0 16px 16px;padding:4px 16px 16px;border-radius:26px}.card header,.it{padding-left:0}.card header .link{margin-right:-12px;padding-left:8px}.it .hd{width:30px;padding:0}.end{padding:8px 16px 32px}#settings .bar h2{font-size:20px}.ad .tf>input{font-size:17px}.ad .btn{padding-right:18px}
+
+  /* 選日期、清單、跳到：從畫面下方出現，拇指比較好按；選時間會跳出鍵盤，所以放在上半部 */
+  dialog{max-width:calc(100vw - 24px);padding:24px 20px 20px}
+  dialog.low{width:auto!important;margin:auto 12px 12px;border-radius:40px}dialog.high{width:auto!important;margin:13vh 12px auto}
+  .many{flex-direction:column-reverse}.many .btn{flex:none}
+  .pl{height:min(360px,46vh)}#snk{bottom:16px}.gc input[type=time]::-webkit-calendar-picker-indicator{display:none}
 }
+@media (max-width:389px){.tc>.ib{padding:0 8px 0 10px}.tc>.x{padding:0 10px 0 8px}.tc>.tf>input{font-size:17px}.cx>.tf>input:placeholder-shown:not(:focus)~label,.cb>.tf>input:placeholder-shown:not(:focus)~label,.vo>.tf>input:placeholder-shown:not(:focus)~label{font-size:15px}
+  .dt .col{width:38px;height:38px}.card header{font-size:16px}.card header .link{padding-left:6px}.fabs.ms .fab{font-size:14px}.fabs.ms svg{font-size:21px}.cx .sfx,.cb .sfx,.vo .sfx{font-size:11px}.bar .btn{padding:0 11px;font-size:14px}.bt>.nm{font-size:15px}.ub,.ub:first-child{grid-template-columns:1fr 92px 62px auto;font-size:16px}.ub .tf>select,.ub .tf>input,.bg .tf>input{font-size:16px}.ub .tf>select{padding-right:27px;background-position:right 10px center}}
+@media (max-width:374px){
+  .dt .col,.dt .er{width:36px;height:36px}.card header{font-size:15px}.card header .link{padding-left:4px}
+  .bar{gap:6px;padding:0 12px}#form .grp .ib{padding:0}.bar .btn{padding:0 9px}.bt>.nm{font-size:14px}.bt>.tf.ro>label{font-size:12px}.bt>.tf.ro>input{width:70px;font-size:15px}.ln .n{grid-template-columns:70px 1fr}.gl .link{font-size:16px}.r>.pf>label{font-size:16px!important}
+  .cx>.tf:nth-child(n+4)>input,.cb>.tf:nth-child(n+4)>input,.vo>.tf>input{padding-left:8px}.cx>.tf:nth-child(n+4)>label,.cb>.tf:nth-child(n+4)>label,.vo>.tf>label{left:8px;max-width:calc(100% - 16px)}.cx .sfx,.cb .sfx,.vo .sfx{margin-left:-10px;padding-right:8px;font-size:11px}
+  .tc>.ib{font-size:25px}.tc>.x{font-size:21px}.dr{grid-template-columns:minmax(129px,1.25fr) minmax(0,1fr) 64px}
+}
+@media (max-width:359px){
+  .dt .sl{order:0;flex:1 0 calc(100% - 130px);min-width:0} /* 畫圖的工具排成兩列 */
+  .fabs.ms .fab{font-size:13px}.fabs.ms svg{font-size:18px}.xp,.bt>.tf.ro>label{display:none}.sec>.sh{font-size:18px}.ty button{flex:1 1 auto}
+  /* 部位改成兩個一排，名稱才放得下 */
+  .ln td,.ln tbody tr:last-child td,.sz .tf>input,.sz .tf.u select,.sz small{font-size:16px}.sz .tf{width:80px}.sz .tf>input{padding:0 4px}.sz .tf.u,.sz small{width:64px}.sz .tf.u>select{padding:0 25px 0 10px;background-position:right 8px center}
+  .ln td:last-child{grid-template-columns:repeat(2,1fr)}.ln .two .ck:nth-child(2){grid-column:2}.ln .n{grid-template-columns:1fr auto}.ln .n td:last-child{grid-column:1/-1}
+  .fi{grid-template-columns:minmax(0,1fr) 78px 34px}
+  /* 三格放不下：Flow、Pressure 各一半，總時間放到下面一行 */
+  .cx>.tf:nth-child(n+5),.cb>.tf:nth-child(n+5),.vo>.tf:nth-child(n+4){width:calc(50% - 4px);margin:0}.cx>.tf.ro,.cb>.tf.ro{grid-row:4;width:100%}.vo>.tf.ro{grid-row:3;width:calc(100% - 36px)}
+  .vo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vo>.ib.red{grid-area:3/2}
+  .dr{grid-template-columns:minmax(0,1fr) 76px}.dr>:first-child{grid-column:1/-1}.dr>.tc{grid-area:2/1/3/-1}.dr>.ib.red{grid-area:1/2}
+  .tc>.ib{padding:0 8px;font-size:24px}.tc>.x{padding:0 12px 0 8px;font-size:21px}.tc>.tf>input{font-size:16px}
+  .r>.pf>label{font-size:14px!important}.r>.pf>input{padding-left:8px;font-size:16px}.bg .tf>input{padding:19px 1px 0}
+  .ub,.ub:first-child{grid-template-columns:minmax(0,1fr) 88px 48px auto;font-size:15px}.ub b,.ub>small{font-size:14px}.ub:first-child>span{white-space:nowrap;font-size:clamp(14px,4.4vw,15px)}.ub>small:nth-child(4){padding-left:8px}.ub .tf>select{padding-left:8px}.ub .tf>input{padding:0 2px}.gc .g3 input{padding:0 8px}
+}
+/* ---------- 看得清楚優先：裝置設定為減少透明度、提高對比，或瀏覽器不支援模糊時，改用不透明的底 ---------- */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--g:#f1f6fdf5;--card:#ffffffd9;--blue:#0062cf}dialog{background:#eef3fbfa}.sc .bar::before{background:linear-gradient(#dfebfbf2 75%,#dfebfb00)}#snk{background:#1b2540}}
+@media (prefers-reduced-transparency:reduce){:root{--g:#f1f6fd;--card:#fff;--blue:#0062cf;--gb:none}dialog{background:#eef3fb;-webkit-backdrop-filter:none;backdrop-filter:none}.sc .bar::before{background:#dfebfb;-webkit-mask:none;mask:none;inset:0}#snk{background:#1b2540}}
+@media (prefers-contrast:more){:root{--g:#fff;--card:#fff;--blue:#0050a8;--mut:#3c404a;--ter:#4c5263;--line:#1a2b5280;--fill:#4a659a3d;--fill2:#4a659a2b}dialog{background:#fff}.tf,.tc{box-shadow:inset 0 0 0 1px #1a2b52a6}.sc .bar::before{background:#dfebfb}}
+@media (prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){input[type=checkbox]{-webkit-appearance:auto;appearance:auto}.tf,.tc,.btn,.fab,.jump,.grp,.sb0,.box,.card,dialog{border:1px solid}}
 
 /* ---------- 列印（對照原程式 PDF 版面）---------- */
 #print{display:none}
 @page{size:A4 portrait;margin:27pt 28pt 34pt;@bottom-right{content:"Page " counter(page) " / " counter(pages);font:8pt "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#b0b0b0;vertical-align:top;padding-top:6pt}}
 @media print{
   html,body{height:auto;background:#fff}
-  body>*{display:none!important}
+  body>*,body::before{display:none!important}
   #print{display:block!important;font:8.5pt/1.35 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:#212121;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #print table{border-collapse:collapse;width:100%}
   #print .pg>thead td{padding:0 0 4pt}
@@ -828,32 +986,44 @@ const chan = 'BroadcastChannel' in window ? new BroadcastChannel('cpb_chart') : 
 const tabId = uid();
 
 /* ---------- 介面小工具 ---------- */
+/* 圖示取自 Framework7 Icons（MIT 授權，全文在 LICENSES.txt），儲存、PDF、橡皮擦、以前的內容另外畫。
+   每個圖示是 [左緣, 寬, 中線, 路徑]：框剛好貼著圖示的左右、上下以中線對齊，所以和旁邊文字的距離、有沒有置中，都和眼睛看到的一樣 */
 const I = {
-  back:'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z', save:'M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z',
-  down:'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z', code:'M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z',
-  pdf:'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM10 7h8v2h-8V7zm0 4h8v2h-8v-2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z',
-  up:'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z', cal:'M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z',
-  clock:'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
-  timer:'M15 1H9v2h6V1zm4.03 6.39 1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM13 14h-2V8h2v6z',
-  x:'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z', minus:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z',
-  add:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', addc:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z',
-  del:'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4z',
-  gear:'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
-  cloud:'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
-  imp:'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-1 10-4-4h3v-3h2v3h3l-4 4z',
-  find:'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
-  person:'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  list:'M22 7h-9v2h9V7zm0 8h-9v2h9v-2zM5.54 11 2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 11zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 19z',
-  cam:'M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
-  img:'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
-  undo:'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
-  edit:'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
-  warn:'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z', check:'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', drag:'M20 9H4v2h16V9zM4 15h16v-2H4v2z',
-  hist:'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.05 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
-  eraser:'M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4 4 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zM4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z',
-  arrD:'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z', arrU:'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+  back:[16.5, 22.9, 28, 'M35.8 47.72C36.2 48.12 36.72 48.36 37.33 48.36C38.55 48.36 39.46 47.44 39.46 46.22C39.46 45.64 39.23 45.1 38.85 44.7L21.79 28.01L38.85 11.32C39.23 10.93 39.46 10.36 39.46 9.8C39.46 8.58 38.55 7.64 37.33 7.64C36.72 7.64 36.2 7.88 35.8 8.28L17.24 26.44C16.8 26.82 16.54 27.4 16.54 28.01C16.54 28.6 16.8 29.14 17.24 29.58Z'],
+  down:[8.3, 39.4, 28, 'M15.55 53.13L40.45 53.13C45.3 53.13 47.71 50.66 47.71 45.79L47.71 24.51C47.71 21.48 47.38 20.17 45.51 18.25L32.57 5.1C30.79 3.27 29.34 2.88 26.69 2.88L15.55 2.88C10.73 2.88 8.29 5.36 8.29 10.23L8.29 45.79C8.29 50.69 10.73 53.13 15.55 53.13ZM15.74 49.35C13.33 49.35 12.06 48.06 12.06 45.72L12.06 10.3C12.06 7.98 13.33 6.65 15.77 6.65L26.17 6.65L26.17 20.27C26.17 23.22 27.67 24.67 30.58 24.67L43.94 24.67L43.94 45.72C43.94 48.06 42.7 49.35 40.26 49.35ZM31 21.13C30.09 21.13 29.71 20.76 29.71 19.82L29.71 7.38L43.21 21.13ZM29.8 29.08C29.8 28.12 28.96 27.34 28 27.34C27.04 27.34 26.22 28.12 26.22 29.08L26.22 37.59L26.36 41.41L24.37 39.34L22.26 37.19C21.93 36.84 21.44 36.65 21.02 36.65C20.05 36.65 19.35 37.33 19.35 38.27C19.35 38.8 19.56 39.2 19.94 39.53L26.69 45.74C27.18 46.19 27.55 46.35 28 46.35C28.47 46.35 28.82 46.19 29.31 45.74L36.06 39.53C36.44 39.2 36.65 38.8 36.65 38.27C36.65 37.33 35.95 36.65 35.01 36.65C34.54 36.65 34.09 36.84 33.77 37.19L31.63 39.34L29.64 41.41L29.8 37.59Z'],
+  code:[0.3, 55.5, 30.8, 'M21.77 52.13C22.72 52.4 23.66 51.86 23.96 50.83L35.36 11.77C35.65 10.74 35.17 9.78 34.21 9.49C33.26 9.23 32.32 9.76 32.02 10.79L20.64 49.86C20.35 50.89 20.81 51.84 21.77 52.13ZM40.74 45.2L55.1 32.23C56 31.43 55.98 30.17 55.1 29.39L40.74 16.43C39.96 15.68 38.87 15.7 38.21 16.44C37.54 17.19 37.65 18.26 38.42 18.96L51.51 30.8L38.42 42.66C37.65 43.37 37.54 44.43 38.21 45.18C38.87 45.92 39.96 45.92 40.74 45.2ZM15.24 45.22C16.04 45.94 17.11 45.92 17.78 45.18C18.44 44.43 18.35 43.38 17.58 42.68L4.49 30.82L17.58 18.96C18.35 18.26 18.44 17.21 17.78 16.44C17.11 15.7 16.04 15.7 15.24 16.43L.88 29.39C0 30.19 .1 31.45 .88 32.23Z'],
+  up:[7.6, 40.7, 28, 'M28 39.46C28.59 39.46 29.17 39.23 29.57 38.78L47.73 20.2C48.13 19.8 48.37 19.28 48.37 18.7C48.37 17.48 47.43 16.54 46.21 16.54C45.65 16.54 45.09 16.77 44.69 17.15L28 34.21L11.31 17.15C10.91 16.77 10.38 16.54 9.79 16.54C8.57 16.54 7.63 17.48 7.63 18.7C7.63 19.28 7.87 19.8 8.27 20.22L26.43 38.78C26.88 39.23 27.39 39.46 28 39.46Z'],
+  cal:[4.6, 46.7, 28, 'M11.99 49.57L44.01 49.57C48.91 49.57 51.37 47.14 51.37 42.31L51.37 13.69C51.37 8.86 48.91 6.43 44.01 6.43L11.99 6.43C7.12 6.43 4.63 8.84 4.63 13.69L4.63 42.31C4.63 47.16 7.12 49.57 11.99 49.57ZM11.66 45.8C9.58 45.8 8.41 44.7 8.41 42.52L8.41 20.42C8.41 18.26 9.58 17.14 11.66 17.14L44.31 17.14C46.4 17.14 47.59 18.26 47.59 20.42L47.59 42.52C47.59 44.7 46.4 45.8 44.31 45.8ZM23.41 25.55L24.79 25.55C25.61 25.55 25.89 25.32 25.89 24.5L25.89 23.11C25.89 22.29 25.61 22.04 24.79 22.04L23.41 22.04C22.59 22.04 22.33 22.29 22.33 23.11L22.33 24.5C22.33 25.32 22.59 25.55 23.41 25.55ZM31.21 25.55L32.57 25.55C33.41 25.55 33.67 25.32 33.67 24.5L33.67 23.11C33.67 22.29 33.41 22.04 32.57 22.04L31.21 22.04C30.39 22.04 30.11 22.29 30.11 23.11L30.11 24.5C30.11 25.32 30.39 25.55 31.21 25.55ZM38.99 25.55L40.38 25.55C41.2 25.55 41.48 25.32 41.48 24.5L41.48 23.11C41.48 22.29 41.2 22.04 40.38 22.04L38.99 22.04C38.17 22.04 37.89 22.29 37.89 23.11L37.89 24.5C37.89 25.32 38.17 25.55 38.99 25.55ZM15.63 33.21L17.01 33.21C17.83 33.21 18.11 32.98 18.11 32.16L18.11 30.78C18.11 29.96 17.83 29.72 17.01 29.72L15.63 29.72C14.8 29.72 14.52 29.96 14.52 30.78L14.52 32.16C14.52 32.98 14.8 33.21 15.63 33.21ZM23.41 33.21L24.79 33.21C25.61 33.21 25.89 32.98 25.89 32.16L25.89 30.78C25.89 29.96 25.61 29.72 24.79 29.72L23.41 29.72C22.59 29.72 22.33 29.96 22.33 30.78L22.33 32.16C22.33 32.98 22.59 33.21 23.41 33.21ZM31.21 33.21L32.57 33.21C33.41 33.21 33.67 32.98 33.67 32.16L33.67 30.78C33.67 29.96 33.41 29.72 32.57 29.72L31.21 29.72C30.39 29.72 30.11 29.96 30.11 30.78L30.11 32.16C30.11 32.98 30.39 33.21 31.21 33.21ZM38.99 33.21L40.38 33.21C41.2 33.21 41.48 32.98 41.48 32.16L41.48 30.78C41.48 29.96 41.2 29.72 40.38 29.72L38.99 29.72C38.17 29.72 37.89 29.96 37.89 30.78L37.89 32.16C37.89 32.98 38.17 33.21 38.99 33.21ZM15.63 40.9L17.01 40.9C17.83 40.9 18.11 40.64 18.11 39.82L18.11 38.44C18.11 37.62 17.83 37.39 17.01 37.39L15.63 37.39C14.8 37.39 14.52 37.62 14.52 38.44L14.52 39.82C14.52 40.64 14.8 40.9 15.63 40.9ZM23.41 40.9L24.79 40.9C25.61 40.9 25.89 40.64 25.89 39.82L25.89 38.44C25.89 37.62 25.61 37.39 24.79 37.39L23.41 37.39C22.59 37.39 22.33 37.62 22.33 38.44L22.33 39.82C22.33 40.64 22.59 40.9 23.41 40.9ZM31.21 40.9L32.57 40.9C33.41 40.9 33.67 40.64 33.67 39.82L33.67 38.44C33.67 37.62 33.41 37.39 32.57 37.39L31.21 37.39C30.39 37.39 30.11 37.62 30.11 38.44L30.11 39.82C30.11 40.64 30.39 40.9 31.21 40.9Z'],
+  clock:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM28 47.92C16.94 47.92 8.1 39.06 8.1 28C8.1 16.96 16.91 8.08 27.98 8.08C39.02 8.08 47.9 16.96 47.92 28C47.95 39.06 39.04 47.92 28 47.92ZM15.72 30.53L27.98 30.53C28.89 30.53 29.62 29.83 29.62 28.89L29.62 13.09C29.62 12.18 28.89 11.48 27.98 11.48C27.06 11.48 26.36 12.18 26.36 13.09L26.36 27.27L15.72 27.27C14.8 27.27 14.1 27.98 14.1 28.89C14.1 29.83 14.8 30.53 15.72 30.53Z'],
+  timer:[4.1, 47.8, 28, 'M28 54.27C41.05 54.27 51.91 43.45 51.91 30.37C51.91 24.91 50.01 19.84 46.84 15.79L48.67 13.94C49.21 13.4 49.52 12.67 49.52 12.04C49.52 10.73 48.46 9.67 47.1 9.67C46.3 9.67 45.74 9.91 45.18 10.45L43.4 12.2C39.81 9.16 35.36 7.12 30.48 6.6L30.48 4.3C30.48 2.9 29.36 1.73 27.98 1.73C26.59 1.73 25.45 2.9 25.45 4.3L25.45 6.6C13.54 7.89 4.09 18.16 4.09 30.37C4.09 43.45 14.92 54.27 28 54.27ZM28 50.29C16.94 50.29 8.1 41.43 8.1 30.37C8.1 19.33 16.91 10.45 27.98 10.45C39.02 10.45 47.9 19.33 47.92 30.37C47.95 41.43 39.04 50.29 28 50.29ZM28 34.16C30.09 34.16 31.75 32.48 31.75 30.39C31.75 28.91 30.91 27.63 29.62 26.99L29.62 15.34C29.62 14.43 28.89 13.73 27.98 13.73C27.06 13.73 26.36 14.43 26.36 15.34L26.36 26.97C25.07 27.65 24.2 28.91 24.2 30.39C24.2 32.48 25.89 34.16 28 34.16Z'],
+  x:[9.4, 37.2, 28, 'M10.02 43.02C9.23 43.82 9.2 45.18 10.02 45.98C10.84 46.77 12.18 46.77 13 45.98L28 30.98L43 45.98C43.8 46.77 45.16 46.8 45.98 45.98C46.77 45.16 46.77 43.82 45.98 43.02L30.95 28L45.98 13C46.77 12.2 46.8 10.84 45.98 10.05C45.13 9.23 43.8 9.23 43 10.05L28 25.05L13 10.05C12.18 9.23 10.82 9.2 10.02 10.05C9.23 10.87 9.23 12.2 10.02 13L25.02 28Z'],
+  xc:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM19.59 38.41C18.48 38.41 17.59 37.52 17.59 36.41C17.59 35.88 17.83 35.41 18.2 35.05L25.19 28.02L18.2 20.99C17.83 20.66 17.59 20.17 17.59 19.63C17.59 18.55 18.48 17.69 19.59 17.69C20.12 17.69 20.59 17.9 20.95 18.27L27.98 25.28L35.05 18.25C35.45 17.83 35.87 17.64 36.39 17.64C37.49 17.64 38.38 18.53 38.38 19.61C38.38 20.15 38.2 20.59 37.8 20.97L30.77 28.02L37.77 35.01C38.12 35.38 38.36 35.85 38.36 36.41C38.36 37.52 37.47 38.41 36.37 38.41C35.8 38.41 35.34 38.17 34.98 37.82L27.98 30.79L20.99 37.82C20.64 38.2 20.12 38.41 19.59 38.41Z'],
+  minus:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM18.09 30.09C16.7 30.09 15.74 29.36 15.74 28.05C15.74 26.71 16.66 25.96 18.09 25.96L37.89 25.96C39.32 25.96 40.21 26.71 40.21 28.05C40.21 29.36 39.27 30.09 37.89 30.09Z'],
+  add:[8.6, 38.7, 28, 'M27.99 47.73C29.14 47.73 30.1 46.82 30.1 45.7L30.1 30.11L45.24 30.11C46.36 30.11 47.35 29.15 47.35 28C47.35 26.85 46.36 25.91 45.24 25.91L30.1 25.91L30.1 10.3C30.1 9.18 29.14 8.27 27.99 8.27C26.84 8.27 25.9 9.18 25.9 10.3L25.9 25.91L10.76 25.91C9.64 25.91 8.65 26.85 8.65 28C8.65 29.15 9.64 30.11 10.76 30.11L25.9 30.11L25.9 45.7C25.9 46.82 26.84 47.73 27.99 47.73Z'],
+  addc:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM27.93 39.67C26.62 39.67 25.91 38.71 25.91 37.35L25.91 30.06L18.23 30.06C16.84 30.06 15.88 29.34 15.88 28.05C15.88 26.71 16.77 25.96 18.23 25.96L25.91 25.96L25.91 18.2C25.91 16.84 26.62 15.88 27.93 15.88C29.24 15.88 30.04 16.8 30.04 18.2L30.04 25.96L37.75 25.96C39.18 25.96 40.07 26.71 40.07 28.05C40.07 29.34 39.13 30.06 37.75 30.06L30.04 30.06L30.04 37.35C30.04 38.76 29.24 39.67 27.93 39.67Z'],
+  del:[5.8, 44.4, 28, 'M44.52 48.66L46.14 14.39L48.48 14.39C49.45 14.39 50.22 13.6 50.22 12.64C50.22 11.68 49.45 10.86 48.48 10.86L38.24 10.86L38.24 7.34C38.24 3.99 35.97 1.81 32.36 1.81L23.59 1.81C19.98 1.81 17.73 3.99 17.73 7.34L17.73 10.86L7.54 10.86C6.6 10.86 5.78 11.68 5.78 12.64C5.78 13.6 6.6 14.39 7.54 14.39L9.88 14.39L11.5 48.68C11.66 52.06 13.89 54.19 17.27 54.19L38.76 54.19C42.11 54.19 44.36 52.04 44.52 48.66ZM21.48 7.57C21.48 6.24 22.47 5.3 23.88 5.3L32.1 5.3C33.53 5.3 34.52 6.24 34.52 7.57L34.52 10.86L21.48 10.86ZM17.62 50.68C16.26 50.68 15.25 49.64 15.18 48.29L13.54 14.39L42.39 14.39L40.84 48.29C40.77 49.67 39.79 50.68 38.41 50.68ZM34.96 46.55C35.73 46.55 36.32 45.92 36.34 45.03L37.05 20.28C37.07 19.39 36.46 18.73 35.66 18.73C34.94 18.73 34.33 19.41 34.3 20.25L33.6 45.03C33.58 45.87 34.16 46.55 34.96 46.55ZM21.06 46.55C21.86 46.55 22.45 45.87 22.42 45.03L21.72 20.25C21.7 19.41 21.06 18.73 20.34 18.73C19.54 18.73 18.95 19.39 18.98 20.28L19.7 45.03C19.73 45.92 20.29 46.55 21.06 46.55ZM29.43 45.03L29.43 20.25C29.43 19.41 28.8 18.73 28.02 18.73C27.25 18.73 26.59 19.41 26.59 20.25L26.59 45.03C26.59 45.87 27.25 46.55 28.02 46.55C28.77 46.55 29.43 45.87 29.43 45.03Z'],
+  gear:[0.7, 46.8, 24.1, 'M18.29,.68L20.32,2.93C22.54,5.38 26.14,5.38 28.35,2.93L30.25,.82C32.58,1.45 34.78,2.42 36.77,3.68L36.63,6.36C36.46,9.66 39.02,12.21 42.31,12.04L44.74,11.91C45.97,14.02 46.89,16.34 47.43,18.79L45.74,20.32C43.29,22.54 43.29,26.14 45.74,28.35L47.3,29.76C46.69,32.26 45.68,34.61 44.35,36.74L42.31,36.63C39.01,36.46 36.46,39.02 36.63,42.31L36.74,44.35C34.61,45.68 32.26,46.69 29.76,47.3L28.35,45.74C26.13,43.29 22.53,43.29 20.32,45.74L18.79,47.43C16.34,46.89 14.02,45.97 11.91,44.74L12.04,42.31C12.21,39.01 9.65,36.46 6.36,36.63L3.68,36.77C2.42,34.78 1.45,32.58 .82,30.25L2.93,28.35C5.38,26.13 5.38,22.53 2.93,20.32L.68,18.29C1.24,16.01 2.12,13.86 3.28,11.88L6.36,12.04C9.66,12.21 12.21,9.65 12.04,6.36L11.88,3.28C13.86,2.12 16.01,1.24 18.29,.68ZM16.73,4.45C16.37,4.58 16.01,4.73 15.66,4.88L15.69,5.39C15.99,11.3 11.3,15.99 5.39,15.69L4.88,15.66C4.73,16.01 4.58,16.37 4.45,16.73L4.82,17.06C9.21,21.03 9.22,27.66 4.82,31.63L4.65,31.78C4.82,32.2 5,32.61 5.19,33.01L5.39,33C11.24,32.7 15.9,37.3 15.7,43.13C16.19,43.34 16.69,43.54 17.2,43.71C21.08,39.59 27.36,39.53 31.31,43.53C31.88,43.31 32.44,43.08 32.99,42.81C32.96,37.3 37.29,32.96 42.81,32.99C43.08,32.44 43.31,31.88 43.53,31.31C39.53,27.36 39.59,21.08 43.71,17.2C43.54,16.69 43.34,16.19 43.13,15.7C37.39,15.9 32.85,11.39 32.99,5.67L33.01,5.19C32.61,5 32.2,4.82 31.78,4.65L31.63,4.82C27.66,9.21 21.03,9.22 17.06,4.82L16.73,4.45ZM24,15C28.97,15 33,19.03 33,24C33,28.97 28.97,33 24,33C19.03,33 15,28.97 15,24C15,19.03 19.03,15 24,15ZM24,18C20.69,18 18,20.69 18,24C18,27.31 20.69,30 24,30C27.31,30 30,27.31 30,24C30,20.69 27.31,18 24,18Z'],
+  cloud:[0.5, 55, 23.2, 'M27.94,17.06C28.39,17.06 28.75,17.19 29.17,17.56L37.23,25.33C37.58,25.68 37.79,26.06 37.79,26.57C37.79,27.53 37.09,28.21 36.1,28.21C35.63,28.21 35.14,28.03 34.81,27.65L31.25,23.88L29.66,22.21L29.82,25.71L29.82,43.77C29.82,44.75 28.95,45.57 27.94,45.57C26.94,45.57 26.09,44.75 26.09,43.77L26.09,25.71L26.23,22.21L24.64,23.88L21.1,27.65C20.77,28.03 20.28,28.21 19.84,28.21C18.85,28.21 18.12,27.53 18.12,26.57C18.12,26.06 18.31,25.68 18.66,25.33L26.59,17.69C27.05,17.22 27.48,17.06 27.94,17.06ZM32.68,.77C41.19,.77 48.08,7.67 48.08,16.17C48.08,16.66 48.06,17.14 48.02,17.61C52.32,18.62 55.52,22.49 55.52,27.1C55.52,32.49 51.16,36.85 45.77,36.85L34.52,36.85L34.52,33.1L45.77,33.1C49.09,33.1 51.77,30.42 51.77,27.1C51.77,24.3 49.84,21.89 47.16,21.26L43.98,20.51L44.28,17.26C44.32,16.9 44.33,16.54 44.33,16.17C44.33,9.74 39.12,4.52 32.68,4.52C28.69,4.52 25.04,6.54 22.9,9.83L21.38,12.17L18.7,11.38C18.24,11.25 17.77,11.18 17.28,11.18C14.59,11.18 12.4,13.3 12.29,15.96L12.29,16.25L12.29,16.25L12.38,19.4L9.38,20.09C6.42,20.77 4.28,23.43 4.28,26.51C4.28,30.15 7.23,33.1 10.87,33.1L21.52,33.1L21.52,36.85L10.87,36.85C5.16,36.85 .53,32.22 .53,26.51C.53,21.6 3.95,17.5 8.54,16.44L8.54,16.17L8.54,16.17C8.54,11.34 12.45,7.43 17.28,7.43C18.14,7.43 18.97,7.55 19.76,7.79C22.51,3.56 27.27,.77 32.68,.77Z'],
+  imp:[7.2, 41.6, 28, 'M28.01 37.89C28.48 37.89 28.9 37.73 29.37 37.26L37.29 29.62C37.64 29.27 37.83 28.89 37.83 28.38C37.83 27.41 37.11 26.73 36.12 26.73C35.68 26.73 35.18 26.92 34.86 27.3L31.32 31.07L29.72 32.73L29.86 29.24L29.86 4.52C29.86 3.53 29.02 2.71 28.01 2.71C27 2.71 26.14 3.53 26.14 4.52L26.14 29.24L26.3 32.73L24.71 31.07L21.14 27.3C20.82 26.92 20.32 26.73 19.86 26.73C18.87 26.73 18.17 27.41 18.17 28.38C18.17 28.89 18.38 29.27 18.73 29.62L26.65 37.26C27.12 37.73 27.52 37.89 28.01 37.89ZM14.56 53.29L41.44 53.29C46.36 53.29 48.8 50.85 48.8 46.02L48.8 21.84C48.8 17.01 46.36 14.57 41.44 14.57L34.69 14.57L34.69 18.34L41.39 18.34C43.69 18.34 45.03 19.61 45.03 22.05L45.03 45.84C45.03 48.27 43.69 49.52 41.39 49.52L14.63 49.52C12.29 49.52 10.97 48.27 10.97 45.84L10.97 22.05C10.97 19.61 12.29 18.34 14.63 18.34L21.33 18.34L21.33 14.57L14.56 14.57C9.68 14.57 7.2 17.01 7.2 21.84L7.2 46.02C7.2 50.88 9.68 53.29 14.56 53.29Z'],
+  find:[5.9, 44.1, 28, 'M23.96 41.77C27.85 41.77 31.48 40.5 34.43 38.39L45.54 49.5C46.06 50.02 46.74 50.28 47.44 50.28C48.96 50.28 50.07 49.11 50.07 47.61C50.07 46.9 49.83 46.25 49.32 45.73L38.28 34.67C40.6 31.62 41.98 27.85 41.98 23.75C41.98 13.83 33.87 5.72 23.96 5.72C14.02 5.72 5.93 13.83 5.93 23.75C5.93 33.66 14.02 41.77 23.96 41.77ZM23.96 37.88C16.2 37.88 9.82 31.48 9.82 23.75C9.82 16.01 16.2 9.61 23.96 9.61C31.69 9.61 38.09 16.01 38.09 23.75C38.09 31.48 31.69 37.88 23.96 37.88Z'],
+  person:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM28 14.5C32.48 14.5 36.04 18.44 36.04 23.17C36.04 28.21 32.5 32.05 28 32.01C23.48 31.96 19.96 28.21 19.96 23.17C19.91 18.44 23.5 14.5 28 14.5ZM42.25 41.88L42.32 42.18C38.71 46.02 33.37 48.23 28 48.23C22.61 48.23 17.27 46.02 13.66 42.18L13.73 41.88C15.77 39.06 20.78 35.99 28 35.99C35.2 35.99 40.23 39.06 42.25 41.88Z'],
+  list:[4.4, 47.2, 28, 'M7.34 16.76C8.98 16.76 10.29 15.45 10.29 13.83C10.29 12.19 8.98 10.88 7.34 10.88C5.72 10.88 4.39 12.19 4.39 13.83C4.39 15.45 5.72 16.76 7.34 16.76ZM17.7 15.71L49.71 15.71C50.79 15.71 51.61 14.89 51.61 13.83C51.61 12.75 50.79 11.93 49.71 11.93L17.7 11.93C16.64 11.93 15.82 12.75 15.82 13.83C15.82 14.89 16.64 15.71 17.7 15.71ZM7.34 30.94C8.98 30.94 10.29 29.63 10.29 27.99C10.29 26.35 8.98 25.04 7.34 25.04C5.72 25.04 4.39 26.35 4.39 27.99C4.39 29.63 5.72 30.94 7.34 30.94ZM17.7 29.89L49.71 29.89C50.79 29.89 51.61 29.04 51.61 27.99C51.61 26.93 50.79 26.11 49.71 26.11L17.7 26.11C16.64 26.11 15.82 26.93 15.82 27.99C15.82 29.04 16.64 29.89 17.7 29.89ZM7.34 45.12C8.98 45.12 10.29 43.79 10.29 42.17C10.29 40.53 8.98 39.21 7.34 39.21C5.72 39.21 4.39 40.53 4.39 42.17C4.39 43.79 5.72 45.12 7.34 45.12ZM17.7 44.04L49.71 44.04C50.79 44.04 51.61 43.22 51.61 42.17C51.61 41.09 50.79 40.27 49.71 40.27L17.7 40.27C16.64 40.27 15.82 41.09 15.82 42.17C15.82 43.22 16.64 44.04 17.7 44.04Z'],
+  sel:[4.1, 47.8, 28, 'M28 51.91C41.05 51.91 51.91 41.08 51.91 28C51.91 14.95 41.03 4.09 27.98 4.09C14.9 4.09 4.09 14.95 4.09 28C4.09 41.08 14.92 51.91 28 51.91ZM28 47.92C16.94 47.92 8.1 39.06 8.1 28C8.1 16.96 16.91 8.08 27.98 8.08C39.02 8.08 47.9 16.96 47.92 28C47.95 39.06 39.04 47.92 28 47.92ZM25.05 39.72C25.82 39.72 26.45 39.34 26.95 38.62L38.52 20.41C38.8 19.94 39.09 19.4 39.09 18.88C39.09 17.8 38.15 17.15 37.16 17.15C36.53 17.15 35.95 17.5 35.52 18.2L24.93 35.15L19.49 28.12C18.98 27.41 18.41 27.16 17.78 27.16C16.75 27.16 15.93 28 15.93 29.05C15.93 29.57 16.14 30.06 16.47 30.51L23.03 38.62C23.66 39.39 24.27 39.72 25.05 39.72Z'],
+  cam:[0.5, 55.1, 28, 'M7.81 50.35L48.19 50.35C53.07 50.35 55.55 47.91 55.55 43.08L55.55 18.54C55.55 13.71 53.07 11.3 48.19 11.3L42.71 11.3C40.88 11.3 40.32 10.93 39.26 9.75L37.36 7.64C36.21 6.36 35.02 5.65 32.58 5.65L23.25 5.65C20.84 5.65 19.64 6.36 18.47 7.64L16.57 9.75C15.54 10.9 14.96 11.3 13.13 11.3L7.81 11.3C2.93 11.3 .45 13.71 .45 18.54L.45 43.08C.45 47.91 2.93 50.35 7.81 50.35ZM27.99 42.85C20.91 42.85 15.21 37.15 15.21 30.03C15.21 22.9 20.91 17.21 27.99 17.21C35.11 17.21 40.79 22.9 40.79 30.03C40.79 37.15 35.09 42.85 27.99 42.85ZM44.84 24.31C43.25 24.31 41.93 23.02 41.93 21.43C41.93 19.81 43.25 18.52 44.84 18.52C46.43 18.52 47.75 19.81 47.75 21.43C47.75 23.02 46.43 24.31 44.84 24.31ZM27.99 39.29C33.1 39.29 37.25 35.16 37.25 30.03C37.25 24.89 33.1 20.77 27.99 20.77C22.88 20.77 18.75 24.89 18.75 30.03C18.75 35.16 22.9 39.29 27.99 39.29Z'],
+  img:[0.4, 55.3, 28, 'M7.71 49.57L48.29 49.57C53.18 49.57 55.64 47.14 55.64 42.31L55.64 13.69C55.64 8.86 53.18 6.43 48.29 6.43L7.71 6.43C2.84 6.43 .36 8.84 .36 13.69L.36 42.31C.36 47.16 2.84 49.57 7.71 49.57ZM39.29 27.94C38.23 27 37.04 26.51 35.77 26.51C34.46 26.51 33.31 26.96 32.23 27.92L21.64 37.39L17.3 33.45C16.32 32.58 15.26 32.11 14.14 32.11C13.11 32.11 12.1 32.56 11.14 33.43L4.13 39.73L4.13 13.88C4.13 11.44 5.44 10.2 7.79 10.2L48.21 10.2C50.53 10.2 51.87 11.44 51.87 13.88L51.87 39.75ZM17.82 28.2C20.84 28.2 23.32 25.71 23.32 22.67C23.32 19.64 20.84 17.14 17.82 17.14C14.77 17.14 12.29 19.64 12.29 22.67C12.29 25.71 14.77 28.2 17.82 28.2Z'],
+  undo:[5.8, 44.3, 28, 'M50.15 34.91C50.15 25.96 44.1 19.77 33.39 19.77L17.66 19.77L12.16 20.03L16.61 16.23L23.36 9.63C23.73 9.25 23.92 8.8 23.92 8.2C23.92 6.98 23.1 6.13 21.86 6.13C21.34 6.13 20.73 6.39 20.34 6.79L6.55 20.31C6.09 20.76 5.85 21.3 5.85 21.88C5.85 22.45 6.09 22.98 6.55 23.43L20.34 36.95C20.73 37.38 21.34 37.61 21.86 37.61C23.1 37.61 23.92 36.77 23.92 35.55C23.92 34.94 23.73 34.49 23.36 34.12L16.61 27.53L12.16 23.73L17.66 23.97L33.74 23.97C41.73 23.97 45.98 28.38 45.98 34.68C45.98 41.01 41.73 45.7 33.74 45.7L28.35 45.7C27.06 45.7 26.22 46.63 26.22 47.78C26.22 48.93 27.06 49.87 28.35 49.87L33.77 49.87C44.27 49.87 50.15 43.89 50.15 34.91Z'],
+  edit:[9.3, 37.3, 28.1, 'M43.29 16.93L45.66 14.61C46.86 13.41 46.9 12.12 45.85 11.04L45.05 10.25C44 9.19 42.71 9.31 41.51 10.46L39.14 12.8ZM15.66 44.49L41.23 18.94L37.13 14.82L11.54 40.39L9.31 45.59C9.1 46.15 9.68 46.81 10.25 46.57Z'],
+  warn:[3.9, 48.3, 28, 'M9.59 50.21L46.41 50.21C49.93 50.21 52.13 47.68 52.13 44.49C52.13 43.53 51.89 42.57 51.38 41.68L32.93 8.68C31.88 6.78 29.96 5.79 28.01 5.79C26.09 5.79 24.12 6.78 23.07 8.68L4.64 41.7C4.13 42.59 3.87 43.53 3.87 44.49C3.87 47.68 6.1 50.21 9.59 50.21ZM28.01 34.15C26.77 34.15 26.09 33.45 26.04 32.18L25.71 20.61C25.67 19.34 26.65 18.4 27.99 18.4C29.3 18.4 30.33 19.36 30.29 20.63L29.93 32.18C29.89 33.47 29.21 34.15 28.01 34.15ZM28.01 42.8C26.65 42.8 25.39 41.72 25.39 40.27C25.39 38.82 26.63 37.74 28.01 37.74C29.39 37.74 30.64 38.79 30.64 40.27C30.64 41.75 29.37 42.8 28.01 42.8Z'],
+  check:[0.1, 36.9, 13.9, 'M35.65,.65L36.35,1.35C37.13,2.13 37.13,3.4 36.35,4.18L13.41,27.12C12.63,27.9 11.37,27.9 10.59,27.12L.65,17.18C-.13,16.4 -.13,15.13 .65,14.35L1.35,13.65C2.13,12.87 3.4,12.87 4.18,13.65L10.59,20.05C11.37,20.83 12.63,20.83 13.41,20.05L32.82,.65C33.6,-.13 34.87,-.13 35.65,.65Z'],
+  drag:[4.3, 47.4, 28, 'M6.06 19.54L49.91 19.54C50.9 19.54 51.72 18.77 51.72 17.78C51.72 16.8 50.9 16 49.91 16L6.06 16C5.08 16 4.28 16.8 4.28 17.78C4.28 18.77 5.08 19.54 6.06 19.54ZM6.06 29.76L49.91 29.76C50.9 29.76 51.72 28.98 51.72 28C51.72 26.99 50.9 26.2 49.91 26.2L6.06 26.2C5.08 26.2 4.28 26.99 4.28 28C4.28 28.98 5.08 29.76 6.06 29.76ZM6.06 40L49.91 40C50.9 40 51.72 39.2 51.72 38.2C51.72 37.21 50.9 36.44 49.91 36.44L6.06 36.44C5.08 36.44 4.28 37.21 4.28 38.2C4.28 39.2 5.08 40 6.06 40Z'],
+  arrD:[10.2, 35.6, 28, 'M27.99 5.86C26.77 5.86 25.9 6.71 25.9 7.93L25.9 38.79L26.09 43.81L19.06 36.1L13.74 30.85C13.36 30.47 12.8 30.29 12.24 30.29C11.09 30.29 10.22 31.18 10.22 32.32C10.22 32.89 10.43 33.38 10.88 33.85L26.44 49.43C26.89 49.9 27.43 50.14 27.99 50.14C28.57 50.14 29.11 49.9 29.56 49.43L45.12 33.85C45.57 33.38 45.78 32.89 45.78 32.32C45.78 31.18 44.91 30.29 43.74 30.29C43.2 30.29 42.64 30.47 42.26 30.85L36.92 36.1L29.91 43.79L30.1 38.79L30.1 7.93C30.1 6.71 29.21 5.86 27.99 5.86Z'],
+  arrU:[10.2, 35.6, 28, 'M27.99 50.14C29.21 50.14 30.1 49.29 30.1 48.07L30.1 17.21L29.91 12.21L36.92 19.9L42.26 25.15C42.64 25.53 43.2 25.71 43.74 25.71C44.91 25.71 45.78 24.82 45.78 23.68C45.78 23.11 45.57 22.62 45.12 22.15L29.56 6.57C29.11 6.1 28.57 5.86 27.99 5.86C27.43 5.86 26.89 6.1 26.44 6.57L10.88 22.15C10.43 22.62 10.22 23.11 10.22 23.68C10.22 24.82 11.09 25.71 12.24 25.71C12.8 25.71 13.36 25.53 13.74 25.15L19.06 19.9L26.09 12.19L25.9 17.21L25.9 48.07C25.9 49.29 26.77 50.14 27.99 50.14Z'],
+  save:[6, 44, 28, 'M14 6H37.5L50 18.5V42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8ZM14 9.8a4.2 4.2 0 0 0-4.2 4.2V42a4.2 4.2 0 0 0 4.2 4.2H42a4.2 4.2 0 0 0 4.2-4.2V20.1L35.9 9.8ZM17.2 9.8V17.5a4 4 0 0 0 4 4H32a4 4 0 0 0 4-4V9.9L32.2 9.8V17.5a.2.2 0 0 1-.2.2H21.2a.2.2 0 0 1-.2-.2V9.8ZM16 46.2V34a4 4 0 0 1 4-4H36a4 4 0 0 1 4 4V46.2H36.2V34a.2.2 0 0 0-.2-.2H20a.2.2 0 0 0-.2.2V46.2Z'],
+  pdf:[7.2, 42.1, 28.4, 'M8.1 11L8.1 27.5Q8.1 28.29 8.66 28.84Q9.21 29.4 10 29.4Q10.79 29.4 11.34 28.84Q11.9 28.29 11.9 27.5L11.9 11Q11.9 6.7 16.3 6.7L30.1 6.7L30.1 15Q30.1 20.6 35.7 20.6L44.1 20.6L44.1 27.5Q44.1 28.29 44.66 28.84Q45.21 29.4 46 29.4Q46.79 29.4 47.34 28.84Q47.9 28.29 47.9 27.5L47.9 20.5Q47.9 17.31 45.76 15.17L35.84 5.06Q33.69 2.9 30.5 2.9L16.3 2.9Q12.64 2.9 10.41 5.03Q8.1 7.23 8.1 11ZM42.43 17.2L35.7 17.2Q33.5 17.2 33.5 15L33.5 8.09L42.43 17.2ZM7.2 51.8L7.2 36.2Q7.2 35.33 7.82 34.72Q8.43 34.1 9.3 34.1L13.6 34.1Q16.67 34.1 18.54 36.21Q20.2 38.07 20.2 40.7Q20.2 43.33 18.54 45.19Q16.67 47.3 13.6 47.3L11.4 47.3L11.4 51.8Q11.4 52.67 10.78 53.28Q10.17 53.9 9.3 53.9Q8.43 53.9 7.82 53.28Q7.2 52.67 7.2 51.8ZM27 34.1L24.2 34.1Q23.33 34.1 22.72 34.72Q22.1 35.33 22.1 36.2L22.1 51.8Q22.1 52.67 22.72 53.28Q23.33 53.9 24.2 53.9L27 53.9Q30.83 53.9 33.04 50.51Q34.8 47.79 34.8 44Q34.8 40.21 33.04 37.49Q30.83 34.1 27 34.1ZM37.6 51.8L37.6 36.2Q37.6 35.33 38.22 34.72Q38.83 34.1 39.7 34.1L47.2 34.1Q48.07 34.1 48.68 34.72Q49.3 35.33 49.3 36.2Q49.3 37.07 48.68 37.68Q48.07 38.3 47.2 38.3L41.8 38.3L41.8 41.9L46 41.9Q46.87 41.9 47.48 42.52Q48.1 43.13 48.1 44Q48.1 44.87 47.48 45.48Q46.87 46.1 46 46.1L41.8 46.1L41.8 51.8Q41.8 52.67 41.18 53.28Q40.57 53.9 39.7 53.9Q38.83 53.9 38.22 53.28Q37.6 52.67 37.6 51.8ZM13.6 43.1Q16 43.1 16 40.7Q16 38.3 13.6 38.3L11.4 38.3L11.4 43.1L13.6 43.1ZM26.3 38.3L27 38.3Q30.6 38.3 30.6 44Q30.6 49.7 27 49.7L26.3 49.7L26.3 38.3Z'],
+  eraser:[5.5, 45, 28.8, 'M37.75 8.59l11.38 11.36c1.79 1.82 1.79 4.71 0 6.53L28 47.62a9.2 9.2 0 0 1 -13.02 0L6.86 39.5c-1.79 -1.82 -1.79 -4.71 0 -6.53l24.38 -24.38c1.82 -1.79 4.71 -1.79 6.51 0zM10.11 36.23l8.14 8.12c1.79 1.82 4.69 1.82 6.51 0l8.12 -8.12 -11.38 -11.38 -11.38 11.38z'],
+  hist:[4.1, 47.8, 28.2, 'M28 54.4C41.05 54.4 51.91 43.57 51.91 30.5C51.91 18.96 43.47 9.19 32.52 7.04L32.52 3.71C32.52 2.04 31.37 1.6 30.09 2.51L22.61 7.74C21.55 8.49 21.53 9.61 22.61 10.39L30.06 15.64C31.37 16.57 32.52 16.13 32.52 14.44L32.52 11.09C41.38 13.11 47.9 21 47.9 30.5C47.9 41.56 39.04 50.42 28 50.42C16.94 50.42 8.05 41.56 8.08 30.5C8.1 23.84 11.34 17.96 16.33 14.39C17.29 13.67 17.59 12.57 16.98 11.58C16.42 10.62 15.13 10.36 14.1 11.16C8.05 15.54 4.09 22.62 4.09 30.5C4.09 43.57 14.92 54.4 28 54.4ZM28 17.4a1.9 1.9 0 0 1 1.9 1.9v10.9l7.3 4.3a1.9 1.9 0 0 1-1.9 3.3l-8.3-4.9a1.9 1.9 0 0 1-.9-1.6V19.3a1.9 1.9 0 0 1 1.9-1.9z'],
 };
-const ico = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', I[n]); s.append(p); return s; };
+const ico = n => { const [x, w, y, d] = I[n], ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', `${x} ${y - 28} ${w} 56`); s.setAttribute('aria-hidden', 'true'); s.style.width = w / 56 + 'em'; p.setAttribute('d', d); s.append(p); return s; };
 function el(tag, p, ...kids) {
   const e = document.createElement(tag);
   for (const k in p || {}) { const v = p[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
@@ -861,7 +1031,7 @@ function el(tag, p, ...kids) {
 }
 const $ = id => document.getElementById(id);
 const ib = (icon, title, onclick, cls = '') => el('button', {type:'button', class:'ib ' + cls, title, 'aria-label':title, onclick}, ico(icon));
-const btn = (t, onclick, cls = 'text', icon) => el('button', {type:'button', class:'btn ' + cls, onclick}, icon && ico(icon), t);
+const btn = (t, onclick, cls = 'text', icon) => el('button', {type:'button', class:'btn ' + cls + (icon ? ' i' : ''), onclick}, icon && ico(icon), t);
 
 let snkT;
 function snack(msg, {action, fn, kind = '', ms = 4000} = {}) {
@@ -869,6 +1039,7 @@ function snack(msg, {action, fn, kind = '', ms = 4000} = {}) {
   s.replaceChildren(el('span', {}, msg)); if (action) s.append(el('button', {type:'button', onclick:() => { s.hidden = true; fn(); }}, action));
   snkT = setTimeout(() => s.hidden = true, action ? 8000 : ms);
 }
+new ResizeObserver(() => document.body.style.setProperty('--up', $('snk').offsetHeight ? $('snk').offsetHeight + 8 + 'px' : '0px')).observe($('snk')); // 訊息出現時，其他浮動按鈕往上讓開
 /* 對話框：回傳 Promise，按 Esc、上一頁或取消得到 undefined。d.keep 傳回 false 時先不關（例如還有沒填入的結果） */
 function modal(build, width) {
   return new Promise(res => {
@@ -879,7 +1050,7 @@ function modal(build, width) {
     document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready')); settle();
   });
 }
-const confirmDlg = (title, text, ok, danger) => modal(c => [el('h3', {}, title), el('div', {style:'white-space:pre-line'}, text), el('div', {class:'ac'}, btn('取消', () => c(false)), btn(ok, () => c(true), danger ? 'fill' : 'fill'))], 420);
+const confirmDlg = (title, text, ok, danger) => modal(c => [el('h3', {}, title), el('div', {class:'say pre'}, text), el('div', {class:'ac'}, btn('取消', () => c(false)), btn(ok, () => c(true), danger ? 'fill' : 'fill'))], 420);
 
 /* ---------- 瀏覽器的「上一頁」----------
    每打開一層（表單、設定頁、對話框）就加一筆瀏覽記錄。按上一頁（手機的返回鍵、從螢幕左緣往右滑）只關掉最上面那層，不會離開網站。
@@ -919,9 +1090,10 @@ function TF(o) {
 }
 function SEL(o) {
   const cur = o.obj[o.key] || '', opts = o.opts.slice(); if (cur && !opts.includes(cur)) opts.push(cur);
-  const s = el('select', {'aria-label':o.label || o.aria || '', onchange:() => { o.obj[o.key] = s.value; dirty(); o.on && o.on(); }}, opts.map(x => el('option', {value:x}, x)));
+  const s = el('select', {'aria-label':o.label || o.aria || '', onchange:() => { o.obj[o.key] = s.value; mark(); dirty(); o.on && o.on(); }}, opts.map(x => el('option', {value:x}, x)));
   s.value = cur;
-  return el('div', {class:'tf fl' + (o.cls ? ' ' + o.cls : '')}, s, o.label && el('label', {}, o.label));
+  const b = el('div', {class:'tf' + (o.cls ? ' ' + o.cls : '')}, s, o.label && el('label', {}, o.label)), mark = () => b.classList.toggle('fl', !!s.value); // 選了之後，名稱才縮小移到上方，和其他欄位一樣
+  mark(); return b;
 }
 const nowStr = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 function pickTime(cur) {
@@ -934,14 +1106,14 @@ function pickTime(cur) {
     m.addEventListener('input', () => { m.value = m.value.replace(/\D/g, '').slice(0, 2); });
     d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } if (e.key === ':' && e.target === h) { e.preventDefault(); m.focus(); } });
     d.addEventListener('ready', () => h.focus());
-    return [el('div', {style:'font-size:14px;margin-bottom:16px'}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', ok))];
+    d.className = 'high'; return [el('h3', {}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', ok, 'fill'))];
   });
 }
 /* 民國日期滾輪 */
 function pickDate(cur, def) {
   const [y0, m0, d0] = (cur || def).split('-').map(Number), Y = new Date().getFullYear();
   return modal((close, d) => {
-    const v = {y:y0, m:m0, d:d0}, foot = el('div', {style:'text-align:center;color:#8a8d94;font-size:14px;margin-top:10px'});
+    const v = {y:y0, m:m0, d:d0}, foot = el('div', {class:'wf'});
     const wheel = (key, a, b, lab) => {
       const u = el('ul', {tabIndex:0}); let t;
       u.fill = (hi) => { u.replaceChildren(...Array.from({length:hi - a + 1}, (_, i) => el('li', {onclick:e => u.go(a + i, true)}, lab(a + i)))); u.hi = hi; };
@@ -958,22 +1130,21 @@ function pickDate(cur, def) {
       uy.mark(); um.mark(); ud.mark(); foot.textContent = `民國 ${roc(v.y)} 年 ${pad(v.m)} 月 ${pad(v.d)} 日`;
     };
     d.addEventListener('ready', () => { const s = {...v}; uy.go(s.y); um.go(s.m); ud.go(s.d); Object.assign(v, s); upd(); uy.focus(); });
-    return [el('h3', {}, '選擇日期（民國）'), el('div', {class:'wt'}, el('span', {}, '年'), el('span', {}, '月'), el('span', {}, '日')), el('div', {class:'wh'}, uy, um, ud), foot,
+    d.className = 'low'; return [el('h3', {}, '選擇日期（民國）'), el('div', {class:'wt'}, el('span', {}, '年'), el('span', {}, '月'), el('span', {}, '日')), el('div', {class:'wh'}, uy, um, ud), foot,
       el('div', {class:'ac'}, btn('取消', () => close()), btn('確定', () => close(`${v.y}-${pad(v.m)}-${pad(v.d)}`), 'fill'))];
   }, 420);
 }
 /* 多選清單 */
 function pickMulti(title, key, chosen, search) {
   const sel = [...chosen], extra = chosen.filter(x => !presets[key].includes(x));
-  return modal(close => {
-    const list = el('div', {class:'pl'}), q = el('input', {type:'text', placeholder:' ', autocomplete:'off'});
+  return modal((close, d) => {
+    d.className = 'low'; const list = el('div', {class:'pl'}), q = el('input', {type:'text', placeholder:' ', autocomplete:'off'});
     const draw = () => { const f = search ? q.value.trim().toLowerCase() : ''; list.replaceChildren(...[...presets[key], ...extra].filter(x => !f || x.toLowerCase().includes(f)).map(x => el('label', {}, el('span', {}, x), el('input', {type:'checkbox', checked:sel.includes(x), onchange:e => { const i = sel.indexOf(x); if (e.target.checked) { if (i < 0) sel.push(x); } else if (i >= 0) sel.splice(i, 1); }})))); };
     const add = () => { const x = q.value.trim(); if (!x) return; if (!presets[key].includes(x) && !extra.includes(x)) extra.push(x); if (!sel.includes(x)) sel.push(x); q.value = ''; draw(); list.scrollTop = presets[key].includes(x) ? list.scrollTop : 1e6; };
     q.addEventListener('input', () => search && draw()); q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     draw();
-    const b = ib('addc', '新增自訂項目', add); b.style.color = '#1e88e5';
-    return [el('h3', {}, title), el('div', {style:'display:flex;gap:6px;align-items:center'}, el('div', {class:'tf', style:'flex:1;background:none'}, q, el('label', {}, search ? '搜尋或輸入自訂項目...' : '輸入自訂項目...')), b), list,
-      el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', () => { if (q.value.trim() && !search) add(); close(sel); }))];
+    return [el('h3', {}, title), el('div', {class:'pq'}, el('div', {class:'tf'}, q, el('label', {}, search ? '搜尋或輸入自訂項目...' : '輸入自訂項目...')), ib('addc', '新增自訂項目', add)), list,
+      el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', () => { if (q.value.trim() && !search) add(); close(sel); }, 'fill'))];
   }, search ? 560 : 400);
 }
 
@@ -999,7 +1170,8 @@ addEventListener('beforeunload', e => { if (pending || (drawState && drawState.u
 function show(id) { for (const x of ['home','form','settings']) $(x).hidden = x !== id; scrollTo(0, 0); if (deep) try { history.replaceState(spotNow(deep), ''); } catch {} settle(); }
 /* 記住看到表單的哪裡（第幾段、離上緣多遠）。手機常把背景的網頁關掉，回來重新載入時回到原處 */
 const SPOT = 'cpb-spot'; let spotT;
-function keepSpot() { if (!R || $('form').hidden) return; const L = [...$('body').children], i = L.findIndex(x => x.getBoundingClientRect().bottom > 60); try { sessionStorage.setItem(SPOT, JSON.stringify({id:recId, i, y:i < 0 ? 0 : Math.round(L[i].getBoundingClientRect().top)})); } catch {} }
+const barH = () => $('form').firstElementChild.offsetHeight; // 上方列的高度，手機和電腦不同
+function keepSpot() { if (!R || $('form').hidden) return; const h = barH(), L = [...$('body').children], i = L.findIndex(x => x.getBoundingClientRect().bottom > h); try { sessionStorage.setItem(SPOT, JSON.stringify({id:recId, i, y:i < 0 ? 0 : Math.round(L[i].getBoundingClientRect().top)})); } catch {} }
 function goSpot() { let s; try { s = JSON.parse(sessionStorage.getItem(SPOT)); } catch {} const x = s && s.id === recId && !$('form').hidden && $('body').children[s.i]; if (x) scrollBy(0, x.getBoundingClientRect().top - s.y); }
 addEventListener('scroll', () => { clearTimeout(spotT); spotT = setTimeout(keepSpot, 300); }, {passive:true}); addEventListener('pagehide', keepSpot); document.addEventListener('visibilitychange', () => document.hidden && keepSpot());
 /* 表單開著時鎖住該筆，雲端同步不會在背後改動它 */
@@ -1044,7 +1216,7 @@ async function joinForm(id, join) {
 }
 /* 只換有變動的欄位、只重畫那幾個區塊；游標和捲動位置留在原處 */
 function putIn(rec) {
-  const parts = new Set(), a = document.activeElement, seen = [...$('body').children].find(x => x.getBoundingClientRect().bottom > 60), y = seen && seen.getBoundingClientRect().top, gas = R.monitoringData;
+  const parts = new Set(), a = document.activeElement, h = barH(), seen = [...$('body').children].find(x => x.getBoundingClientRect().bottom > h), y = seen && seen.getBoundingClientRect().top, gas = R.monitoringData;
   for (const k of new Set([...Object.keys(R), ...Object.keys(rec)])) if (!eqJ(R[k], rec[k])) { if (k in rec) R[k] = rec[k]; else delete R[k]; parts.add(partOf(k)); }
   for (const p of parts) if (areas[p]) { const {box, draw} = areas[p], same = () => [...box.querySelectorAll('input,select,textarea,button')].filter(x => x.getAttribute('aria-label') === a.getAttribute('aria-label')), i = box.contains(a) ? same().indexOf(a) : -1, sel = i >= 0 && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
     draw(); if (i < 0) continue;
@@ -1058,14 +1230,14 @@ function section(title, build) {
   const redraw = () => { sync = sync.filter(f => !own.includes(f)); own.length = 0; const n = sync.length; body.replaceChildren(...[build(redraw)].flat()); own.push(...sync.slice(n)); recalc(); };
   s.append(h, body); redraw(); areas[title] = {box:s, draw:redraw}; return s;
 }
-/* [碼表][時間欄][×]。碼表和 × 按一下就生效，所以蓋掉原本的時間時可以復原 */
+/* [碼表｜時間｜×] 是同一格。碼表和 × 按一下就生效，所以蓋掉原本的時間時可以復原 */
 function timeCells(e, key, label) {
   const f = TF({obj:e, key, label, icon:'clock', pick:async () => { const t = await pickTime(e[key]); if (t) put(t); }});
   const put = t => { if (e[key] === t) return; e[key] = t; dirty(); recalc(); };
   const tap = t => { const old = e[key]; put(t); if (old && old !== t) snack(t ? `${label} 已改成 ${t}（原本 ${old}）` : `已清除 ${label} 的時間 ${old}`, {action:'復原', fn:() => put(old)}); };
-  const clr = ib('x', '清除時間', () => tap(''), 'sm x');
-  const mark = () => { f.sync(); clr.classList.toggle('on', !!e[key]); clr.tabIndex = e[key] ? 0 : -1; }; mark(); sync.push(mark);
-  return [ib('timer', '記錄當前時間', () => tap(nowStr()), 'sm'), f, clr];
+  const clr = ib('xc', '清除時間', () => tap(''), 'sm x'), box = el('div', {class:'tc'}, ib('timer', '記錄當前時間', () => tap(nowStr()), 'sm'), f, clr);
+  const mark = () => { f.sync(); box.classList.toggle('has', !!e[key]); clr.classList.toggle('on', !!e[key]); clr.tabIndex = e[key] ? 0 : -1; }; mark(); sync.push(mark);
+  return box;
 }
 function totalCell(e) {
   const f = TF({ro:true, label:'Total Time', get:() => totalStr(e)}); const w = ico('warn'); w.classList.add('wi'); f.append(w);
@@ -1080,63 +1252,63 @@ function removeBtn(list, i, mk, redraw) {
     const has = Object.entries(old).some(([k, v]) => v && !['id','dosageUnit'].includes(k));
     if (has) snack('已刪除一列', {action:'復原', fn:() => { if (blank) list.splice(0, 1, old); else list.splice(i, 0, old); dirty(); redraw(); }}); }, 'sm red');
 }
-const addLink = (t, fn) => el('button', {type:'button', class:'link', onclick:fn}, ico('add'), t);
-const perfRow = (cls, first, list, i, mk, redraw) => { const e = list[i]; return el('div', {class:'tr ' + cls}, first, ...timeCells(e, 'onTime', 'ON'), ...timeCells(e, 'offTime', 'OFF'), totalCell(e),
+const addLink = (t, fn) => el('button', {type:'button', class:'link', onclick:fn}, ico('addc'), t);
+const perfRow = (cls, first, list, i, mk, redraw) => { const e = list[i]; return el('div', {class:'tr ' + cls}, first, timeCells(e, 'onTime', 'ON'), timeCells(e, 'offTime', 'OFF'), totalCell(e),
   TF({obj:e, key:'flow', label:'Flow', sfx:'ml/min', num:1}), TF({obj:e, key:'pressure', label:'Pressure', sfx:'mmHg', num:1}), removeBtn(list, i, mk, redraw)); };
 
 function renderForm() {
   const g = (key, label, o) => TF({obj:R, key, label, ...o});
-  const multi = (key, label, search) => { const f = TF({label, get:() => R[key].join(', '), pick:async () => { const v = await pickMulti(label, key, R[key], search); if (v) { R[key] = v; f.sync(); f.title = v.join('\n'); dirty(); } }}); f.title = R[key].join('\n'); f.classList.add('sel'); f.append(el('span', {style:'margin-right:14px;border:5px solid transparent;border-top-color:#43474e;border-bottom:0'})); return f; };
+  const multi = (key, label, search) => { const f = TF({label, get:() => R[key].join(', '), pick:async () => { const v = await pickMulti(label, key, R[key], search); if (v) { R[key] = v; f.sync(); f.title = v.join('\n'); dirty(); } }}); f.title = R[key].join('\n'); f.classList.add('sel'); f.append(el('span', {class:'ud'})); return f; };
   /* 文字框輸入姓名：多位以逗號或頓號分隔；設定頁若有清單，打字時會提示 */
   const hint = (f, key, many) => { const dl = el('datalist', {id:'dl_' + f.inp.getAttribute('aria-label')}), fill = () => { const v = f.inp.value, i = many ? Math.max(...[...',，、;；'].map(c => v.lastIndexOf(c))) + 1 : 0, head = v.slice(0, i); dl.replaceChildren(...presets[key].filter(n => !head.includes(n)).map(n => el('option', {value:head + (i ? ' ' : '') + n}))); };
     f.inp.setAttribute('list', dl.id); f.inp.addEventListener('input', fill); fill(); f.append(dl); return f; };
   const names = (key, label) => { const f = TF({label, get:() => R[key].join(', '), set:v => { R[key] = v.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean); }}); f.inp.addEventListener('blur', () => f.sync()); return hint(f, key, true); };
-  const dateF = (key, label, def) => { const f = TF({label, icon:'cal', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
+  const dateF = (key, label, def) => { const f = TF({label, icon:'cal', cls:'day', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
   statusEl = el('span', {class:'st'});
   const h2 = el('h2', {}, '人工心肺機使用記錄表'), chip = Cloud.chip(), bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), chip ? el('div', {class:'tt'}, h2, chip) : h2, statusEl,
-    ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
+    el('div', {class:'grp'}, ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
     ib('down', '匯出 JSON', () => download(fileBase(R) + '.json', JSON.stringify(R, null, 2), 'application/json')),
-    ib('code', '匯出 HTML', () => exportOne('HTML')), el('span', {style:'width:6px'}), btn('Export PDF', () => exportOne('PDF'), 'fill', 'pdf'));
+    ib('pdf', '匯出 PDF', () => exportOne('PDF'))), btn(el('span', {}, el('span', {class:'xp'}, 'Export '), 'HTML'), () => exportOne('HTML'), 'fill', 'code')); // 很窄的手機只留「HTML」
 
   const patient = section('Patient Information', () => {
-    const ageF = TF({ro:true, label:'Age', get:() => age(R)}), bsaF = TF({ro:true, label:'BSA (M²)', get:() => { const b = bsa(R); return b ? b.toFixed(2) : ''; }});
-    const flow = TF({label:'Perfusion Flow (ml/min)', get:() => flowOf(R), set:v => { R.flowRateCcMinOverride = v; }});
+    const ageF = TF({ro:true, label:'Age', get:() => age(R)}), bsaF = TF({ro:true, label:'BSA (M²)', cls:'nw', get:() => { const b = bsa(R); return b ? b.toFixed(2) : ''; }});
+    const flow = TF({label:'Perfusion Flow (ml/min)', cls:'pf', get:() => flowOf(R), set:v => { R.flowRateCcMinOverride = v; }});
     flow.inp.addEventListener('blur', () => flow.sync());
     sync.push(() => { ageF.sync(); bsaF.sync(); if (document.activeElement !== flow.inp) flow.sync(); });
     const ci = g('flowRatePerM2', 'CI', {on:recalc});
     const u = el('select', {class:'unit', 'aria-label':'CI 單位', onchange:() => { R.ciUnit = u.value; dirty(); recalc(); }}, el('option', {value:'l/min/m²'}, 'L/min/m²'), el('option', {value:'ml/min/kg'}, 'ml/min/kg'));
-    u.value = isKg(R) ? 'ml/min/kg' : 'l/min/m²'; ci.append(u);
+    u.value = isKg(R) ? 'ml/min/kg' : 'l/min/m²'; ci.append(u); ci.classList.add('ci');
     const pw = (f, k) => markWarn(f, () => patientWarnings(R)[k]);
     return [
-      el('div', {class:'r'}, g('name', 'Name'), g('medicalRecordNo', 'Medical Record No.'), dateF('date', 'Date', () => isoDay(new Date()))),
-      el('div', {class:'r'}, pw(Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick f2'}), 'dateOfBirth'), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
-      el('div', {class:'r', style:'margin-bottom:0'}, pw(g('weightKg', 'Weight (kg)', {num:1, on:recalc}), 'weightKg'), pw(g('heightCm', 'Height (cm)', {num:1, on:recalc}), 'heightCm'), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-']}), pw(ci, 'flowRatePerM2'), flow),
+      el('div', {class:'r r3'}, g('name', 'Name'), g('medicalRecordNo', 'Medical Record No.'), dateF('date', 'Date', () => isoDay(new Date()))),
+      el('div', {class:'r r5'}, pw(Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick day f2'}), 'dateOfBirth'), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
+      el('div', {class:'r r7'}, pw(g('weightKg', 'Weight (kg)', {num:1, on:recalc}), 'weightKg'), pw(g('heightCm', 'Height (cm)', {num:1, on:recalc}), 'heightCm'), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-'], cls:'nw'}), pw(ci, 'flowRatePerM2'), flow),
       warnLine(() => [...new Set(Object.values(patientWarnings(R)).filter(Boolean))])];
   });
-  const surgery = section('Surgery Information', () => [el('div', {class:'r', style:'margin:0 0 7px'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r', style:'margin:0 0 7px'}, multi('procedures', 'Procedure', true)),
-    el('div', {class:'r', style:'margin-bottom:0'}, TYPE_NAMES ? names('surgeons', 'Surgeons') : multi('surgeons', 'Surgeons'), TYPE_NAMES ? names('technologists', 'Technologists') : multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
+  const surgery = section('Surgery Information', () => [el('div', {class:'r wd'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r wd'}, multi('procedures', 'Procedure', true)),
+    el('div', {class:'r wd r3'}, TYPE_NAMES ? names('surgeons', 'Surgeons') : multi('surgeons', 'Surgeons'), TYPE_NAMES ? names('technologists', 'Technologists') : multi('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
   const lines = section('Lines & Cannulation', () => {
     const ck = (k, t) => el('label', {class:'ck'}, el('input', {type:'checkbox', checked:!!R[k], onchange:e => { R[k] = e.target.checked; dirty(); }}), t);
-    const tr = (n, size, ...cks) => el('tr', {}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
+    const tr = (n, size, ...cks) => el('tr', {class:!size ? 'n' : cks.length < 3 ? 'two' : ''}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
     const szU = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), SEL({obj:R, key:k + 'Unit', opts:['Fr','mm'], cls:'s u', aria:n + ' 單位'})), szF = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), el('small', {}, 'Fr'));
-    return el('table', {class:'ln'}, el('thead', {}, el('tr', {}, el('th', {style:'width:106px;min-width:106px'}, 'Item'), el('th', {style:'width:180px'}, 'Size'), el('th', {}, 'Site'))), el('tbody', {},
+    return el('table', {class:'ln'}, el('thead', {}, el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Size'), el('th', {}, 'Site'))), el('tbody', {},
       tr('Arterial Line', szU('arterialLine', 'Arterial Line'), ck('ao','AO'), ck('fa','FA')), tr('Venous Line', szF('venousLine', 'Venous Line'), ck('svc','SVC'), ck('ivc','IVC'), ck('ra','RA'), ck('fv','FV')),
       tr('SACP', szU('sacpLine', 'SACP'), ck('sacpRcca','RCCA'), ck('sacpLcca','LCCA')), tr('RCP', szF('rcpLine', 'RCP'), ck('rcpSvc','SVC')), tr('Venting', '', ck('ventingLA','LA'), ck('ventingLV','LV')),
       tr('IABP', '', ck('iabpPreOp','Pre-Op'), ck('iabpPostOp','Post-Op')), tr('ECMO', '', ck('ecmoPreOp','Pre-Op'), ck('ecmoPostOp','Post-Op'))));
   });
-  const bypass = section('Bypass Times', redraw => { const L = R.customBypassTimes; return [...BP.map(([k, n]) => el('div', {class:'tr bt'}, el('span', {class:'nm'}, n), ...timeCells(R[k], 'onTime', 'ON'), ...timeCells(R[k], 'offTime', 'OFF'), totalCell(R[k]))),
-    ...L.map((e, i) => el('div', {class:'tr bt cu'}, el('div', {class:'cn'}, TF({obj:e, key:'name', label:'Item'}), removeBtn(L, i, null, redraw)), ...timeCells(e, 'onTime', 'ON'), ...timeCells(e, 'offTime', 'OFF'), totalCell(e))),
+  const bypass = section('Bypass Times', redraw => { const L = R.customBypassTimes; return [...BP.map(([k, n]) => el('div', {class:'tr bt'}, el('span', {class:'nm'}, n), timeCells(R[k], 'onTime', 'ON'), timeCells(R[k], 'offTime', 'OFF'), totalCell(R[k]))),
+    ...L.map((e, i) => el('div', {class:'tr bt cu'}, el('div', {class:'cn'}, TF({obj:e, key:'name', label:'Item'}), removeBtn(L, i, null, redraw)), timeCells(e, 'onTime', 'ON'), timeCells(e, 'offTime', 'OFF'), totalCell(e))),
     addLink('Add Bypass Time', () => { L.push(newBT()); dirty(); redraw(); const n = bypass.querySelectorAll('.cn input'); n[n.length - 1].focus(); })]; });
   const cardio = section('Cardioplegic Solution', redraw => {
     const L = R.cardioplegicEntries, mk = () => newP({perfusion:''}), vol = k => g(k, '', {cls:'s', sfx:'ml', num:1, aria:k});
     const vols = {Plegisol:() => [el('span', {}, 'HK'), vol('cardioplegicPlegisolHK'), el('span', {}, 'LK'), vol('cardioplegicPlegisolLK')], HTK:() => [vol('cardioplegicHTK')], Blood:() => [vol('cardioplegicBlood')]}[R.cardioplegicType];
-    return [el('div', {class:'ty'}, el('b', {}, 'Type:'), ['Plegisol','HTK','Blood'].map(t => el('button', {type:'button', class:R.cardioplegicType === t ? 'on' : '', 'aria-pressed':String(R.cardioplegicType === t), onclick:() => { R.cardioplegicType = R.cardioplegicType === t ? '' : t; dirty(); redraw(); }}, R.cardioplegicType === t && ico('check'), t))),
-      vols && el('div', {class:'vol'}, vols()), el('hr'),
+    return [el('div', {class:'ty'}, el('b', {}, 'Type:'), ['Plegisol','HTK','Blood'].map(t => el('button', {type:'button', class:R.cardioplegicType === t ? 'on' : '', 'aria-pressed':String(R.cardioplegicType === t), onclick:() => { R.cardioplegicType = R.cardioplegicType === t ? '' : t; dirty(); redraw(); }}, t))),
+      vols && el('div', {class:'vol' + (R.cardioplegicType === 'Plegisol' ? '' : ' one')}, vols()), el('hr'),
       ...L.map((e, i) => perfRow('cx', SEL({obj:e, key:'perfusion', label:'Perfusion', opts:['','Antegrade','Retrograde']}), L, i, mk, redraw)), addLink('Add Cardioplegic', () => { L.push(mk()); dirty(); redraw(); })].filter(Boolean);
   });
   const cerebral = section('Cerebral Perfusion', redraw => { const L = R.cerebralPerfusionEntries, mk = () => newP({type:''});
     return [...L.map((e, i) => perfRow('cb', SEL({obj:e, key:'type', label:'Type', opts:['','SACP','RCP']}), L, i, mk, redraw)), addLink('Add Cerebral Perfusion', () => { L.push(mk()); dirty(); redraw(); })]; });
-  const visceral = section('Visceral Organ Perfusion', redraw => R.visceralOrgans.flatMap(o => [el('div', {class:'on'}, o.name),
+  const visceral = section('Visceral Organ Perfusion', redraw => R.visceralOrgans.flatMap(o => [el('div', {class:'on0'}, o.name),
     ...o.times.map((e, i) => perfRow('vo', null, o.times, i, newP, redraw)), addLink('Add ' + o.name, () => { o.times.push(newP()); dirty(); redraw(); })]));
   const prime = section('Prime', () => {
     const grid = (p, wb) => el('div', {class:'fi'}, [['LR','L-R','ml'],['NS','N/S','ml'],['Albumin','Albumin','ml'],['Mannitol','Mannitol 20%','ml'],['PackRBC','Pack RBC','unit'],wb && ['WholeBlood','Whole Blood','unit'],['HES','HES','ml']].filter(Boolean).flatMap(([k, n, u]) => {
@@ -1146,28 +1318,32 @@ function renderForm() {
     return [grid('prime', false), el('hr'), el('h4', {}, 'Fluid Intake'), grid('fi', true)];
   });
   const balance = section('Fluid Balance', () => [el('div', {class:'ub'}, el('span', {}, 'Urine Output'),
-    ...[['Pre CPB','urinePreCpb'],['During CPB','urineDuringCpb']].flatMap(([t, k]) => [el('b', {}, t), SEL({obj:R, key:k + 'Color', opts:['','Yellow','Red','Pink'], cls:'c', aria:t + ' 顏色'}), el('small', {}, 'Color'), g(k + 'Ml', '', {cls:'s m', num:1, aria:t + ' ml'}), el('small', {}, 'ml')])),
-    el('div', {class:'ub', style:'margin:0'}, el('span', {}, 'Ultra filtration'), Object.assign(g('ultraFiltration', '', {cls:'s', num:1, aria:'Ultra filtration'}), {style:'width:122px'}), el('small', {}, 'ml'))]);
+    ...[['Pre CPB','urinePreCpb'],['During CPB','urineDuringCpb']].flatMap(([t, k]) => [el('b', {}, t), SEL({obj:R, key:k + 'Color', opts:['','Yellow','Red','Pink'], cls:'s c', aria:t + ' 顏色'}), el('small', {}, 'Color'), g(k + 'Ml', '', {cls:'s m', num:1, aria:t + ' ml'}), el('small', {}, 'ml')])),
+    el('div', {class:'ub'}, el('span', {}, 'Ultra filtration'), g('ultraFiltration', '', {cls:'s uf', num:1, aria:'Ultra filtration'}), el('small', {}, 'ml'))]);
   const drug = section('Drug', redraw => { const L = R.antiDrugEntries;
-    return [...L.map((e, i) => el('div', {class:'tr dr'}, TF({obj:e, key:'drug', label:'Drug'}), ...timeCells(e, 'onTime', 'Time'), TF({obj:e, key:'dosage', label:'Dosage', num:1}), SEL({obj:e, key:'dosageUnit', opts:['g','U'], cls:'', aria:'劑量單位'}), removeBtn(L, i, newDrug, redraw))),
+    return [...L.map((e, i) => el('div', {class:'tr dr'}, TF({obj:e, key:'drug', label:'Drug'}), timeCells(e, 'onTime', 'Time'), TF({obj:e, key:'dosage', label:'Dosage', num:1}), SEL({obj:e, key:'dosageUnit', opts:['g','U'], cls:'', aria:'劑量單位'}), removeBtn(L, i, newDrug, redraw))),
       addLink('Add Drug', () => { L.push(newDrug()); dirty(); redraw(); })]; });
   const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
     const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k)}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); recalc(); } }}), 'Time');
-      return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), '/', c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
+      return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), el('span', {}, '/'), c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
     return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), warnLine(() => L.flatMap(gasWarnings)), el('div', {class:'gl'}, addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); }), gasPhotoBtn(redraw))]; });
   const comments = section('Comments', () => commentUI());
 
   const sg = el('div', {class:'sg'}), sign = () => sg.replaceChildren(TYPE_NAMES ? hint(g('signature', 'Signature'), 'technologists', false) : SEL({obj:R, key:'signature', label:'Signature', opts:['', ...presets.technologists]})); sign(); areas.Signature = {box:sg, draw:sign};
   const jump = el('button', {type:'button', class:'jump', onclick:() => drawState.live() ? drawState.stop(true) : jumpTo()});
-  $('form').replaceChildren(bar, el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(jump), sg, el('div', {class:'old0'}, el('button', {type:'button', class:'link', onclick:pastDialog}, ico('hist'), '以前的內容'))), jump);
+  $('form').replaceChildren(bar, el('div', {class:'lt', role:'heading', 'aria-level':'2'}, h2.textContent), el('div', {id:'body'}, patient, surgery, lines, bypass, cardio, cerebral, visceral, prime, balance, drug, gas, comments, drawUI(jump), sg, el('div', {class:'old0'}, el('button', {type:'button', class:'link', onclick:pastDialog}, ico('hist'), '以前的內容'))), jump);
 }
 /* 手機：表單很長，直接跳到某一段。收合的段落會打開 */
 async function jumpTo() {
   const L = [...$('body').children].map(x => [(x.querySelector('.sh') || x.querySelector('h4') || x.querySelector('label') || {}).textContent, x]).filter(x => x[0]), now = L.filter(([, x]) => x.getBoundingClientRect().top < 130).pop() || L[0];
-  const to = await modal(c => [el('h3', {}, '跳到'), el('div', {class:'jl'}, L.map(x => el('button', {type:'button', class:x === now ? 'on' : '', onclick:() => c(x[1])}, x[0]))), el('div', {class:'ac'}, btn('取消', () => c()))], 330);
-  if (!to) return; if (to.classList.contains('cl')) to.querySelector('.sh').click(); scrollBy({top:to.getBoundingClientRect().top - 64, behavior:'instant'});
+  const to = await modal((c, d) => { d.className = 'low'; const jl = el('div', {class:'jl'}, L.map(x => el('button', {type:'button', class:x === now ? 'on' : '', onclick:() => c(x[1])}, x[0]))); d.addEventListener('ready', () => { const b = jl.children[L.indexOf(now)]; jl.scrollTop = b.offsetTop - jl.offsetTop - (jl.clientHeight - b.offsetHeight) / 2; });
+    return [el('h3', {}, '跳到'), jl, el('div', {class:'ac'}, btn('取消', () => c()))]; }, 330);
+  if (!to) return; if (to.classList.contains('cl')) to.querySelector('.sh').click(); scrollBy({top:to.getBoundingClientRect().top - barH(), behavior:'instant'});
 }
-addEventListener('scroll', () => document.querySelectorAll('.bar').forEach(b => b.classList.toggle('sc', scrollY > 4)), {passive:true});
+/* 往下捲之後，上方列後面才模糊。標記掛在 body 上，表單重畫時（例如另一台填的資料進來）才不會不見 */
+addEventListener('scroll', () => document.body.classList.toggle('sc', scrollY > 4), {passive:true});
+/* 按鍵盤操作才畫外框。Safari 打開視窗時會自己選到第一顆按鈕，用手指按的時候不需要標出來 */
+for (const [t, on] of [['pointerdown', true], ['keydown', false]]) addEventListener(t, () => document.body.classList.toggle('tap', on), true);
 
 /* ---------- 拍照填入血氣資料（辨識程式在 ocr/，在本機執行，照片不上傳也不保存）---------- */
 const GP = [['hgb','Hgb'],['hct','Hct'],['pco2','PCO2'],['ph','pH'],['po2','PO2'],['svO2','SvO2'],['ca2','Ca2+'],['k','K'],['lac','Lac'],['na','Na'],['hco3','HCO3']];
@@ -1202,7 +1378,7 @@ function mergeGas(photos) {
 /* 點照片放大核對，可以直接在這裡改數字；S 是這一組的所有格子 */
 function gasZoom(S, i) {
   return modal((close, d) => {
-    d.style.maxWidth = '96vw'; const h = el('h3', {}), img = el('img', {}), mark = el('i', {}), pic = el('div', {class:'gz'}, img, mark), slot = el('div', {class:'gzi'});
+    const h = el('h3', {}), img = el('img', {}), mark = el('i', {}), pic = el('div', {class:'gz'}, img, mark), slot = el('div', {class:'gzi'});
     const prev = btn('上一格', () => go(i - 1)), nxt = btn('下一格', () => go(i + 1)), ok = btn('完成', () => close(), 'fill'); ok.autofocus = true; // 手機上才不會一打開就跳出鍵盤
     const go = n => { i = n; const {name, zoom, row, fields} = S[i]; h.textContent = name; img.src = zoom(); img.alt = '放大的照片：' + name; mark.hidden = !row; prev.disabled = !i; nxt.disabled = i === S.length - 1;
       slot.replaceChildren(...fields.map(([n, x]) => { const c = el('input', {type:x.type, inputMode:x.inputMode, value:x.value, disabled:x.disabled, 'aria-label':'放大核對 ' + n}), q = () => c.classList.toggle('q', x.classList.contains('q')); c.addEventListener('input', () => { x.value = c.value; x.dispatchEvent(new Event('input')); q(); }); c.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (i === S.length - 1) return ok.focus(); go(i + 1); const x = slot.querySelector('input:enabled'); if (x) { x.focus(); x.select(); } else nxt.focus(); }); q(); return el('label', {}, x.disabled ? n + '（選 Venous 才會填入）' : n, c); })); };
@@ -1212,8 +1388,8 @@ function gasZoom(S, i) {
 async function gasPhoto(files, redraw) {
   let open = true; const turn = gasPhoto.turn = (gasPhoto.turn || 0) + 1;
   const res = await modal((close, d) => {
-    d.style.maxWidth = '96vw'; d.keep = async () => !cards.length || confirmDlg('放棄拍照結果', '讀出來的數字還沒有填進表單，關掉後要重新拍照。', '放棄');
-    const box = el('div', {class:'gp'}), msg = el('div', {role:'status', style:'line-height:1.7'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
+    d.keep = async () => !cards.length || confirmDlg('放棄拍照結果', '讀出來的數字還沒有填進表單，關掉後要重新拍照。', '放棄');
+    const box = el('div', {class:'gp'}), msg = el('div', {class:'say', role:'status'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
     const card = p => {
       const dup = p.time && R.monitoringData.some(m => m.time === p.time), twin = p.time && all.some(q => q !== p && q.time === p.time), use = el('input', {type:'checkbox', checked:!dup, onchange:() => upd()}), tm = el('input', {type:'time', value:p.time, 'aria-label':'Time', oninput:() => upd()});
       const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()}), I = {};
@@ -1255,7 +1431,7 @@ function commentUI() {
   const ta = el('textarea', {placeholder:'Enter comments...', value:R.comment, 'aria-label':'Comments'}), th = el('div', {class:'th'});
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(62, ta.scrollHeight) + 'px'; };
   ta.addEventListener('input', () => { R.comment = ta.value; dirty(); fit(); }); setTimeout(fit);
-  redrawThumbs = () => th.replaceChildren(...R.commentImages.map((b, i) => el('figure', {}, el('img', {src:imgSrc(b), alt:'附圖 ' + (i + 1), onclick:() => modal(c => [el('img', {src:imgSrc(b), alt:'', style:'max-width:86vw;max-height:74vh;display:block;background:#fff'}), el('div', {class:'ac'}, btn('關閉', () => c()))])}),
+  redrawThumbs = () => th.replaceChildren(...R.commentImages.map((b, i) => el('figure', {}, el('img', {src:imgSrc(b), alt:'附圖 ' + (i + 1), onclick:() => modal(c => [el('img', {src:imgSrc(b), alt:'', class:'pv'}), el('div', {class:'ac'}, btn('關閉', () => c()))])}),
     ib('x', '刪除圖片', () => { const [old] = R.commentImages.splice(i, 1); dirty(); redrawThumbs(); snack('已刪除圖片', {action:'復原', fn:() => { R.commentImages.splice(i, 0, old); dirty(); redrawThumbs(); }}); })))); redrawThumbs();
   const file = el('input', {type:'file', accept:'image/*', multiple:true, hidden:true, onchange:async () => { for (const f of file.files) { try { addImage(await shrink(await createImageBitmap(f))); } catch { snack('無法讀取圖片：' + f.name, {kind:'e'}); } } file.value = ''; }});
   return el('div', {class:'cm'}, ta, th, ib('cam', '拍照', camera, 'c'), ib('img', '選擇圖片', () => file.click(), 'c'), file);
@@ -1267,7 +1443,7 @@ function shrink(src, max = 1800) {
 }
 async function camera() {
   if (!navigator.mediaDevices) return snack('無法開啟相機', {kind:'e'});
-  let stream, cams = [], n = 0; const v = el('video', {autoplay:true, muted:true, playsInline:true, style:'width:640px;max-width:80vw;background:#000;border-radius:8px;display:block'});
+  let stream, cams = [], n = 0; const v = el('video', {autoplay:true, muted:true, playsInline:true, class:'pv'});
   const stop = () => stream && stream.getTracks().forEach(t => t.stop());
   const start = async () => { stop(); stream = await navigator.mediaDevices.getUserMedia({video:cams.length ? {deviceId:{exact:cams[n].deviceId}} : {width:{ideal:1920}}}); v.srcObject = stream; };
   try { await start(); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { stop(); return snack(e.name === 'NotFoundError' ? '找不到相機裝置' : '無法開啟相機（請確認瀏覽器已允許使用相機）', {kind:'e'}); }
@@ -1292,7 +1468,7 @@ function drawUI(jump) {
   for (const t of ['pointerup','pointercancel']) cv.addEventListener(t, () => { cur = null; });
   new ResizeObserver(paint).observe(cv); new IntersectionObserver(e => { if (!e.at(-1).isIntersecting) arm(false); }).observe(cv);
   drawState = {unsaved:() => !saved, live, stop:say => { arm(false); if (say && !saved) snack('畫好的圖還沒有存進 Comments', {action:'存進去', fn:() => R && !saved && keepPic(), kind:'w'}); }};
-  return el('div', {}, el('h4', {style:'margin-top:4px'}, 'Drawing'), el('div', {class:'dt'}, cols, er, el('span', {style:'font-size:13px'}, 'Size:'), el('input', {type:'range', min:1, max:20, value:2, 'aria-label':'筆粗', oninput:e => { size = +e.target.value; }}), el('span', {style:'flex:1'}), bU, bC, bS), box);
+  return el('div', {}, el('h4', {class:'dh'}, 'Drawing'), el('div', {class:'dt'}, cols, er, el('div', {class:'sl'}, 'Size:', el('input', {type:'range', min:1, max:20, value:2, 'aria-label':'筆粗', oninput:e => { size = +e.target.value; }})), bU, bC, bS), box);
 }
 
 /* ---------- 以前的內容：查看與還原 ---------- */
@@ -1308,9 +1484,9 @@ async function pastDialog() {
   if (await flush() === false || !R) return;
   const id = recId, now = partLines(R), L = [];
   for (const x of await Past.list(id)) try { const rec = normalize(x.rec), then = partLines(rec), parts = PART.map(([p]) => [p, minus(then.get(p), now.get(p)), minus(now.get(p), then.get(p))]).filter(p => p[1].length || p[2].length); if (parts.length) L.push({rec, parts, dev:x.dev, name:whenText(x.at || x.to)}); } catch (e) { console.warn(e); }
-  const got = await modal(c => [el('h3', {}, '以前的內容'), el('div', {style:'font-size:14px;line-height:1.7'}, L.length ? '點一個時間，看當時填了什麼，再選要還原哪幾段。' : '還沒有可以還原的內容。修改這筆記錄時，會自動留下修改前的內容。'),
+  const got = await modal(c => [el('h3', {}, '以前的內容'), el('div', {class:'say'}, L.length ? '點一個時間，看當時填了什麼，再選要還原哪幾段。' : '還沒有可以還原的內容。修改這筆記錄時，會自動留下修改前的內容。'),
     el('div', {class:'ol'}, L.map(x => el('button', {type:'button', onclick:async () => { const p = await pastPick(x); if (p) c([x, p]); }}, el('b', {}, x.name), el('small', {}, `${x.dev && x.dev + '　'}和現在不同：${x.parts.map(p => p[0]).join('、')}`)))),
-    el('small', {style:'color:var(--mut)'}, '只存在這台裝置，保留 30 天。'), el('div', {class:'ac'}, btn('關閉', () => c()))], 520);
+    el('small', {class:'say'}, '只存在這台裝置，保留 30 天。'), el('div', {class:'ac'}, btn('關閉', () => c()))], 520);
   if (!got || !R || recId !== id) return;
   const [x, parts] = got, before = structuredClone(R), rec = structuredClone(R); let lost = 0;
   for (const k of Object.keys(x.rec)) if (k !== 'commentImages' && parts.includes(partOf(k))) rec[k] = structuredClone(x.rec[k]);
@@ -1320,8 +1496,8 @@ async function pastDialog() {
 }
 const pastPick = x => modal(c => {
   const pick = new Set(x.parts.length === 1 ? [x.parts[0][0]] : []), go = btn('還原勾選的部分', () => c([...pick]), 'fill'); go.disabled = !pick.size;
-  const say = L => { const n = L.filter(s => /^#\d+\.\w+$/.test(s)).length, t = L.filter(s => !/^#\d+\.\w+$/.test(s)); return [...t, ...(n ? [`附圖 ${n} 張`] : []), ...(L.length ? [] : ['（沒有）'])].map(s => el('div', {}, s)); };
-  return [el('h3', {}, x.name + ' 的內容'), el('div', {style:'font-size:14px;line-height:1.7'}, '勾選的段落會整段換成當時的內容，沒有勾的不動。下面只列出不同的地方。'),
+  const say = L => { const n = L.filter(s => /^#\d+\.\w+$/.test(s)).length, t = L.filter(s => !/^#\d+\.\w+$/.test(s)); return [...t, ...(n ? [`附圖 ${n} 張`] : []), ...(L.length ? [] : ['（沒有）'])].map(s => el('div', {}, s.split('　').flatMap((t, i) => [i ? '　' : '', el('span', {}, t)]))); };
+  return [el('h3', {}, x.name + ' 的內容'), el('div', {class:'say'}, '勾選的段落會整段換成當時的內容，沒有勾的不動。下面只列出不同的地方。'),
     el('div', {class:'od'}, x.parts.map(([p, was, is]) => el('label', {}, el('input', {type:'checkbox', checked:pick.has(p), onchange:e => { if (e.target.checked) pick.add(p); else pick.delete(p); go.disabled = !pick.size; }}), el('div', {}, el('b', {}, p), el('small', {}, '當時'), say(was), el('small', {}, '現在'), say(is))))),
     el('div', {class:'ac'}, btn('返回', () => c()), go)];
 }, 560);
@@ -1331,7 +1507,7 @@ function download(name, data, type) { const u = URL.createObjectURL(new Blob([da
 async function exportOne(kind) {
   await flush(); const w = timeWarnings(R), vw = valueWarnings(R), rows = [['病人姓名',R.name || '（未填）'],['病歷號',R.medicalRecordNo || '（未填）'],['手術日期',day(R.date)],['診斷',R.diagnosis || '（未填）'],['術式',R.procedures.join(', ') || '（未填）']];
   if (total(R.completeBypass)) rows.push(['完全體外循環時間', totalStr(R.completeBypass)]); if (total(R.aorticCrossClamping)) rows.push(['主動脈阻斷時間', totalStr(R.aorticCrossClamping)]);
-  const ok = await modal(c => [el('h3', {}, ico('pdf'), `匯出 ${kind} 確認`), el('div', {class:'kv'}, rows.flatMap(([a, b]) => [el('span', {}, a), el('div', {}, b)])),
+  const ok = await modal(c => [el('h3', {}, ico(kind === 'PDF' ? 'pdf' : 'code'), `匯出 ${kind} 確認`), el('div', {class:'kv'}, rows.flatMap(([a, b]) => [el('span', {}, a), el('div', {}, b)])),
     w.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '時間警告'), w.map(t => el('div', {}, '• ' + t))) : '', vw.length ? el('div', {class:'wn'}, el('b', {}, ico('warn'), '數值請確認'), vw.map(t => el('div', {}, '• ' + t))) : '', el('div', {class:'ac'}, btn('取消', () => c()), btn('確認匯出 ' + kind, () => c(true), 'fill'))], 450);
   if (!ok) return;
   if (kind === 'HTML') { download(fileBase(R) + '.html', reportHTML(R), 'text/html'); snack('已匯出 ' + fileBase(R) + '.html'); } else await printRecord(R);
@@ -1352,10 +1528,10 @@ async function backupCurrent() {
 async function chooseDir() { try { const h = await showDirectoryPicker({id:'cpbbackup', mode:'readwrite'}); await kvSet('backupDir', h); snack('備份資料夾：' + h.name); return h; } catch (e) { if (e.name !== 'AbortError') snack('無法使用該資料夾：' + e.message, {kind:'e'}); else snack('未選擇資料夾', {kind:'w'}); return null; } }
 async function backupDialog() {
   const h = canDir ? await kvGet('backupDir') : null, live = items.filter(x => !x.rec.deletedAt);
-  const act = await modal(c => [el('h3', {}, '備份'), el('div', {style:'font-size:15px;line-height:1.7'},
+  const act = await modal(c => [el('h3', {}, '備份'), el('div', {class:'say'},
       '記錄存在這台電腦的這個瀏覽器裡。清除瀏覽器資料或換電腦時記錄會不見，請設定備份資料夾，或定期下載備份。',
-      el('div', {style:'margin-top:10px;font-weight:600'}, !canDir ? '這個瀏覽器不支援備份資料夾，請改用 Chrome 或 Edge，或使用下載備份。' : h ? '備份資料夾：' + h.name : '尚未設定備份資料夾')),
-    el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('關閉', () => c()), btn('下載全部記錄（JSON）', () => c('all')), canDir && btn(h ? '更換備份資料夾' : '選擇備份資料夾', () => c('dir'), 'fill'))], 560);
+      el('p', {}, el('b', {}, !canDir ? '這個瀏覽器不支援備份資料夾，請改用 Chrome 或 Edge，或使用下載備份。' : h ? '備份資料夾：' + h.name : '尚未設定備份資料夾'))),
+    el('div', {class:'ac many'}, btn('關閉', () => c()), btn('下載全部記錄（JSON）', () => c('all')), canDir && btn(h ? '更換備份資料夾' : '選擇備份資料夾', () => c('dir'), 'fill'))], 560);
   if (act === 'all') { if (!live.length) return snack('尚無記錄'); const out = [];
     for (const x of live) { const rec = await fullRec(x.id); if (rec) out.push(new Blob([(out.length ? ',\n' : '[\n') + JSON.stringify([rec], null, 2).slice(2, -2)])); }
     download(`CPB_全部備份_${isoDay(new Date()).replace(/-/g, '')}.json`, [...out, '\n]'], 'application/json'); }
@@ -1378,7 +1554,7 @@ async function importFiles(files) {
 /* ---------- 清單頁 ---------- */
 const PAGE = 100, order = new Intl.Collator('zh-Hant'); // 清單先畫 100 筆，往下捲再加，記錄再多也不會變慢
 let items = [], broken = [], query = '', sortKey = 'date', sortDir = -1, range = null, multiSel = null, shown = PAGE, grow = null;
-const COLS = [['name','姓名',16.5],['medicalRecordNo','病歷號',11],['date','日期',12.5],['diagnosis','診斷',39],['surgeons','手術醫師',16]];
+const COLS = [['name','姓名'],['medicalRecordNo','病歷號'],['date','日期'],['diagnosis','診斷'],['surgeons','手術醫師']];
 const cell = (r, k) => k === 'date' ? day(r.date) : k === 'surgeons' ? r.surgeons.join(', ') : r[k];
 function filtered() {
   const q = query.trim().toLowerCase();
@@ -1395,29 +1571,29 @@ function drawHome() {
   const file = el('input', {type:'file', accept:'.json,application/json', multiple:true, hidden:true, onchange:() => importFiles([...file.files])});
   const q = el('input', {type:'text', placeholder:'搜尋病患姓名、病歷號、診斷...', value:query, 'aria-label':'搜尋', autocomplete:'off', oninput:() => { query = q.value; shown = PAGE; body(); }});
   const tb = el('tbody'), host = el('div'), fabs = el('div', {class:'fabs'});
-  const table = el('table', {class:'lst'}, el('colgroup', {}, COLS.map(c => el('col', {style:`width:${c[2]}%`})), el('col', {style:'width:5%'})), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } shown = PAGE; drawHome(); }}, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'), t)), el('th', {style:'cursor:default'}))), tb);
+  const table = el('table', {class:'lst'}, el('colgroup', {}, [...COLS, 0].map(() => el('col', {}))), el('thead', {}, el('tr', {}, COLS.map(([k, t]) => el('th', {class:sortKey === k ? 'on' : '', onclick:() => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'date' ? -1 : 1; } shown = PAGE; drawHome(); }}, t, sortKey === k && ico(sortDir < 0 ? 'arrD' : 'arrU'))), el('th', {style:'cursor:default'}))), tb);
   const body = () => {
     const L = filtered(), row = x => { const on = multiSel && multiSel.has(x.id), r = x.rec; const go = () => { if (multiSel) { on ? multiSel.delete(x.id) : multiSel.add(x.id); body(); } else openForm(x); };
       const pr = !multiSel && Cloud.pairOf(x); return [el('tr', {class:on ? 'sel' : '', tabIndex:0, onclick:go, onkeydown:e => { if (e.key === 'Enter' && e.target === e.currentTarget) go(); }}, COLS.map(([k], i) => el('td', {class:i ? '' : 'nm', title:cell(r, k)}, !i && (multiSel ? el('input', {type:'checkbox', checked:on, tabIndex:-1, style:'pointer-events:none'}) : ico('person')), cell(r, k) || (i ? '' : '未命名'))),
-        el('td', {style:'padding:0'}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))), pr && el('tr', {class:'cf'}, el('td', {colSpan:6}, el('button', {type:'button', onclick:() => Cloud.choose(...pr)}, ico('warn'), `有兩個版本（${x.dev || '未知裝置'}）— 點這裡選擇`)))].filter(Boolean); };
+        el('td', {}, !multiSel && ib('del', '刪除', e => { e.stopPropagation(); trashItems([x]); }, 'sm red'))), pr && el('tr', {class:'cf'}, el('td', {colSpan:6}, el('button', {type:'button', onclick:() => Cloud.choose(...pr)}, ico('warn'), `有兩個版本（${x.dev || '未知裝置'}）— 點這裡選擇`)))].filter(Boolean); };
     if (grow) grow.disconnect(); grow = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { grow.disconnect(); tb.append(...L.slice(shown, shown += PAGE).flatMap(row)); more(); } }, {rootMargin:'800px'});
     const more = () => { if (L.length > shown) grow.observe(tb.lastElementChild); };
     tb.replaceChildren(...L.slice(0, shown).flatMap(row)); more();
-    host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
+    host.className = 'lw' + (L.length ? ' box' : ''); fabs.classList.toggle('ms', !!multiSel); host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
     const n = multiSel ? multiSel.size : 0, chosen = () => items.filter(x => multiSel.has(x.id)), F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
-    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('r','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？` + (Cloud.linked ? '\n所有同步的裝置都會一起移走。\n\n只想清空這台裝置的話，請按清單上方的「已同步」→「停止同步」→「只清除這台裝置」。' : ''), '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n)]
-      : [F('','list','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
+    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('del','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？` + (Cloud.linked ? '\n所有同步的裝置都會一起移走。\n\n只想清空這台裝置的話，請按清單上方的「已同步」→「停止同步」→「只清除這台裝置」。' : ''), '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n)]
+      : [F('','sel','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
   };
   $('home').replaceChildren(
-    el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : ''), file),
+    el('div', {class:'hh'}, el('h1', {}, '臺中榮民總醫院', el('br'), '人工心肺機使用記錄系統'), el('span', {class:'cnt'}, `共 ${live} 筆記錄`), el('div', {class:'grp'}, ib('imp', '匯入 JSON', () => file.click()), ib('gear', '設定', openSettings), ib('cloud', '備份', backupDialog), ib('del', '垃圾桶', trashDialog, trash ? 'dot' : '')), file),
     el('div', {class:'sb'}, el('div', {class:'tf'}, ico('find'), q), el('button', {type:'button', class:'chip' + (range ? ' on' : ''), onclick:pickRange}, ico('cal'), range ? range.join(' ~ ') : '日期篩選'), range && ib('x', '清除篩選', () => { range = null; shown = PAGE; drawHome(); }, 'sm')),
     Cloud.bar(), newer ? el('button', {type:'button', class:'cb0 run', onclick:reload}, el('i'), el('span', {}, '有新版本，點這裡更新')) : '',
     broken.length ? el('button', {type:'button', class:'cb0 err', onclick:async () => { const L = []; for (const x of broken) L.push(await getRow(x.id)); download('CPB_損壞記錄.json', JSON.stringify(L.map(x => x && x.rec), null, 2), 'application/json'); }}, el('i'), el('span', {}, `有 ${broken.length} 筆記錄的內容損壞，無法顯示，點這裡下載原始內容`)) : '', host, fabs);
   body();
 }
 async function pickRange() {
-  const v = await modal((c, d) => { const a = el('input', {type:'date', value:range ? range[0] : ''}), b = el('input', {type:'date', value:range ? range[1] : ''}); const st = 'height:42px;border:1px solid #73777f;border-radius:5px;padding:0 10px;background:none';
-    a.style = b.style = st; return [el('h3', {}, '選擇日期範圍'), el('div', {style:'display:flex;align-items:center;gap:10px'}, a, '～', b), el('div', {class:'ac'}, btn('取消', () => c()), btn('確定', () => { let x = a.value || '0000-01-01', y = b.value || '9999-12-31'; if (!a.value && !b.value) return c('clear'); if (x > y) [x, y] = [y, x]; c([x, y]); }, 'fill'))]; });
+  const v = await modal((c, d) => { const a = el('input', {type:'date', value:range ? range[0] : ''}), b = el('input', {type:'date', value:range ? range[1] : ''});
+    return [el('h3', {}, '選擇日期範圍'), el('div', {class:'dd'}, el('label', {}, '開始', a), el('label', {}, '結束', b)), el('div', {class:'ac'}, btn('取消', () => c()), btn('確定', () => { let x = a.value || '0000-01-01', y = b.value || '9999-12-31'; if (!a.value && !b.value) return c('clear'); if (x > y) [x, y] = [y, x]; c([x, y]); }, 'fill'))]; }, 400);
   if (v) { range = v === 'clear' ? null : v; shown = PAGE; drawHome(); }
 }
 async function trashItems(list) {
@@ -1429,8 +1605,8 @@ async function trashDialog() {
   await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。` + also, '永久刪除全部')) { for (const x of t) await delRec(x.id); items = items.filter(x => !t.includes(x)); draw(); drawHome(); } }, 'text danger');
     const del = () => items.filter(x => x.rec.deletedAt);
     const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt)) / 864e5))} 天`)),
-      btn('復原', async () => { r.deletedAt = null; await setTrash(x.id, null); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。` + also, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {style:'text-align:center;padding:60px;color:#8a8d94'}, '垃圾桶是空的')])); };
-    draw(); return [el('h3', {style:'margin-bottom:4px'}, '垃圾桶'), el('div', {style:'font-size:13px;color:#8a8d94;margin-bottom:8px'}, '以下記錄將在 30 天後永久刪除' + (Cloud.linked ? '（所有同步的裝置都會一起刪除）' : '')), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
+      btn('復原', async () => { r.deletedAt = null; await setTrash(x.id, null); draw(); drawHome(); }), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。` + also, '永久刪除')) { await delRec(x.id); items = items.filter(y => y !== x); draw(); drawHome(); } }, 'text danger')); }) : [el('div', {class:'none'}, '垃圾桶是空的')])); };
+    draw(); return [el('h3', {}, '垃圾桶'), el('div', {class:'say'}, '以下記錄將在 30 天後永久刪除' + (Cloud.linked ? '（所有同步的裝置都會一起刪除）' : '')), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
 }
 async function batchHTML(list) {
   if (canDir) {
@@ -1669,19 +1845,19 @@ const Cloud = (() => {
   async function relogin() { try { await signIn(cfg.email); await kvSet('cloudTok', tok); await run(); } catch (e) { snack(e.message, {kind:'e', ms:7000}); } }
 
   /* --- 更換同步密碼 --- */
-  const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf', style:'background:none;margin-top:14px'}, i, el('label', {}, label)); };
+  const F = (label, type, value = '') => { const i = el('input', {type, placeholder:' ', value, autocomplete:'off', 'aria-label':label}); return el('div', {class:'tf'}, i, el('label', {}, label)); };
   /* work 回傳錯誤文字表示不通過；回傳空值表示完成 */
   const askPw = (title, intro, fields, ok, work, more) => modal((c, d) => {
     const go = btn(ok, submit, 'fill');
     async function submit() { if (go.disabled) return; go.disabled = true; alertIn('處理中…'); let m; try { m = await work(...fields.map(f => f.firstChild.value)); } catch (e) { console.error(e); m = e.message; } go.disabled = false; if (m) alertIn(m); else c(true); }
     d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } }); d.addEventListener('ready', () => fields[0].firstChild.focus());
-    return [el('h3', {}, title), el('div', {style:'font-size:14px;line-height:1.7'}, intro), ...fields, ...(more ? [more(c)] : []), el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
+    return [el('h3', {}, title), el('div', {class:'say'}, intro), ...fields, ...(more ? [more(c)] : []), el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
   }, 460);
   const checkPw = async (v, pw) => { const key = await derive(pw, unb64(v.salt), v.iter); try { await open(key, 'vault', unb64(v.check)); return key; } catch { return null; } };
   async function newVault(pw, extra) { const salt = crypto.getRandomValues(new Uint8Array(16)), key = await derive(pw, salt, ITER); return {key, vault:{v:1, id:uid(), salt:b64(salt), iter:ITER, check:b64(await seal(key, 'vault', 'ok')), ...extra}}; }
   const FORGOT = '忘記的話，請到還能同步的裝置，按「已同步」→「更換密碼」→「忘記目前的密碼？」重新設定。';
   const newPw = () => [F('新的同步密碼', 'password'), F('再輸入一次新密碼', 'password')], badNew = (b, b2) => b.length < 10 ? '新密碼至少要 10 個字' : b !== b2 ? '兩次輸入的新密碼不同' : '';
-  const about = () => ['換好後，其他裝置都要輸入新密碼才能繼續同步。', el('br'), '雲端檔案會全部用新密碼重新加密，完成前請不要關閉網頁。', el('b', {style:'display:block;margin-top:6px'}, '請記好新密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。')];
+  const about = () => ['換好後，其他裝置都要輸入新密碼才能繼續同步。', el('br'), '雲端檔案會全部用新密碼重新加密，完成前請不要關閉網頁。', el('p', {}, el('b', {}, '請記好新密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。'))];
   async function swapKey(pw) {
     const k = await newVault(pw, {rot:(cfg.vault.rot || 0) + 1});
     return navigator.locks.request('cpb-sync', async () => {
@@ -1692,7 +1868,7 @@ const Cloud = (() => {
   }
   /* 忘記密碼：這台還能同步，表示金鑰還在，不需要舊密碼。先重新登入 Google 確認是本人 */
   async function resetPw() {
-    if (!await modal(c => [el('h3', {}, '重設同步密碼'), el('div', {style:'line-height:1.7;font-size:15px'}, '這台裝置還能同步，所以不需要舊密碼，直接設一組新的就可以，記錄都不會變。', el('div', {style:'margin-top:8px'}, '請先重新登入 Google，確認是您本人：', el('br'), cfg.email)), el('div', {class:'er0', role:'alert'}),
+    if (!await modal(c => [el('h3', {}, '重設同步密碼'), el('div', {class:'say'}, '這台裝置還能同步，所以不需要舊密碼，直接設一組新的就可以，記錄都不會變。', el('p', {}, '請先重新登入 Google，確認是您本人：', el('br'), cfg.email)), el('div', {class:'er0', role:'alert'}),
       el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { alertIn(''); try { await signIn(cfg.email, 'select_account'); await kvSet('cloudTok', tok); c(true); } catch (e) { alertIn(e.message); } }, 'fill'))], 460)) return false;
     return askPw('設定新的同步密碼', about(), newPw(), '設定新密碼', async (b, b2) => badNew(b, b2) || (await checkPw(cfg.vault, b) ? '這組就是目前的密碼，可以直接在其他裝置使用，不必重設' : swapKey(b)));
   }
@@ -1700,7 +1876,7 @@ const Cloud = (() => {
     if (state === 'auth') await relogin(); else await run();
     if (state !== 'ok' || left) return snack('請先等狀態變成「已同步」，再更換密碼。', {kind:'w', ms:7000});
     let done = await askPw('更換同步密碼', about(), [F('目前的同步密碼', 'password'), ...newPw()], '更換密碼', async (a, b, b2) => badNew(b, b2) || (a === b ? '新密碼和目前的一樣' : !await checkPw(cfg.vault, a) ? '目前的同步密碼不正確' : swapKey(b)),
-      c => el('button', {type:'button', class:'link', style:'margin-top:8px', onclick:() => c('forgot')}, '忘記目前的密碼？'));
+      c => el('button', {type:'button', class:'link', onclick:() => c('forgot')}, '忘記目前的密碼？'));
     if (done === 'forgot') done = await resetPw();
     if (!done) return; await run();
     snack(state === 'ok' && !left ? '同步密碼已更換，請到其他裝置輸入新密碼' : '新密碼已生效，還有檔案沒換完，連上網路後會自動繼續', {ms:9000, kind:state === 'ok' && !left ? '' : 'w'});
@@ -1713,8 +1889,8 @@ const Cloud = (() => {
 
   /* --- 停止同步 --- */
   async function stop() {
-    const how = await modal(c => [el('h3', {}, '停止同步'), el('div', {style:'line-height:1.7;font-size:15px'}, '這台裝置不再同步。原本存在這台裝置上的記錄，要留著還是清除？', el('div', {style:'margin-top:8px'}, '不論選哪一個，雲端和其他裝置上的記錄都不受影響。')),
-      el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('取消', () => c()), btn('只清除這台裝置', () => c('clear'), 'text danger'), btn('留著', () => c('keep'), 'fill'))], 460);
+    const how = await modal(c => [el('h3', {}, '停止同步'), el('div', {class:'say'}, '這台裝置不再同步。原本存在這台裝置上的記錄，要留著還是清除？', el('p', {}, '不論選哪一個，雲端和其他裝置上的記錄都不受影響。')),
+      el('div', {class:'ac many'}, btn('取消', () => c()), btn('只清除這台裝置', () => c('clear'), 'text danger'), btn('留著', () => c('keep'), 'fill'))], 460);
     if (how === 'clear') return clearHere();
     if (how) { if (running) await running; cfg = tok = null; await kvSet('cloud', null); await kvSet('cloudTok', null); state = 'off'; left = 0; drawHome(); }
   }
@@ -1745,15 +1921,15 @@ const Cloud = (() => {
   async function dialog() {
     if (cfg) {
       const a = await modal(c => [el('h3', {}, '雲端同步'), el('div', {class:'kv'}, [['狀態', text()[1]], ['Google 帳號', cfg.email], ['這台裝置', cfg.devName]].flatMap(([k, v]) => [el('span', {}, k), el('div', {}, v)])),
-        el('div', {class:'ac', style:'flex-wrap:wrap'}, btn('停止同步', () => c('stop'), 'text danger'), btn('更換密碼', () => c('pw')), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
+        el('div', {class:'ac many'}, btn('停止同步', () => c('stop'), 'text danger'), btn('更換密碼', () => c('pw')), btn('關閉', () => c()), btn('立即同步', () => c('run'), 'fill'))], 460);
       if (a === 'run') return state === 'auth' ? relogin() : run();
       if (a === 'pw') return changePw();
       if (a === 'stop') return stop();
       return;
     }
     const n = [...(await rows()).values()].filter(x => !x.gone).length; loadGis().catch(() => {});
-    if (!await modal(c => [el('h3', {}, '設定雲端同步'), el('div', {style:'line-height:1.7;font-size:15px'}, '手機和電腦登入同一個 Google 帳號、輸入同一組同步密碼，就能看到同一份記錄。',
-      el('div', {class:'wn', style:'margin-top:12px'}, el('b', {}, ico('warn'), '開始前請確認'), el('div', {}, `• 這台裝置現有的 ${n} 筆記錄會加密後上傳。`), el('div', {}, '• 院方同意前，請只用測試資料，不要放真實病人記錄。'))),
+    if (!await modal(c => [el('h3', {}, '設定雲端同步'), el('div', {class:'say'}, '手機和電腦登入同一個 Google 帳號、輸入同一組同步密碼，就能看到同一份記錄。'),
+      el('div', {class:'wn'}, el('b', {}, ico('warn'), '開始前請確認'), el('div', {}, `• 這台裝置現有的 ${n} 筆記錄會加密後上傳。`), el('div', {}, '• 院方同意前，請只用測試資料，不要放真實病人記錄。')),
       el('div', {class:'ac'}, btn('取消', () => c()), btn('用 Google 帳號登入', async () => { try { await signIn(); c(true); } catch (e) { snack(e.message, {kind:'e', ms:7000}); alertIn(e.message); } }, 'fill')), el('div', {class:'er0', role:'alert'})], 480)) return;
     let L, vault; try { L = await list(); vault = L.vaults.length ? await readVault(L.vaults[0]) : null; } catch (e) { return snack(e.message, {kind:'e', ms:7000}); }
     const done = await modal((c, d) => {
@@ -1776,7 +1952,7 @@ const Cloud = (() => {
         } catch (e) { console.error(e); bad(e.message); }
       }
       d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go.disabled || submit(); } }); d.addEventListener('ready', () => p1.firstChild.focus());
-      return [el('h3', {}, vault ? '輸入同步密碼' : '建立同步密碼'), el('div', {style:'font-size:14px;line-height:1.7'}, '帳號：' + tok.email, el('br'), vault ? '這個帳號已經有同步資料，請輸入第一台裝置設定的同步密碼。' : '這個帳號還沒有同步資料。如果別台裝置已經設定過，請先取消，並確認登入的是同一個帳號。', !vault && el('b', {style:'display:block;margin-top:6px'}, '請記好這組密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。')),
+      return [el('h3', {}, vault ? '輸入同步密碼' : '建立同步密碼'), el('div', {class:'say'}, '帳號：' + tok.email, el('br'), vault ? '這個帳號已經有同步資料，請輸入第一台裝置設定的同步密碼。' : '這個帳號還沒有同步資料。如果別台裝置已經設定過，請先取消，並確認登入的是同一個帳號。', !vault && el('p', {}, el('b', {}, '請記好這組密碼。每一台裝置都不能同步時，忘記密碼就沒有人能解開雲端資料。'))),
         p1, p2, nm, el('div', {class:'er0', role:'alert'}), el('div', {class:'ac'}, btn('取消', () => c()), go)];
     }, 460);
     if (!done) { tok = null; return; }
@@ -1790,7 +1966,7 @@ const Cloud = (() => {
     const lines = r => plainText(r).split('\n').map(s => s.trim()).filter(Boolean), A = lines(o.rec), B = lines(c.rec);
     const when = x => x.at ? new Date(x.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '';
     const card = (x, mine, other, k, close) => { const diff = mine.filter(s => !other.includes(s)), im = x.pics; return el('div', {class:'vs'}, el('b', {}, x.dev || '未知裝置'), el('small', {}, when(x) + ' 修改'), el('div', {class:'df'}, diff.length ? diff.map(s => el('div', {}, s)) : '（沒有獨有的文字內容）', el('div', {}, `附圖 ${im} 張`)), btn('保留這個版本', () => close(k), 'fill')); };
-    const a = await modal(close => [el('h3', {}, '這筆記錄有兩個版本'), el('div', {style:'font-size:14px;margin-bottom:10px'}, `${o.rec.name || '未命名'}　${o.rec.medicalRecordNo}　${day(o.rec.date)}`, el('br'), '下面只列出兩邊不同的內容。沒選的版本會移到垃圾桶，30 天內可復原。'),
+    const a = await modal(close => [el('h3', {}, '這筆記錄有兩個版本'), el('div', {class:'say'}, `${o.rec.name || '未命名'}　${o.rec.medicalRecordNo}　${day(o.rec.date)}`, el('br'), '下面只列出兩邊不同的內容。沒選的版本會移到垃圾桶，30 天內可復原。'),
       el('div', {class:'v2'}, card(o, A, B, 'o', close), card(c, B, A, 'c', close)), el('div', {class:'ac'}, btn('稍後再選', () => close()), btn('兩份都保留', () => close('both')))], 720);
     if (!a) return;
     const at = localNow();
@@ -1818,11 +1994,11 @@ function openSettings() {
   const card = ([k, t]) => { const c = el('div', {class:'card'}); let from = null;
     const draw = () => { const q = el('input', {type:'text', placeholder:' ', autocomplete:'off'}), add = () => { const v = q.value.trim(); if (!v) return; if (work[k].includes(v)) return snack('清單中已有此項目', {kind:'w'}); work[k].push(v); draw(); c.querySelector('.ad input').focus(); }; q.addEventListener('keydown', e => e.key === 'Enter' && add());
       c.replaceChildren(el('header', {}, t, el('button', {type:'button', class:'link', onclick:async () => { if (await confirmDlg('恢復預設值', '確定要恢復為原始預設清單嗎？', '確定')) { work[k] = [...DEFAULTS[k]]; draw(); } }}, ico('hist'), '恢復預設')),
-        ...work[k].map((x, i) => { const h = el('span', {class:'hd', draggable:true, title:'拖曳排序', style:'flex:none'}, ico('drag')); const row = el('div', {class:'it'}, el('span', {}, x), ib('edit', '編輯', async () => { const v = await modal((cl, d) => { const n = el('input', {type:'text', placeholder:' ', value:x}); n.addEventListener('keydown', e => e.key === 'Enter' && n.value.trim() && cl(n.value.trim())); return [el('h3', {}, '編輯項目'), el('div', {class:'tf', style:'background:none'}, n), el('div', {class:'ac'}, btn('取消', () => cl()), btn('確定', () => n.value.trim() && cl(n.value.trim()), 'fill'))]; }, 480); if (v) { work[k][i] = v; draw(); } }, 'sm'), ib('minus', '刪除', () => { work[k].splice(i, 1); draw(); }, 'sm red'), h);
+        ...work[k].map((x, i) => { const h = el('span', {class:'hd', draggable:true, title:'拖曳排序'}, ico('drag')); const row = el('div', {class:'it'}, el('span', {}, x), ib('edit', '編輯', async () => { const v = await modal((cl, d) => { const n = el('input', {type:'text', placeholder:' ', value:x}); n.addEventListener('keydown', e => e.key === 'Enter' && n.value.trim() && cl(n.value.trim())); return [el('h3', {}, '編輯項目'), el('div', {class:'tf'}, n), el('div', {class:'ac'}, btn('取消', () => cl()), btn('確定', () => n.value.trim() && cl(n.value.trim()), 'fill'))]; }, 480); if (v) { work[k][i] = v; draw(); } }, 'sm'), ib('minus', '刪除', () => { work[k].splice(i, 1); draw(); }, 'sm red'), h);
           h.addEventListener('dragstart', e => { from = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x); }); row.addEventListener('dragover', e => { if (from !== null) { e.preventDefault(); row.classList.add('ov'); } }); row.addEventListener('dragleave', () => row.classList.remove('ov')); row.addEventListener('drop', e => { e.preventDefault(); if (from === null) return; const [m] = work[k].splice(from, 1); work[k].splice(from < i ? i - 1 : i, 0, m); from = null; draw(); }); h.addEventListener('dragend', () => { from = null; }); return row; }),
-        el('div', {class:'ad'}, el('div', {class:'tf', style:'background:none'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
+        el('div', {class:'ad'}, el('div', {class:'tf'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
     draw(); return c; };
-  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定 — 預設清單'), ib('save', '儲存', save)), ...G.map(card), el('div', {style:'padding:0 12px 24px'}, el('button', {type:'button', class:'btn text', style:'width:100%;justify-content:center;border:1px solid #73777f', onclick:save}, ico('check'), '儲存並返回'), el('small', {class:'ver'}, '版本 ' + VERSION)));
+  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定 — 預設清單'), ib('save', '儲存', save)), ...G.map(card), el('div', {class:'end'}, btn('儲存並返回', save, 'fill', 'check'), el('small', {class:'ver'}, '版本 ' + VERSION)));
   show('settings');
 }
 
