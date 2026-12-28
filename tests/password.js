@@ -12,7 +12,7 @@ run(async () => {
   await setList(A, 'surgeons', ['醫師乙']); await setList(B, 'oxygenators', y.o.slice(1)); [x, y] = await two(); ok('刪除會同步，不影響另一份名單', JSON.stringify(x) === JSON.stringify(y) && x.s.join() === '醫師乙' && x.o.length === 4, [x, y]);
   await gear(B); await setList(A, 'surgeons', ['醫師乙','醫師丙']); await sync(A); await sync(B); await type(B, '醫師丁'); [x] = await two(); ok('設定頁開著時同步，不會互相蓋掉', ['醫師乙','醫師丙','醫師丁'].every(n => x.s.includes(n)), x.s);
   drive.log = []; await sync(A); await sync(B); ok('沒有變動時不重傳', !drive.log.some(h => /PATCH|POST/.test(h)), drive.log);
-  await gear(A); ok('設定頁最下方有版本代號', /^版本 \w{5,6}$/.test(await A.textContent('#settings .ver')), await A.textContent('#settings .ver')); await A.click('#settings button[title="返回"]');
+  await gear(A); ok('設定頁最下方有版本代號和製作者', /^版本 \w{5,6} · Made by ChungHJ$/.test(await A.textContent('#settings .ver')), await A.textContent('#settings .ver')); await A.click('#settings button[title="返回"]');
 
   // 更換密碼：另一台還有沒上傳的修改
   for (let i = 0; i < 6; i++) await add(A, 'm' + i, '多' + i); await sync(A); await sync(B); await edit(B, 'm0', {ward:'B離線改'}); const before = new Map(drive.recs().map(f => [f.id, f.body]));

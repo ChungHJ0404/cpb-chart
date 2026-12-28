@@ -2101,7 +2101,7 @@ function openSettings() {
         el('div', {class:'ad'}, el('div', {class:'tf'}, q, el('label', {}, '新增項目...')), btn('新增', add, 'fill', 'add'))); };
     draw(); return c; };
   const look = [['', '跟隨裝置'], ['light', '淺色'], ['dark', '深色']].map(([v, t]) => el('button', {type:'button', onclick:() => { Look.set(v); lit(); }}, t)), lit = () => look.forEach((b, i) => { const on = Look.pick === ['', 'light', 'dark'][i]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); lit();
-  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定'), ib('save', '儲存', save)), el('div', {class:'card'}, el('div', {class:'ty lk'}, el('b', {}, '外觀'), look)), ...G.map(card), el('div', {class:'end'}, btn('儲存並返回', save, 'fill', 'check'), el('small', {class:'ver'}, '版本 ' + VERSION)));
+  $('settings').replaceChildren(el('div', {class:'bar'}, ib('back', '返回', leave), el('h2', {}, '設定'), ib('save', '儲存', save)), el('div', {class:'card'}, el('div', {class:'ty lk'}, el('b', {}, '外觀'), look)), ...G.map(card), el('div', {class:'end'}, btn('儲存並返回', save, 'fill', 'check'), el('small', {class:'ver'}, '版本 ' + VERSION + ' · Made by ChungHJ')));
   show('settings');
 }
 
