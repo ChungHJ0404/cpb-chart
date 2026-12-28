@@ -12,7 +12,7 @@ run(async () => {
   // 上一頁只關掉最上面那一層
   await open(p, '測試一'); await p.fill('[aria-label="Diagnosis"]', '還沒按儲存'); ok('在表單按上一頁：回到清單，填的內容有存到', await back() === 'home0' && await p.evaluate(async () => (await fullRec('r1')).diagnosis) === '還沒按儲存', await at());
   await open(p, '測試一'); await p.locator('.bt [aria-label="ON"]').first().click(); await p.waitForSelector('.tm'); ok('時間視窗開著時按上一頁：只關掉視窗', await there('form1') && await back() === 'form0', await at());
-  for (let i = 0; i < 12; i++) { await p.locator('.bt [aria-label="ON"]').first().click(); await p.locator('dialog >> text=Cancel').click(); } ok('開開關關很多次，層數不會累積', await there('form0') && await p.evaluate(() => history.state.d) === 1, await at());
+  for (let i = 0; i < 12; i++) { await p.locator('.bt [aria-label="ON"]').first().click(); await p.locator('dialog[open] >> text=Cancel').click(); } ok('開開關關很多次，層數不會累積', await there('form0') && await p.evaluate(() => history.state.d) === 1, await at());
   await p.click('#form button[title="返回"]'); ok('用「返回」鈕關閉後也不會多出來', await there('home0') && await p.evaluate(() => !(history.state || {}).d)); await p.goForward().catch(() => {}); await p.waitForTimeout(300); ok('按下一頁不會壞掉', await there('home0'), await at());
   await p.click('#home button[title="設定"]'); await p.locator('#settings .ad input').first().fill('新項目'); await p.locator('#settings .ad .btn').first().click(); ok('設定頁有沒存的修改：按上一頁會先問', await back() === 'settings1'); await p.click('dialog >> text=取消'); ok('按取消就留在設定頁', await there('settings0')); await back(); await p.click('text=放棄修改'); ok('放棄就回到清單', await there('home0'), await at());
 

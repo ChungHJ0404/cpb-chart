@@ -8,7 +8,7 @@ const png = i => ({name:i + '.png', mimeType:'image/png', buffer:Buffer.from('iV
 run(async () => {
   const site = await serve({'/ocr/gas.js':FAKE}), b = await chromium.launch(), form = async phone => { const p = await device(b, site, {phone}); await p.click('text=新記錄'); await p.waitForFunction(() => !!R); return p; };
   const shoot = async (p, L) => { await p.evaluate(L => { window.NEXT = L; }, L); await p.setInputFiles('[aria-label="血氣照片"]', L.map((_, i) => png(i))); await p.waitForFunction(() => /請逐一|找不到|無法辨識：/.test((document.querySelector('dialog') || {}).textContent)); };
-  const times = p => p.evaluate(() => R.monitoringData.map(m => m.time).join()), fill = async p => { await p.click('text=已核對，填入'); await p.waitForSelector('dialog', {state:'detached'}); }, cancel = p => p.locator('dialog >> text=取消').click(), cards = p => p.locator('.gc').count();
+  const times = p => p.evaluate(() => R.monitoringData.map(m => m.time).join()), fill = async p => { await p.click('text=已核對，填入'); await p.waitForSelector('dialog', {state:'detached'}); }, cancel = async p => { await p.click('dialog >> text=取消'); await p.waitForSelector('dialog', {state:'detached'}); }, cards = p => p.locator('.gc').count();
 
   let p = await form(true); ok('可以一次選多張', await p.locator('[aria-label="血氣照片"]').evaluate(e => e.multiple));
   await shoot(p, [[{time:'22:40', v:V}, {time:'00:20', v:V2}, {time:'01:10', v:V3}]]); await fill(p); ok('跨午夜順序', await times(p) === '22:40,00:20,01:10', await times(p));
