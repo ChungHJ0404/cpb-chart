@@ -4,7 +4,7 @@ run(async () => {
   const site = await serve(), drive = new Drive(), b = await chromium.launch(), A = await device(b, site, {drive}), B = await device(b, site, {drive, phone:true});
   await add(A, 'r1', '甲'); await join(A, 'password-one', true); await join(B, 'password-one');
   const lists = p => p.evaluate(async () => { const x = await kvGet('presets') || DEFAULTS; return {s:x.surgeons, o:x.oxygenators}; }), setList = (p, k, v) => p.evaluate(async ([k, v]) => { presets = {...presets, [k]:v}; await kvSet('presets', presets); Cloud.kick(); }, [k, v]);
-  const first = p => p.locator('#settings .card').first(), type = async (p, name) => { await first(p).locator('.ad input').fill(name); await first(p).locator('.ad .btn').click(); await p.locator('#settings .bar button[title="儲存"]').click(); await p.waitForSelector('#home:not([hidden])'); }, gear = p => p.click('#home button[title="設定"]');
+  const first = p => p.locator('#settings .card:has(.ad)').first(), type = async (p, name) => { await first(p).locator('.ad input').fill(name); await first(p).locator('.ad .btn').click(); await p.locator('#settings .bar button[title="儲存"]').click(); await p.waitForSelector('#home:not([hidden])'); }, gear = p => p.click('#home button[title="設定"]');
   const two = async () => { await sync(A); await sync(B); await sync(A); await sync(B); return [await lists(A), await lists(B)]; };
 
   await gear(A); await type(A, '醫師甲'); await gear(B); await type(B, '醫師乙'); let [x, y] = await two();
