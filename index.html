@@ -279,7 +279,7 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
 
 /* ---------- 手機：直式，一列一項 ---------- */
 @media (max-width:640px){
-  #home{padding-bottom:120px}
+  #home{padding-bottom:120px}#home:has(.fabs.ms){padding-bottom:182px} /* 多選時按鈕有兩排，最後一筆才不會被蓋住 */
   .hh{flex-wrap:wrap;gap:0;padding:7px 16px 0}.hh .grp{margin-left:auto}.grp .ib{padding:0 9px}
   .hh h1{order:1;flex:0 0 100%;margin:8px 4px 0;font-size:min(30px,calc((100vw - 40px)/11.1))}.hh .cnt{order:2;margin-left:4px;line-height:30px}
   #home .cb0{order:1;position:relative;margin:4px 20px 0;font-size:15px}#home #cloudbar:not(.warn,.err){align-self:flex-end;height:30px;margin-top:-30px;padding:0}#home .cb0::after{content:"";position:absolute;inset:-8px -10px}

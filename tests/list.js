@@ -30,6 +30,10 @@ run(async () => {
   const B = await device(b, site, {drive, phone:true}); await watch(B); const t0 = Date.now(); await join(B, 'correct-horse-1'); seen = await B.evaluate(() => said.join('|')); ok(`新裝置下載 61 筆（${((Date.now() - t0) / 1000).toFixed(1)} 秒）並說明還剩幾筆`, /下載中，還剩 61 筆/.test(seen) && (await all(B)).length === 61, seen.slice(0, 200)); ok('最多同時下載 6 筆', drive.peak.down === 6, drive.peak);
   ok('下載的內容和原本相同', await A.evaluate(async () => { let h = ''; await eachRow(x => { h += hash(strip(x.rec)); }); return hash(h); }) === await B.evaluate(async () => { let h = ''; await eachRow(x => { h += hash(strip(x.rec)); }); return hash(h); })); drive.lat = 0;
 
+  // 手機捲到最底：最後一筆在按鈕上方（多選時按鈕有兩排；下方有訊息時按鈕會暫時往上移，先收起訊息再量）
+  const room = p => p.evaluate(async () => { $('snk').hidden = true; for (let i = 0; i < 5; i++) { scrollTo(0, 1e7); await new Promise(r => setTimeout(r, 80)); } return Math.round(Math.min(...[...document.querySelectorAll('.fabs button')].map(e => e.getBoundingClientRect().top)) - [...document.querySelectorAll('.lst tbody tr')].pop().getBoundingClientRect().bottom); });
+  const r1 = await room(B); await B.click('text=多選'); const r2 = await room(B); await B.click('.fabs button >> nth=0'); ok('手機捲到底，最後一筆不會被按鈕蓋住，多選時也是', r1 > 8 && r2 > 8, [r1, r2]);
+
   // Google 忙線、伺服器錯誤：自動再試
   drive.limit = 2; await add(A, 'busy', '忙線'); await once(A); ok('傳太快被 Google 擋下會自動再試', !!drive.file('busy.cpb') && /已同步/.test(await A.textContent('#cloudbar')), await A.textContent('#cloudbar')); drive.down = 1; await once(B); ok('Google 暫時沒有回應會自動再試', (await all(B)).some(x => x.id === 'busy') && /已同步/.test(await B.textContent('#cloudbar')), await B.textContent('#cloudbar'));
 
