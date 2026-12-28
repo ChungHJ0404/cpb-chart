@@ -1118,7 +1118,10 @@ function settle() {
     if (moving) return;
     const n = layers(), fresh = Date.now() - touched < 4000, to = fresh ? Math.min(n, firm) : n;
     if (deep > to) { moving = setTimeout(() => { moving = null; deep = firm = layers(); history.replaceState(spotNow(deep), ''); }, 1500); return history.go(to - deep); }
-    try { while (deep < n) { history.pushState(spotNow(deep + 1), ''); deep++; if (fresh) firm = deep; } } catch (e) { console.warn(e); } // iPhone 限制 30 秒內最多 100 次
+    try {
+      while (deep < n) { history.pushState(spotNow(deep + 1), ''); deep++; if (fresh) firm = deep; }
+      if (((history.state || {}).id || '') !== spotNow(deep).id) history.replaceState(spotNow(deep), ''); // 退回來的這一層可能還記著前一筆：改成現在開著的，重新載入才會回到對的記錄
+    } catch (e) { console.warn(e); } // iPhone 限制 30 秒內最多 100 次
   }, deep > layers() ? 250 : 0); // 關閉後隔一下才退回：剛按的匯出、列印先開始；馬上又打開下一個對話框時也不必來回
 }
 for (const t of ['pointerdown', 'click', 'keydown']) addEventListener(t, () => { touched = Date.now(); if (firm < deep) settle(); }, true);
@@ -2107,7 +2110,7 @@ function openSettings() {
 
 /* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
    RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
-const RELEASE = '1.0.0';
+const RELEASE = '1.0.1';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {

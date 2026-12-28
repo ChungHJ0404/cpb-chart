@@ -23,7 +23,8 @@ run(async () => {
 
   // 有還沒存的圖：先問
   await p.evaluate(id => openForm({id}), id); await p.waitForSelector('.dup'); await p.locator('canvas.dw').scrollIntoViewIfNeeded(); await p.click('.dgo'); const c = await p.locator('canvas.dw').boundingBox(); await p.touchscreen.tap(c.x + 60, c.y + 60); await p.evaluate(() => scrollTo(0, 0)); await p.click('.dup .link'); await p.waitForSelector('dialog');
-  ok('有還沒存的圖：先問，按取消就留在這一筆', /繪圖尚未儲存/.test(await p.textContent('dialog')) && (await p.click('dialog >> text=取消'), await p.waitForTimeout(300), await p.evaluate(id => recId === id && drawState.unsaved(), id))); await p.evaluate(() => { drawState.unsaved = () => false; }); await close(p); await p.evaluate(id => mutRec(id, () => null).then(renderHome), id);
+  ok('有還沒存的圖：先問，按取消就留在這一筆', /繪圖尚未儲存/.test(await p.textContent('dialog')) && (await p.click('dialog >> text=取消'), await p.waitForTimeout(300), await p.evaluate(id => recId === id && drawState.unsaved(), id)));
+  await p.click('.dup .link'); await p.click('text=放棄繪圖'); await p.waitForFunction(() => R && recId === 'a1'); await p.waitForTimeout(700); await p.reload(); await p.waitForFunction(() => typeof R !== 'undefined' && db && (R || document.querySelector('#home h1'))); ok('放棄後打開原本那一筆，之後重新載入也還是這一筆', await p.evaluate(() => R && recId) === 'a1', await p.evaluate(() => [R && recId, history.state])); await close(p); await p.evaluate(id => mutRec(id, () => null).then(renderHome), id);
 
   // 不算重複的：垃圾桶、同一筆的兩個版本
   await add(p, 'b1', '測試甲', {medicalRecordNo:'T0101', deletedAt:'2026-01-03T00:00:00.000'}); await open(p, '測試甲'); await close(p); await p.evaluate(() => openForm({id:'a1'})); ok('垃圾桶裡的不算', await quiet(p) === 0); await close(p); await p.evaluate(() => mutRec('b1', () => null));

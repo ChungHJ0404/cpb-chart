@@ -5,8 +5,8 @@ const png = {name:'a.png', mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgo
 run(async () => {
   const site = await serve({'/ocr/gas.js':FAKE, '/other.html':'<title>other</title>'}), b = await chromium.launch(), p0 = await device(b, site, {phone:true}); await add(p0, 'r1', '測試一'); await add(p0, 'r2', '測試二', {ward:'2'});
   const p = await p0.context().newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok('網頁程式沒有錯誤', false, e.message)); await p.goto(site.url + 'other.html'); await p.goto(site.url); await p.waitForSelector('tr:has-text("測試一")'); await p0.close();
-  /* 現在在哪一頁、開著幾個對話框；瀏覽記錄的層數要和畫面一致 */
-  const at = () => p.evaluate(async () => { for (let i = 0; i < 40 && (moving || deep !== layers()); i++) await new Promise(r => setTimeout(r, 50)); return ['home','form','settings'].find(x => !$(x).hidden) + document.querySelectorAll('dialog[open]').length + (deep === layers() ? '' : '（層數不對）'); });
+  /* 現在在哪一頁、開著幾個對話框；瀏覽記錄的層數、記的是哪一筆（重新載入時會打開它），都要和畫面一致 */
+  const at = () => p.evaluate(async () => { const same = () => ((history.state || {}).id || '') === (R ? recId : ''); for (let i = 0; i < 40 && (moving || deep !== layers() || !same()); i++) await new Promise(r => setTimeout(r, 50)); return ['home','form','settings'].find(x => !$(x).hidden) + document.querySelectorAll('dialog[open]').length + (deep === layers() ? '' : '（層數不對）') + (same() ? '' : '（記的不是這一筆）'); });
   const back = async () => { await p.waitForTimeout(80); await p.goBack(); await p.waitForTimeout(200); return at(); }, there = async n => { const x = await at(); return x === n; };
 
   // 上一頁只關掉最上面那一層
@@ -31,6 +31,10 @@ run(async () => {
   await p.evaluate(() => { const x = [...document.querySelectorAll('.sh')].find(x => x.textContent.includes('Drug')); scrollBy(0, x.getBoundingClientRect().top - 200); }); await p.locator('.dr [aria-label="Drug"]').first().fill('Heparin'); const y = await top('Drug'); await reload();
   ok('重新載入後回到同一筆、同一個位置', await there('form0') && await p.evaluate(() => recId) === 'r1' && Math.abs(await top('Drug') - y) < 8 && await p.locator('.dr [aria-label="Drug"]').first().inputValue() === 'Heparin', [await at(), y, await top('Drug')]);
   await p.locator('.bt [aria-label="ON"]').first().click(); await reload(); ok('視窗開著時重新載入：回到表單，層數正確', await there('form0') && await p.evaluate(() => history.state.d) === 1, await at()); ok('之後按上一頁回到清單', await back() === 'home0'); await reload(); ok('在清單重新載入：還是清單', await there('home0'));
+  /* 剛關掉視窗就換到別的地方：瀏覽器還來不及退回上一層 */
+  const quick = async next => { await open(p, '測試一'); await p.locator('.bt [aria-label="ON"]').first().click(); await p.waitForSelector('.tm'); await there('form1'); await p.evaluate(async next => { document.querySelector('dialog[open]').close(); await closeForm(); if (next === 'settings') openSettings(); else await openForm({id:next}); }, next); };
+  await quick('r2'); ok('剛關掉視窗就換到另一筆：記的是現在這一筆', await there('form0'), await at()); await reload(); ok('重新載入後回到現在這一筆，不是前一筆', await there('form0') && await p.evaluate(() => recId) === 'r2', await at()); await back();
+  await quick('settings'); ok('剛關掉視窗就返回清單、打開設定：層數正確', await there('settings0'), await at()); await reload(); ok('重新載入後回到清單，不會打開前一筆', await there('home0'), await at());
   await open(p, '測試二'); const q = await tab(p.context(), site); ok('另外開一次網站是從清單開始', await q.isVisible('#home')); await q.click('tr:has-text("測試二") button[title="刪除"]'); await q.waitForSelector('#snk button'); await q.close(); await reload(); ok('那筆已經刪除時，回到清單', await there('home0') && await p.isVisible('tr:has-text("測試一")'), await at());
   await p.click('#home button[title="設定"]'); await reload(); ok('在設定頁重新載入：回到清單', await there('home0'), await at()); ok('在清單按上一頁：照常離開網站', (await p.goBack(), p.url().endsWith('other.html'))); await p.goto(site.url); await p.waitForSelector('tr:has-text("測試一")');
 
