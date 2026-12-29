@@ -21,6 +21,7 @@ async function serve(files = {}) {
   const s = {root:ROOT, files, hits:[]}, type = f => /\.js$/.test(f) ? 'text/javascript' : /\.html$/.test(f) ? 'text/html' : 'application/octet-stream';
   const h = http.createServer((q, r) => {
     let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html'; s.hits.push(u);
+    if (u === '/half') { r.writeHead(200, {'content-length':50000}); r.write(Buffer.alloc(9000, 65)); return setTimeout(() => r.socket.destroy(), 100); } // 回應傳到一半就斷線
     const own = s.files[u], f = u === '/index.html' && s.root === ROOT ? PAGE : path.join(s.root, u); r.setHeader('content-type', type(u));
     if (own != null) return r.end(own); if (/\.\./.test(u) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } fs.createReadStream(f).pipe(r);
   });
@@ -33,7 +34,7 @@ class Drive {
   files = new Map(); tokens = new Set(); sess = new Map(); seq = 0; lat = 0; full = false; lose = 0; limit = 0; down = 0; log = []; busy = {up:0, down:0}; peak = {up:0, down:0}; big = 0;
   recs() { return [...this.files.values()].filter(f => f.ap.kind === 'rec'); }
   file(name) { return [...this.files.values()].find(f => f.name === name); }
-  meta(f) { return {id:f.id, name:f.name, md5Checksum:f.body ? crypto.createHash('md5').update(f.body).digest('hex') : undefined, createdTime:f.ct, appProperties:f.ap, trashed:false}; }
+  meta(f) { return {id:f.id, name:f.name, md5Checksum:f.body ? crypto.createHash('md5').update(f.body).digest('hex') : undefined, createdTime:f.ct, appProperties:f.ap, size:f.body ? String(f.body.length) : undefined, trashed:false}; }
   async handle(route) {
     const q = route.request(), u = new URL(q.url()), m = q.method(), open = {'Access-Control-Allow-Origin':'*', 'Access-Control-Expose-Headers':'Location'};
     const send = (o, status = 200, headers = {}) => route.fulfill({status, contentType:'application/json', headers:{...open, ...headers}, body:JSON.stringify(o)});

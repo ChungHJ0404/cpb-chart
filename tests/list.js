@@ -1,4 +1,4 @@
-// 清單：大量記錄、附照片、損壞的記錄、匯入匯出、第一次同步的速度與進度、空間已滿
+// 清單：大量記錄、附照片、損壞的記錄、匯入匯出、備份資料夾、第一次同步的速度與進度、空間已滿
 const {chromium, fs, ok, run, serve, Drive, device, join, synced, once, sync, add, all, open, close} = require('./lib');
 run(async () => {
   const site = await serve(), drive = new Drive(), b = await chromium.launch(), A = await device(b, site, {drive});
@@ -46,5 +46,21 @@ run(async () => {
   ok('內容型別不對的記錄補成空白，清單照常顯示', await count(A) > 60 && await A.isVisible('tr:has-text("壞一")'), await A.textContent('#home')); await A.click('tr:has-text("壞一")'); await A.waitForSelector('#form .sec'); await close(A);
   await A.evaluate(() => { const n = normalize; window.keep = n; const bad = structuredClone; normalize = r => { if (r && r.name === '壞一') throw new Error('壞掉'); return n(r); }; cache = null; return renderHome(); }); ok('真的讀不出來的只略過那一筆，並可下載原始內容', await A.isVisible('text=/有 1 筆記錄的內容損壞/') && await count(A) > 60);
   ok('下載到的是原始內容', /壞一/.test(await save(() => A.click('text=/內容損壞/')))); await once(A); ok('同步略過損壞的，其他照常', !drive.file('z1.cpb') && !!drive.file('z3.cpb'), await A.textContent('#cloudbar'));
+
+  // 匯入時空間不夠：說清楚匯入了幾筆，再匯入一次就補齊；不是檔案的問題就不說格式錯誤
+  const C = await device(b, site), six = Array.from({length:6}, (_, i) => ({name:'匯入' + i, medicalRecordNo:'T' + i, date:`2026-01-0${i + 1}T00:00:00.000`})), load = async t => { await C.evaluate(() => { $('snk').hidden = true; $('snk').textContent = ''; }); await C.locator('#home input[type=file]').setInputFiles({name:'a.json', mimeType:'application/json', buffer:Buffer.from(t)}); await C.waitForFunction(() => !$('snk').hidden && $('snk').textContent); return C.textContent('#snk'); };
+  await C.evaluate(() => { const put = IDBObjectStore.prototype.put; let n = 0; window.tight = true; IDBObjectStore.prototype.put = function (...a) { if (window.tight && this.name === 'records' && ++n > 3) throw new DOMException('quota', 'QuotaExceededError'); return put.apply(this, a); }; });
+  let say = await load(JSON.stringify(six)); ok('匯入時空間不夠：說明匯入了幾筆', /只匯入了 3 筆/.test(say) && /空間不夠/.test(say) && !/格式/.test(say) && await count(C) === 3, say); await C.evaluate(() => { window.tight = false; }); say = await load(JSON.stringify(six)); ok('再匯入同一個檔案：補齊，不重複', /匯入成功：3 筆，略過重複 3 筆/.test(say) && (await all(C)).length === 6, say);
+  say = await load('{"a":1}'); ok('檔案真的不對時說格式錯誤', /檔案格式錯誤（a\.json）/.test(say), say);
+
+  // 備份資料夾：寫入的時候（例如很慢的網路磁碟）又填了東西，備份檔也要是最後的內容
+  await C.evaluate(async () => { await kvSet('backupDir', await (await navigator.storage.getDirectory()).getDirectoryHandle('bk', {create:true})); const w = FileSystemWritableFileStream.prototype.write; FileSystemWritableFileStream.prototype.write = async function (d) { window.writing = true; await new Promise(r => setTimeout(r, 400)); window.writing = false; return w.call(this, d); }; });
+  const filed = () => C.evaluate(async () => { const L = []; for await (const h of (await kvGet('backupDir')).values()) L.push(JSON.parse(await (await h.getFile()).text())); return L.map(r => r.ward + r.bed).join(); }), late = v => C.evaluate(v => { const i = document.querySelector('#form [aria-label="Bed"]'); i.value = v; i.dispatchEvent(new InputEvent('input', {bubbles:true})); }, v), back = async () => { await C.click('#form .bar [aria-label="返回"]'); await C.waitForSelector('#home:not([hidden])'); };
+  await open(C, '匯入0'); await C.fill('[aria-label="Ward"]', 'W1-'); await C.click('#form .bar [aria-label="返回"]'); await C.waitForFunction(() => window.writing); await late('B1'); await C.waitForSelector('#home:not([hidden])'); let bak = await filed(); ok('返回時正在寫備份又填的：備份檔也有', bak === 'W1-B1', bak);
+  await open(C, '匯入0'); await C.fill('[aria-label="Ward"]', 'W2-'); await C.click('#form .bar [aria-label="儲存"]'); await C.waitForFunction(() => window.writing); await late('B2'); await C.waitForFunction(() => !window.writing); await back(); bak = await filed(); ok('按「儲存」後又填的：返回時備份檔也會更新', bak === 'W2-B2', bak);
+
+  // 設定頁：把一個項目改成清單裡已經有的名字
+  await C.click('#home [aria-label="設定"]'); const names = () => C.locator('#settings .card >> nth=3').locator('.it > span:first-child').allTextContents(), was = await names(); await C.locator('#settings .card >> nth=3').locator('[aria-label="編輯"]').first().click(); await C.fill('dialog input', was[1]); await C.click('dialog .btn.fill'); await C.waitForTimeout(100);
+  ok('編輯成已有的名字：提醒，不會變成兩個', (await names()).join() === was.join() && /已有此項目/.test(await C.textContent('#snk')), [was, await names()]);
   await b.close(); await site.close();
 });

@@ -1,5 +1,5 @@
 // 填表：數字鍵盤、數值提醒、手機排版、自動儲存；不設定同步時一切都在本機
-const {chromium, fs, ok, run, serve, Drive, device, tab, open, close, PAGE} = require('./lib');
+const {chromium, fs, ok, run, serve, Drive, device, tab, add, open, close, PAGE} = require('./lib');
 run(async () => {
   const site = await serve(), b = await chromium.launch(), D = await device(b, site, {phone:true}), out = []; D.on('request', r => { if (!r.url().startsWith(site.url)) out.push(r.url()); });
   ok('首頁沒有多餘的文字', await D.evaluate(() => [...document.querySelector('#home').childNodes].every(n => n.nodeType === 1 || !n.data)), await D.evaluate(() => [...document.querySelector('#home').childNodes].filter(n => n.nodeType !== 1 && n.data).map(n => n.data)));
@@ -43,6 +43,16 @@ run(async () => {
   await open(D, '測試二'); await D.evaluate(() => { const f = IDBObjectStore.prototype.put; window.undo = () => { IDBObjectStore.prototype.put = f; }; IDBObjectStore.prototype.put = function () { throw new DOMException('空間不足', 'QuotaExceededError'); }; }); await D.fill('[aria-label="Diagnosis"]', '存不進去'); ok('存不進去時會提醒', await D.waitForFunction(() => /失敗/.test(statusEl.textContent + $('snk').textContent)).then(() => true, () => false), await D.evaluate(() => statusEl.textContent + '|' + $('snk').textContent));
   await D.evaluate(() => { undo(); $('snk').hidden = true; }); await D.fill('[aria-label="Diagnosis"]', '又可以存了'); await D.waitForFunction(() => /已自動儲存/.test(statusEl.textContent)); ok('恢復後接著儲存', await D.evaluate(async () => (await getRow(recId)).rec.diagnosis) === '又可以存了'); await close(D);
   ok('沒有設定同步時不連外部網站', !out.length, out);
+
+  // 註解很長時，正在打的那一行要留在原處
+  const moved = []; for (const phone of [true, false]) { const p = await device(b, site, {phone}); await add(p, 'r1', '測試一', {comment:Array.from({length:60}, (_, i) => `${i + 1}. 第 ${i + 1} 行註解`).join('\n')}); await open(p, '測試一'); await p.waitForTimeout(250);
+    const at = () => p.evaluate(() => Math.round(document.querySelector('[aria-label="Comments"]').getBoundingClientRect().bottom)); await p.focus('[aria-label="Comments"]'); await p.evaluate(() => { const t = document.activeElement; t.setSelectionRange(1e6, 1e6); scrollBy(0, t.getBoundingClientRect().bottom - innerHeight / 2); }); await p.waitForTimeout(150);
+    const y = await at(); await p.keyboard.type('加寫'); await p.waitForTimeout(100); const z = await at(); await p.keyboard.press('Enter'); await p.keyboard.type('新的一行'); await p.waitForTimeout(100); moved.push([y, z, await at()]); await p.context().close(); }
+  ok('註解有 60 行時打字、換行，畫面不會跳走', moved.every(([a, b, c]) => a === b && c > b && c - b < 40), moved);
+
+  { const p = await device(b, site, {phone:true}), wrap = Array.from({length:40}, (_, i) => `${i + 1}. 這一行寫得比較長，直拿手機時會換行，橫拿的時候不會換行`).join('\n'), fits = () => p.evaluate(() => { const t = document.querySelector('.cm textarea'); return t.scrollHeight - t.clientHeight; }), at = () => p.evaluate(() => Math.round(document.querySelector('[aria-label="Signature"]').getBoundingClientRect().top));
+    await p.setViewportSize({width:844, height:390}); await add(p, 'r1', '測試一', {comment:wrap}); await open(p, '測試一'); await p.waitForTimeout(250); await p.setViewportSize({width:390, height:844}); await p.waitForTimeout(250); ok('橫拿時打開再轉成直拿：很長的註解整段都看得到', await fits() < 3, await fits());
+    await p.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; document.querySelector('[aria-label="Signature"]').scrollIntoView({block:'center'}); }); await p.waitForTimeout(150); const y = await at(); await p.evaluate(() => { putIn({...structuredClone(R), comment:R.comment + '\n另一台加的一行'}); }); await p.waitForTimeout(250); const z = await at(); ok('另一台改了很長的註解：正在看下面欄位的人畫面不會跳', Math.abs(z - y) < 3, [y, z]); await p.context().close(); }
 
   // 公開網站上不能有姓名：預設名單必須是空的
   ok('網站上沒有任何預設姓名', await D.evaluate(() => !DEFAULTS.surgeons.length && !DEFAULTS.technologists.length), await D.evaluate(() => [DEFAULTS.surgeons, DEFAULTS.technologists]));

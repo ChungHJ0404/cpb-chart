@@ -56,6 +56,16 @@ run(async () => {
   // 離線
   await B.context().setOffline(true); await add(B, 'r5', '離線新增'); await once(B); ok('離線會說明', /離線/.test(await B.textContent('#cloudbar'))); await B.context().setOffline(false); await sync(B); await sync(A); ok('恢復連線後上傳', (await all(A)).some(x => x.id === 'r5'));
 
+  // 回應收到一半斷線（例如走出無線網路的範圍）：說的是離線，不是檔案壞了
+  for (const [what, re, skip] of [['讀密碼說明檔', 'alt=media', 0], ['下載記錄', 'alt=media', 1], ['讀檔案清單', 'nextPage', 0]]) { await edit(A, 'r5', {ward:what}); await sync(A);
+    await B.evaluate(([re, skip]) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => new RegExp(re).test(u) && n++ === skip ? f('/half') : f(u, o); window.heal = () => { window.fetch = f; }; }, [re, skip]); await once(B); const t = await B.textContent('#cloudbar');
+    await B.evaluate(() => heal()); await sync(B); ok(what + '到一半斷線：說明是離線，之後自己接上', /^離線/.test(t) && (await all(B)).find(x => x.id === 'r5').ward === what, t); }
+
+  // 網路慢也要傳得完：檔案越大，等越久
+  await B.evaluate(() => { const f = AbortSignal.timeout.bind(AbortSignal); window.waits = []; AbortSignal.timeout = ms => { waits.push(ms); return f(ms); }; }); await add(B, 'big', '很多照片', {commentImages:Array.from({length:3}, (_, i) => String(i).repeat(1e6))}); await once(B); const up = await B.evaluate(() => Math.max(...waits.splice(0)));
+  await A.evaluate(() => { const f = AbortSignal.timeout.bind(AbortSignal); window.waits = []; AbortSignal.timeout = ms => { waits.push(ms); return f(ms); }; }); await sync(A); const down = await A.evaluate(() => [Math.min(...waits), Math.max(...waits)]); ok('照片多的記錄給足時間傳完（3 MB 至少 4 分鐘），一般的等 2 分鐘', up >= 24e4 && down[1] >= 24e4 && down[0] < 121e3, [up, down]);
+  await A.evaluate(() => mutRec('big', o => touch(o, {rec:{...o.rec, deletedAt:localNow()}})).then(renderHome)); await sync(A); await sync(B);
+
   // 雲端檔案被刪掉或損壞
   drive.files.delete(drive.file('r5.cpb').id); await sync(A); ok('雲端檔案不見會補上', !!drive.file('r5.cpb'));
   const f5 = drive.file('r5.cpb'), good = f5.body; f5.body = Buffer.from('x'.repeat(80)); await once(A); ok('雲端檔案損壞：本機的記錄不受影響', /無法解密/.test(await A.textContent('#cloudbar')) && (await all(A)).some(x => x.name === '離線新增')); f5.body = good; await sync(A);
@@ -64,6 +74,9 @@ run(async () => {
   await A.evaluate(() => tx('records', 'readwrite', s => s.put({id:'legacy', rec:{...newRecord(), name:'舊格式'}})).then(() => { cache = null; }).then(renderHome)); await sync(A); await sync(B); ok('最早期格式的記錄也能上傳', (await all(B)).some(x => x.id === 'legacy'));
   await A.click('tr:has-text("舊格式") button[title="刪除"]'); await A.waitForSelector('#snk button'); await sync(A); await sync(B); ok('垃圾桶會同步', (await all(B)).find(x => x.id === 'legacy').trash);
   await A.click('#snk button'); await A.waitForSelector('tr:has-text("舊格式")'); await sync(A); await sync(B); ok('復原會同步', !(await all(B)).find(x => x.id === 'legacy').trash);
+  // 剛刪除、畫面上有「復原」時正好同步到：按鈕要留著，合併的說明晚一點再出現
+  await edit(A, 'r2', {diagnosis:'同步中'}); await sync(A); await edit(B, 'r2', {ward:'W9'}); await B.click('tr:has-text("舊格式") button[title="刪除"]'); await B.waitForSelector('#snk button'); await once(B); const hold = await B.evaluate(() => !$('snk').hidden && !!$('snk').querySelector('button')); if (hold) await B.click('#snk button');
+  ok('同步的訊息不會蓋掉「復原」', hold && await B.waitForFunction(() => /自動合併/.test($('snk').textContent)).then(() => true, () => false) && !(await all(B)).find(x => x.id === 'legacy').trash); await sync(B); await sync(A);
   drive.log = []; await sync(A); ok('沒有變動時不重傳', !drive.log.some(h => /PATCH|POST/.test(h)), drive.log);
   await b.close(); await site.close();
 });
