@@ -1870,7 +1870,7 @@ async function trashDialog() {
 /* 一次印好幾筆。手機要等前一份存好，而且要使用者按一下才能再打開列印畫面：每一份之間問一次 */
 async function batchPDF(list) {
   for (const [i, x] of list.entries()) {
-    if (i && byHand() && !await confirmDlg('匯出 PDF', `第 ${i} 份（共 ${list.length} 份）存好之後，按「下一份」繼續。`, '下一份')) return;
+    if (i && byHand() && !await confirmDlg('匯出 PDF', `第 ${i} 份（共 ${list.length} 份）存好之後，\n按「下一份」繼續。`, '下一份')) return;
     const rec = await fullRec(x.id); if (rec) await printRecord(rec);
   }
 }
