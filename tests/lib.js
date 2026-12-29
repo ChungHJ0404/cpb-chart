@@ -16,14 +16,14 @@ function pure(names) {
 /* 固定的亂數，每次結果都一樣，失敗時可以重現 */
 const dice = seed => { const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, int = n => Math.floor(rnd() * n); return {rnd, int, pick:a => a[int(a.length)]}; };
 
-/* 本機網頁：files 可以換掉個別檔案的內容；root 可以換成另一個資料夾 */
+/* 本機網頁：files 可以換掉個別檔案的內容（寫成 {html:內容} 時，像院內網路的登入頁一樣當成網頁送出）；root 可以換成另一個資料夾 */
 async function serve(files = {}) {
   const s = {root:ROOT, files, hits:[]}, type = f => /\.js$/.test(f) ? 'text/javascript' : /\.html$/.test(f) ? 'text/html' : 'application/octet-stream';
   const h = http.createServer((q, r) => {
     let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html'; s.hits.push(u);
-    if (u === '/half') { r.writeHead(200, {'content-length':50000}); r.write(Buffer.alloc(9000, 65)); return setTimeout(() => r.socket.destroy(), 100); } // 回應傳到一半就斷線
+    if (u === '/half') { r.writeHead(200, {'content-length':50000}); r.write(Buffer.alloc(300, 65)); return setTimeout(() => r.socket.destroy(), 100); } // 回應傳到一半就斷線（有的瀏覽器不會說斷線，只給前面那一小段）
     const own = s.files[u], f = u === '/index.html' && s.root === ROOT ? PAGE : path.join(s.root, u); r.setHeader('content-type', type(u));
-    if (own != null) return r.end(own); if (/\.\./.test(u) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } fs.createReadStream(f).pipe(r);
+    if (own && own.html) { r.setHeader('content-type', 'text/html'); return r.end(own.html); } if (own != null) return r.end(own); if (/\.\./.test(u) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } fs.createReadStream(f).pipe(r);
   });
   await new Promise(go => h.listen(0, go)); s.url = `http://localhost:${h.address().port}/`;
   s.close = async () => { h.closeAllConnections(); await new Promise(go => h.close(go)); }; return s;
@@ -72,7 +72,7 @@ async function device(b, site, {drive, phone, sw, init, ...ctx} = {}) {
   const c = await b.newContext({viewport:phone ? PHONE : PC, isMobile:!!phone, hasTouch:!!phone, serviceWorkers:sw ? 'allow' : 'block', ...ctx});
   c.email = 'test@example.com';
   if (drive) { await c.exposeFunction('fakeLogin', () => { const t = c.email + '|' + Math.random(); drive.tokens.add(t); return t; }); await c.route('https://www.googleapis.com/**', r => drive.handle(r)); }
-  await c.route('https://accounts.google.com/**', r => drive ? r.fulfill({contentType:'text/javascript', body:LOGIN}) : r.abort()); if (init) await c.addInitScript(init);
+  await c.route('https://accounts.google.com/**', r => c.gis ? c.gis(r, LOGIN) : drive ? r.fulfill({contentType:'text/javascript', body:LOGIN}) : r.abort()); if (init) await c.addInitScript(init); // c.gis 可以換掉登入程式的回應
   return tab(c, site);
 }
 /* 機器人按得比人快很多：每次按之前，當作離上一下已經超過半秒，才不會被當成連點（見 index.html 的 lastTap）。要測連點時用 p.mouse、p.touchscreen 或 dblclick */
@@ -90,8 +90,10 @@ const synced = (p, timeout = 20000) => p.waitForFunction(() => document.querySel
 const once = p => p.evaluate(() => Cloud.run()), sync = async p => { await once(p); await once(p); await synced(p); };
 const add = (p, id, name, more = {}) => p.evaluate(([id, name, more]) => putRec({id, rec:{...newRecord(), name, medicalRecordNo:'T001', date:'2026-01-01T00:00:00.000', ...more}}).then(renderHome), [id, name, more]);
 const edit = (p, id, more) => p.evaluate(([id, more]) => mutRec(id, o => touch(o, {rec:{...o.rec, ...more}})).then(renderHome), [id, more]);
+/* 等到條件成立（可以讀資料庫），傳回有沒有等到。waitForFunction 的條件不能是非同步的，寫了也不會等 */
+const until = async (p, fn, arg, ms = 9000) => { for (const end = Date.now() + ms;;) { if (await p.evaluate(fn, arg).catch(() => false)) return true; if (Date.now() > end) return false; await p.waitForTimeout(100); } };
 /* 這台裝置的全部記錄（直接讀資料庫） */
 const all = p => p.evaluate(async () => { const L = []; await eachRow(x => { if (!x.gone) L.push({id:x.id, name:x.rec.name, diagnosis:x.rec.diagnosis, ward:x.rec.ward, trash:!!x.rec.deletedAt, of:x.conflictOf || '', dirty:x.dirty, pics:x.rec.commentImages.length, gas:x.rec.monitoringData.map(e => e.time).filter(Boolean).join()}); }); return L; });
 const open = async (p, name) => { await p.click(`#home tbody tr:has-text("${name}")`); await p.waitForSelector('#form .sec'); }, close = p => p.evaluate(() => closeForm());
 const gas = (time, more = {}) => ({time, source:'Arterial', hgb:'10.2', hct:'30', k:'4.4', ph:'7.38', ...more});
-module.exports = {steady, chromium, fs, path, ROOT, PAGE, pure, dice, PC, PHONE, ok, done, run, serve, Drive, device, tab, join, synced, once, sync, add, edit, all, open, close, gas};
+module.exports = {steady, chromium, fs, path, ROOT, PAGE, pure, dice, PC, PHONE, ok, done, run, serve, Drive, device, tab, join, synced, once, sync, until, add, edit, all, open, close, gas};

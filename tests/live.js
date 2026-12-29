@@ -31,9 +31,12 @@ run(async () => {
   // 正在畫的圖、對話框、可以復原的提示都不受影響
   const cv = await A.locator('canvas.dw').boundingBox(); await A.mouse.move(cv.x + 40, cv.y + 40); await A.mouse.down(); await A.mouse.move(cv.x + 140, cv.y + 90, {steps:5}); await A.mouse.up();
   await more(B, gas('15:00')); await once(B); await idle(A); await A.click('#form button[title="匯出 PDF"]'); await A.waitForSelector('dialog'); await idle(A); await once(A); ok('開著對話框時先不動', !(await times(A)).includes('15:00'));
-  await A.click('dialog >> text=取消'); await idle(A); await A.locator('#form .dr').last().locator('button[title="刪除"]').click(); await A.evaluate(() => { typed = 0; }); await once(A); ok('還能按「復原」時先不動', !(await times(A)).includes('15:00'));
+  await A.click('dialog .btn:text-is("取消")'); await idle(A); await A.locator('#form .dr').last().locator('button[title="刪除"]').click(); await A.evaluate(() => { typed = 0; }); await once(A); ok('還能按「復原」時先不動', !(await times(A)).includes('15:00'));
   await A.click('#snk button'); ok('復原正常', await A.evaluate(() => R.antiDrugEntries.length) === 3); await idle(A); await once(A);
   ok('之後就會加入，還沒存的繪圖也還在', (await times(A)).includes('15:00') && await A.evaluate(() => drawState.unsaved())); await A.locator('#form button[title="清除畫布"]').click();
+
+  // 正在選照片時先不動，不然選好的照片會沒有反應
+  await idle(A); await A.evaluate(() => { filing = true; }); await more(B, gas('16:00')); await once(B); await once(A); ok('選照片的畫面開著時先不動', !(await times(A)).includes('16:00')); await A.evaluate(() => { typed = 0; document.querySelector('#form input[type=file]').dispatchEvent(new Event('cancel', {bubbles:true})); }); await once(A); ok('選好或取消之後就加入', (await times(A)).includes('16:00'), await times(A));
 
   // 剛打的字還沒存進資料庫，另一台的修改剛好進來
   await B.evaluate(() => { R.bed = '12'; dirty(); return flush(); }); await once(B); await idle(A);

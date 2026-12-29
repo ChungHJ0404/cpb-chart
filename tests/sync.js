@@ -1,5 +1,5 @@
 // 雲端同步：兩台裝置各自修改、同時修改、斷線、刪除、重新登入
-const {chromium, ok, run, serve, Drive, device, join, synced, once, sync, add, edit, all, open, close} = require('./lib');
+const {chromium, ok, run, serve, Drive, device, join, synced, once, sync, until, add, edit, all, open, close} = require('./lib');
 run(async () => {
   const site = await serve(), drive = new Drive(), b = await chromium.launch(), same = async (x, y) => JSON.stringify(await all(x)) === JSON.stringify(await all(y));
   const A = await device(b, site, {drive}), B = await device(b, site, {drive, phone:true});
@@ -62,6 +62,26 @@ run(async () => {
     await B.evaluate(([re, skip]) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => new RegExp(re).test(u) && n++ === skip ? f('/half') : f(u, o); window.heal = () => { window.fetch = f; }; }, [re, skip]); await once(B); const t = await B.textContent('#cloudbar');
     await B.evaluate(() => heal()); await sync(B); ok(what + '到一半斷線：說明是離線，之後自己接上', /^離線/.test(t) && (await all(B)).find(x => x.id === 'r5').ward === what, t); }
 
+  // 院內網路把連線換成登入頁：回應「成功」，但不是 Google 的內容
+  for (const [what, re, skip] of [['讀檔案清單', 'nextPage', 0], ['讀密碼說明檔', 'alt=media', 0], ['下載記錄', 'alt=media', 1], ['上傳記錄', 'uploadType', 0]]) { await edit(A, 'r5', {ward:'登入頁' + what}); await sync(A); if (what === '上傳記錄') await edit(B, 'r5', {bed:'登入頁'});
+    await B.evaluate(([re, skip]) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => new RegExp(re).test(u) && n++ === skip ? Promise.resolve(new Response('<!DOCTYPE html><title>無線網路登入</title>', {headers:{'content-type':'text/html'}})) : f(u, o); window.heal = () => { window.fetch = f; }; }, [re, skip]); await once(B); const t = await B.textContent('#cloudbar');
+    await B.evaluate(() => heal()); await sync(B); ok(`${what}時收到登入頁：說明是離線，之後自己接上`, /^離線/.test(t) && (await all(B)).find(x => x.id === 'r5').ward === '登入頁' + what, t); } await B.evaluate(() => { const f = window.fetch; window.fetch = u => Promise.resolve(new Response('<title>已封鎖</title>', {status:/nextPage/.test(u) ? 403 : 401})); window.heal = () => { window.fetch = f; }; }); await once(B); { const t = await B.textContent('#cloudbar'); await B.evaluate(() => { heal(); const f = window.fetch; window.fetch = () => Promise.resolve(new Response('<title>請先登入無線網路</title>', {status:401})); window.heal = () => { window.fetch = f; }; }); await once(B); const t2 = await B.textContent('#cloudbar'); await B.evaluate(() => heal()); await once(B); ok('被院內網路擋下（403、401 的網頁）：說明是離線，Google 的登入不會被清掉', /^離線/.test(t) && /^離線/.test(t2) && /^已同步/.test(await B.textContent('#cloudbar')), [t, t2, await B.textContent('#cloudbar')]); }
+  await sync(A); ok('那段時間填的也有上傳', await A.evaluate(async () => (await getRow('r5')).rec.bed) === '登入頁');
+
+  // 這台裝置的空間滿了：說的是空間不夠，不是內容損壞；有空間之後自己補齊
+  await add(A, 'fullA', '空間測試', {ward:'空'}); await sync(A); await B.evaluate(() => { const P = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'records') throw new DOMException('full', 'QuotaExceededError'); return P.apply(this, a); }; window.heal = () => { IDBObjectStore.prototype.put = P; }; }); await once(B); { const t = await B.textContent('#cloudbar'); await B.evaluate(() => heal()); await sync(B); ok('這台裝置空間不夠：說明原因，有空間之後自己補齊', /這台裝置的空間不夠/.test(t) && !/損壞/.test(t) && (await all(B)).some(x => x.id === 'fullA' && x.ward === '空'), t); }
+
+  // 剛看完清單，另一台就把那個檔案刪掉：重新看一次就好，不會說同步有問題
+  await edit(B, 'r5', {ward:'又改'}); await B.evaluate(() => { const f = window.fetch; let n = 0; window.fetch = (u, o) => /\/files\/[^/?]+\?fields=/.test(u) && !n++ ? Promise.resolve(new Response('{}', {status:404})) : /uploadType/.test(u) && n === 1 && n++ ? Promise.resolve(new Response('{}', {status:404})) : f(u, o); window.heal = () => { window.fetch = f; return n; }; }); await once(B); { const t = await B.textContent('#cloudbar'), n = await B.evaluate(() => heal()); await sync(B); await sync(A); ok('檔案剛好在這時被換掉：自己重新看一次', n > 1 && /^已同步/.test(t) && (await all(A)).find(x => x.id === 'r5').ward === '又改', [n, t]); }
+
+  // 同步正要結束的那一刻又填了東西：接著再同步，不用等下一分鐘
+  await B.evaluate(() => { const Q = navigator.locks.request.bind(navigator.locks); window.late = 0; Object.defineProperty(navigator, 'locks', {configurable:true, value:{request:async (n, o, f) => { const r = await Q(n, o, f); if (n === 'cpb-sync' && !window.late++) { await mutRec('r5', x => touch(x, {rec:{...x.rec, ward:'最後一刻'}})); Cloud.run(); } return r; }}}); return Cloud.run(); }); ok('正要結束時又有新的修改：馬上接著上傳', await until(B, async () => { const x = await getRow('r5'); return x.dirty === false && x.rec.ward === '最後一刻'; }), await B.textContent('#cloudbar')); await sync(A); ok('另一台也拿得到', (await all(A)).find(x => x.id === 'r5').ward === '最後一刻');
+
+  // 登入程式被院內網路擋住或換掉：說明原因，網路好了再按就可以
+  { const E = await device(b, site, {drive}); let how = 'html'; E.context().gis = (r, code) => how === 'html' ? r.fulfill({contentType:'text/javascript', body:'/* 被換成別的內容 */'}) : how === 'slow' ? new Promise(go => setTimeout(go, 1500)).then(() => r.fulfill({contentType:'text/javascript', body:code})) : r.abort();
+    await E.click('#cloudbar'); const go = E.locator('text=用 Google 帳號登入'), er = () => E.textContent('dialog .er0'); await go.click(); await E.waitForFunction(() => document.querySelector('dialog .er0').textContent.length > 3); ok('登入程式被換成別的網頁：說明連不到 Google', /無法連到 Google，請確認網路/.test(await er()), await er()); how = 'cut'; await go.click(); await E.waitForTimeout(400); ok('連線被擋住也一樣', /無法連到 Google，請確認網路/.test(await er()), await er());
+    how = 'slow'; await go.click(); await E.waitForFunction(() => /正在連到 Google/.test(document.querySelector('dialog .er0').textContent), null, {timeout:1400}).then(() => ok('網路慢的時候，按了有反應', true), async () => ok('網路慢的時候，按了有反應', false, await er())); ok('網路好了再按一次就能登入', await E.waitForSelector('[aria-label="同步密碼"]', {timeout:9000}).then(() => true, () => false) && await E.evaluate(() => $('snk').hidden)); await E.context().close(); }
+
   // 停在 iOS 15 的舊 iPhone：沒有 AbortSignal.timeout，一樣能登入、上傳、下載；太久沒有回應也會停下來
   const D = await device(b, site, {drive, phone:true, init:() => { delete AbortSignal.timeout; }}); await join(D, 'correct-horse-1'); const n0 = (await all(D)).length; await add(D, 'old15', '舊手機新增'); await sync(D); await sync(A); await edit(A, 'old15', {ward:'15'}); await sync(A); await sync(D);
   ok('iOS 15 的舊 iPhone 也能登入、下載、上傳', n0 === (await all(A)).length - 1 && (await all(A)).some(x => x.name === '舊手機新增') && (await all(D)).find(x => x.id === 'old15').ward === '15', [n0, await D.textContent('#cloudbar')]); ok('沒有回應時會停下來，不會一直等', await D.evaluate(async () => { const s = AbortSignal.timeout(60), a = s.aborted; await new Promise(r => setTimeout(r, 200)); return !a && s.aborted; })); await D.context().close(); await sync(B);
@@ -74,6 +94,10 @@ run(async () => {
   // 雲端檔案被刪掉或損壞
   drive.files.delete(drive.file('r5.cpb').id); await sync(A); ok('雲端檔案不見會補上', !!drive.file('r5.cpb'));
   const f5 = drive.file('r5.cpb'), good = f5.body; f5.body = Buffer.from('x'.repeat(80)); await once(A); ok('雲端檔案損壞：本機的記錄不受影響', /無法解密/.test(await A.textContent('#cloudbar')) && (await all(A)).some(x => x.name === '離線新增')); f5.body = good; await sync(A);
+
+  // 設定頁或對話框開著、正在選檔案時同步進來的：先不動，回到清單就看得到
+  for (const [i, [what, on, off]] of [['設定頁', p => p.click('[aria-label="設定"]'), p => p.click('#settings [title="返回"]')], ['設定頁（用手勢返回）', p => p.click('[aria-label="設定"]'), p => p.goBack().catch(() => 0)], ['備份視窗', p => p.click('[aria-label="備份"]'), p => p.click('dialog .btn:text-is("關閉")')], ['選檔案的畫面', p => p.evaluate(() => { filing = true; }), p => p.evaluate(() => document.querySelector('#home input[type=file]').dispatchEvent(new Event('cancel', {bubbles:true})))]].entries()) {
+    await B.evaluate(() => { $('snk').hidden = true; }); await on(B); const had = await B.evaluate(() => (window.was = document.querySelector('#home table')) && was.isConnected); await add(A, 'seen' + i, '新來的' + i); await sync(A); await once(B); await B.waitForTimeout(400); const still = await B.evaluate(() => was.isConnected); await off(B); ok(what + '開著時同步進來的記錄：先不動，關掉後馬上看得到', had && still && await B.waitForSelector(`#home:not([hidden]) tr:has-text("新來的${i}")`, {timeout:2500}).then(() => true, () => false), [had, still]); }
 
   // 垃圾桶與復原
   await A.evaluate(() => tx('records', 'readwrite', s => s.put({id:'legacy', rec:{...newRecord(), name:'舊格式'}})).then(() => { cache = null; }).then(renderHome)); await sync(A); await sync(B); ok('最早期格式的記錄也能上傳', (await all(B)).some(x => x.id === 'legacy'));
