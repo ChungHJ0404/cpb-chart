@@ -2,7 +2,7 @@
 const {chromium, ok, run, serve, device} = require('./lib');
 const FAKE = `const GasOCR=(()=>{const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').fillRect(0,0,w/2,h/2);return c.toDataURL('image/jpeg')},small=cv(300,40),big=cv(630,354);
 const card=g=>({time:g.time||'',temp:g.temp||'',head:small,zoom:()=>big,cells:Object.fromEntries(['hgb','hct','pco2','ph','po2','svO2','ca2','k','lac','na','hco3'].map((k,i)=>{const v=g.v[i];return [k,{v:v||'',sure:!!v,r:i,img:small,zoom:()=>big}]}))});
-return {read:async(b,say)=>{say('讀取數字…');await new Promise(r=>setTimeout(r,30));const f=window.NEXT.shift();if(f==='err')throw new Error('壞檔');return f.map(card)},stop:async()=>{window.STOPS=(window.STOPS||0)+1},start:async()=>{}}})();`;
+return {read:async(b,say)=>{say('讀取數字…');await new Promise(r=>setTimeout(r,30));const f=window.NEXT.shift();if(f==='err')throw new Error('壞檔');if(f==='old')new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0,1]));return f.map(card)},stop:async()=>{window.STOPS=(window.STOPS||0)+1},start:async()=>{}}})();`;
 const V = ['10.1','30','41.5','7.333','301.2','99.1','1.02','4.15','2.4','141.3','21.5'], V2 = ['9.6','29','35.2','7.412','188.7','98.3','1.08','4.47','3.1','140.2','22.1'], V3 = ['11.9','35','47.8','7.251','96.4','97.2','1.31','5.02','0.9','133.6','20.7'], V4 = ['8.2','24','33.0','7.481','402.5','99.6','1.15','3.92','4.6','145.8','24.2'];
 const png = i => ({name:i + '.png', mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')});
 run(async () => {
@@ -32,6 +32,12 @@ run(async () => {
   ok('時間與溫度也能放大改', await title() === 'Time／Temp' && await d.locator('input').count() === 2 && await d.locator('text=上一格').isDisabled()); await d.locator('input').first().fill('08:10'); ok('時間同步', await p.locator('.gc [aria-label="Time"]').inputValue() === '08:10');
   for (let i = 0; i < 11; i++) await next(); ok('最後一格', await title() === 'HCO3' && await d.locator('text=下一格').isDisabled()); for (let i = 0; i < 5; i++) await back(); ok('沒選 Venous 時 SvO2 不能填', await title() === 'SvO2' && await d.locator('input').isDisabled());
   await d.locator('text=完成').click(); await p.waitForFunction(() => document.querySelectorAll('dialog').length === 1); await fill(p); t = await p.evaluate(() => R.monitoringData[0]); ok('填入改過的值', t.time === '08:10' && t.pco2 === '41.5', t);
+
+  // 停在 iOS 15 的舊 iPhone 不能執行辨識程式：說明原因，不要只顯示英文錯誤；一次選好幾張也只說一次
+  p = await form(true); for (const n of [1, 3]) { await p.evaluate(n => { window.NEXT = Array(n).fill('old'); }, n); await p.setInputFiles('[aria-label="血氣照片"]', Array.from({length:n}, (_, i) => png(i))); await p.waitForFunction(() => /太舊|無法辨識/.test((document.querySelector('dialog .say') || {}).textContent)); const said = await p.textContent('dialog .say'); ok(`系統太舊不能辨識時（選 ${n} 張）：說得清楚`, /iOS 16\.4 以上/.test(said) && !/WebAssembly|第 \d 張/.test(said), said); await cancel(p); }
+
+  // 核對時打成全形：格子和放大的畫面都換成半形，填進表單的也是
+  p = await form(false); await shoot(p, [[{time:'08:00', temp:'36', v:V}]]); await p.fill('.gc [aria-label="Hgb"]', '１０．２'); await p.fill('.gc [aria-label="Temp"]', '３４。５'); await p.locator('.gc .zm').nth(3).click(); const w = p.locator('dialog').nth(1); await w.locator('input').fill('４１'); ok('放大的畫面打全形：兩邊都換成半形', await w.locator('input').inputValue() === '41' && await p.locator('.gc [aria-label="PCO2"]').inputValue() === '41'); await w.locator('text=完成').click(); await p.waitForFunction(() => document.querySelectorAll('dialog').length === 1); ok('核對的格子也是', await p.locator('.gc [aria-label="Hgb"]').inputValue() === '10.2' && await p.locator('.gc [aria-label="Temp"]').inputValue() === '34.5'); await fill(p); t = await p.evaluate(() => R.monitoringData[0]); ok('填進表單的是半形', t.hgb === '10.2' && t.temp === '34.5' && t.pco2 === '41', t);
 
   // 表單已有資料和空白列
   p = await form(false); await p.evaluate(() => { R.monitoringData.splice(0, 9, {...newBG(), time:'10:00', hgb:'9'}, {...newBG(), time:'08:00', hgb:'8'}, {...newBG(), time:'09:30', hgb:'7'}, newBG()); });

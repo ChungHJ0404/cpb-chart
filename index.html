@@ -142,6 +142,7 @@ table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
 @media (hover:hover){.lst tbody tr:hover{background:var(--hov)}.lst tr.sel:hover{background:var(--selh)}.lst .ib.red:hover{color:var(--red)}}
 .empty{margin:14vh auto;padding:0 32px;text-align:center;font-size:16px;color:var(--mut)}.empty b{display:block;margin-bottom:6px;font-size:20px;font-weight:600;color:var(--tx)}
 .fabs{position:fixed;right:32px;bottom:calc(28px + var(--up,0px));display:flex;gap:12px;transition:bottom .15s}
+.fabs:not(.ms){pointer-events:none}.fabs>*{pointer-events:auto} /* 兩個按鈕中間看得到的那筆記錄，點得到 */
 .fab{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px 0 18px;border-radius:26px;font-weight:600;white-space:nowrap}
 .fab svg{font-size:25px}.fab.del{color:var(--redt)}.fab.t,.fab.b{color:var(--link)}.fab:disabled{color:var(--mut);cursor:default}.fab:disabled svg{opacity:.55}
 .dot{position:relative}.dot::after{content:"";position:absolute;right:8px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px var(--dotr)}
@@ -278,7 +279,9 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
 .wh{position:relative;display:flex;height:180px;font-size:20px;-webkit-mask:linear-gradient(#0000,#000 38%,#000 62%,#0000);mask:linear-gradient(#0000,#000 38%,#000 62%,#0000)}
 .wh::before{content:"";position:absolute;left:0;right:0;top:72px;height:36px;border-radius:12px;background:var(--btn);box-shadow:var(--es)}
 .wh ul{position:relative;flex:1;margin:0;padding:72px 0;list-style:none;text-align:center;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}.wh ul:focus-visible{outline:0}body:not(.tap) .wh ul:focus-visible li.on{border-radius:12px;box-shadow:inset 0 0 0 2px var(--pri)}.wh ul:first-child{flex:2}.wh ul::-webkit-scrollbar{display:none}
-.wh li{height:36px;line-height:36px;scroll-snap-align:center;color:var(--wh);cursor:pointer;white-space:nowrap}.wh li.on{font-weight:600;color:var(--tx)}.wf{margin-top:10px;text-align:center;font-size:15px;color:var(--mut)}
+.wh li{height:36px;line-height:36px;scroll-snap-align:center;color:var(--wh);cursor:pointer;white-space:nowrap}.wh li.on{font-weight:600;color:var(--tx)}.wf{margin-top:10px;text-align:center;font-size:15px;color:var(--mut)}.wf.err{color:var(--redt)}
+.wq{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.wq h3{margin-bottom:0}.wq .link{flex:none;margin:-8px -6px -8px 0;padding:0 10px;font-size:16px}.wq+.tf{margin:0 0 14px}
+@media (max-height:480px){.wh{height:108px;-webkit-mask:linear-gradient(#0000,#000 33%,#000 67%,#0000);mask:linear-gradient(#0000,#000 33%,#000 67%,#0000)}.wh::before{top:36px}.wh ul{padding:36px 0}} /* 手機橫拿：滾輪只留三列，下面的按鈕才不會被切掉 */
 .tm{display:flex;justify-content:center;gap:12px;font-size:44px;line-height:74px}.tm div{font-size:14px;line-height:1.4;text-align:center;color:var(--mut)}
 .tm input{display:block;width:104px;height:74px;margin-bottom:6px;padding:0;border:0;border-radius:18px;background:var(--btn);box-shadow:var(--es);outline:0;font-size:44px;text-align:center;color:var(--tx)}.tm input:focus{background:var(--foc);box-shadow:0 0 0 2px var(--pri)}.tm input.bad{box-shadow:0 0 0 2px var(--red)}
 .dd{display:flex;gap:10px}.dd label{flex:1;min-width:0;font-size:14px;text-indent:4px;color:var(--mut)}
@@ -441,6 +444,7 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
   .tc>.ib{font-size:25px}.tc>.x{font-size:21px}.dr{grid-template-columns:minmax(129px,1.25fr) minmax(0,1fr) 64px}
 }
 @media (max-width:359px){
+  .wq h3{font-size:18px}.ac .btn{padding:0 12px}
   .dt .sl{order:0;flex:1 0 calc(100% - 130px);min-width:0} /* 畫圖的工具排成兩列 */
   .fabs.ms .fab{font-size:13px}.fabs.ms svg{font-size:18px}.xp,.bt>.tf.ro>label{display:none}.sec>.sh{font-size:18px}.ty button{flex:1 1 auto}
   /* 部位改成兩個一排，名稱才放得下 */
@@ -602,15 +606,16 @@ function total(e) {
   return {min: b < a ? b - a + 1440 : b - a, warn: b < a};
 }
 const totalStr = e => { const t = total(e); return t ? t.min + ' min' : ''; };
-const num = s => { const n = parseFloat(s); return isFinite(n) && n > 0 ? n : null; };
+/* 全形的數字、英文字母和常用符號換成半形。一個換一個，長度不變；數字後面的「。」當作小數點 */
+const half = s => String(s ?? '').replace(/[０-９Ａ-Ｚａ-ｚ＋－．／＜＞％～]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/(\d)。/g, '$1.');
+const num = s => { const n = parseFloat(half(s)); return isFinite(n) && n > 0 ? n : null; };
 function bsa(r) { const h = num(r.heightCm), w = num(r.weightKg); return h && w ? Math.sqrt(h * w / 3600) : null; }
 const isKg = r => /kg/i.test(r.ciUnit);
 const ciUnitLabel = r => isKg(r) ? 'ml/min/kg' : 'L/min/m²';
+const ciOf = r => half(r.flowRatePerM2).split(/[-~–—−〜]/).map(x => x.trim()).filter(Boolean);
 function flowCalc(r) {
-  const base = isKg(r) ? num(r.weightKg) : bsa(r);
-  if (!base || !r.flowRatePerM2.trim()) return '';
-  const parts = r.flowRatePerM2.split(/[-~–]/).map(x => x.trim()).filter(Boolean).map(Number);
-  if (!parts.length || parts.some(x => !isFinite(x))) return '';
+  const base = isKg(r) ? num(r.weightKg) : bsa(r), parts = ciOf(r).map(Number);
+  if (!base || !parts.length || parts.some(x => !isFinite(x))) return '';
   return parts.map(x => Math.round(x * base * (isKg(r) ? 1 : 1000))).join('-');
 }
 const flowOf = r => r.flowRateCcMinOverride || flowCalc(r);
@@ -636,15 +641,16 @@ function timeWarnings(r) {
 const LIMITS = {weightKg:['體重', .4, 250, 'kg'], heightCm:['身高', 25, 230, 'cm'],
   temp:['Temp', 10, 43], svO2:['SvO2', 10, 100], hgb:['Hgb', 2, 25], hct:['Hct', 5, 75], lac:['Lac', 0, 40], ph:['pH', 6.5, 8], pco2:['PCO2', 2, 250], po2:['PO2', 2, 800], hco3:['HCO3', 2, 60], na:['Na', 90, 200], k:['K', 1, 12], act:['ACT', 40, 2000]};
 function limitWarn(k, v) {
-  const L = LIMITS[k], t = String(v || '').trim(); if (!L || !t) return '';
+  const L = LIMITS[k], t = half(v).trim(); if (!L || !t) return '';
   const u = L[3] ? ' ' + L[3] : '', body = k === 'weightKg' || k === 'heightCm';
-  if (body && num(t) === null) return `${L[0]}「${t}」無法計算，請輸入半形數字`;
+  if (body && num(t) === null) return `${L[0]}「${t}」無法計算，請輸入數字`;
   const n = body ? num(t) : /^[<>]?\s*\d+(\.\d+)?$/.test(t) ? parseFloat(t.replace(/^[<>]\s*/, '')) : null; // 血氧欄可能寫文字，看不懂就不提醒
   return n !== null && (n < L[1] || n > L[2]) ? `${L[0]} ${t}${u} 超出一般範圍（${L[1]}–${L[2]}${u}）` : '';
 }
 function ciWarn(r) {
-  const p = r.flowRatePerM2.split(/[-~–]/).map(x => parseFloat(x)).filter(isFinite); if (!p.length) return '';
-  const hi = Math.max(...p); return isKg(r) ? (hi < 10 || hi > 400 ? `CI ${r.flowRatePerM2} ml/min/kg 可能選錯單位` : '') : hi > 8 ? `CI ${r.flowRatePerM2} L/min/m² 可能選錯單位` : '';
+  const t = half(r.flowRatePerM2).trim(), L = ciOf(r), p = L.map(parseFloat).filter(isFinite);
+  if (t && !r.flowRateCcMinOverride && !(L.length && L.every(x => isFinite(x)))) return `CI「${t}」無法計算，請輸入數字，例如 2.4 或 2-3`; // Flow 會是空白的，要說明原因；自己填了 Flow 就不必
+  if (!p.length) return ''; const hi = Math.max(...p); return isKg(r) ? (hi < 10 || hi > 400 ? `CI ${r.flowRatePerM2} ml/min/kg 可能選錯單位` : '') : hi > 8 ? `CI ${r.flowRatePerM2} L/min/m² 可能選錯單位` : '';
 }
 function patientWarnings(r) {
   const w = {weightKg:limitWarn('weightKg', r.weightKg), heightCm:limitWarn('heightCm', r.heightCm), flowRatePerM2:ciWarn(r)}, h = num(r.heightCm), k = num(r.weightKg), dob = day(r.dateOfBirth), dt = day(r.date);
@@ -1143,7 +1149,7 @@ function modal(build, width) {
   return new Promise(res => {
     let val; const d = el('dialog', {}); if (width) d.style.width = width + 'px';
     const close = v => { val = v; d.close(); }; d.quit = async () => { if (!d.keep || await d.keep()) d.close(); };
-    d.append(...[build(close, d)].flat()); d.addEventListener('close', () => { d.remove(); res(val); settle(); });
+    d.append(...[build(close, d)].flat().filter(Boolean)); d.addEventListener('close', () => { d.remove(); res(val); settle(); });
     d.addEventListener('cancel', e => { if (e.target === d && d.keep) { e.preventDefault(); d.quit(); } });
     document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready')); settle();
   });
@@ -1182,13 +1188,15 @@ async function closeTop() {
 /* 中文輸入法選字時按的 Enter 不算。Safari 是選完字才送出那一下 Enter，所以剛選完的 0.1 秒內也不算 */
 let wordAt = 0; const safari = /Apple/.test(navigator.vendor), isEnter = e => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && Date.now() - wordAt >= 100; // iPhone 上每個瀏覽器都是 safari
 for (const t of ['compositionstart', 'compositionend']) addEventListener(t, () => { wordAt = safari && t === 'compositionend' ? Date.now() : 0; }, true);
+/* 填數字的格子：打成全形也自動換成半形，游標留在原處。輸入法還在選字時先不動畫面，選完才換 */
+const asHalf = i => { const fix = e => { const t = half(i.value), at = i.selectionStart; if (e.isComposing || t === i.value) return; i.value = t; if (document.activeElement === i) i.setSelectionRange(at, at); }; for (const t of ['input', 'compositionend', 'blur']) i.addEventListener(t, fix); return i; };
 function TF(o) {
-  const i = el('input', {type:'text', placeholder:' ', readOnly:!!(o.ro || o.pick), tabIndex:o.ro ? -1 : 0, enterKeyHint:o.ro || o.pick ? '' : 'next', autocomplete:'off', spellcheck:false, inputMode:o.num ? 'decimal' : 'text', 'aria-label':o.label || o.aria || ''});
+  const digit = o.num || o.half, i = el('input', {type:'text', placeholder:' ', readOnly:!!(o.ro || o.pick), tabIndex:o.ro ? -1 : 0, enterKeyHint:o.ro || o.pick ? '' : 'next', autocomplete:'off', spellcheck:false, inputMode:o.num ? 'decimal' : 'text', 'aria-label':o.label || o.aria || ''});
   i.value = o.get ? o.get() : (o.obj[o.key] ?? '');
   const b = el('div', {class:'tf' + (o.ro ? ' ro' : '') + (o.pick ? ' pick' : '') + (o.cls ? ' ' + o.cls : '')}, i, o.label && el('label', {}, o.label), o.sfx && el('span', {class:'sfx'}, o.sfx));
   if (o.icon) { const s = ico(o.icon); s.classList.add('ic'); b.append(s); }
-  if (o.pick) { b.addEventListener('click', o.pick); i.addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); o.pick(); } }); }
-  else if (!o.ro) i.addEventListener('input', () => { o.set ? o.set(i.value) : o.obj[o.key] = i.value; dirty(); o.on && o.on(); });
+  if (o.pick) { b.addEventListener('click', o.pick); i.addEventListener('keydown', e => { if (e.key === ' ' || (o.digits && /^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey)) { e.preventDefault(); o.pick(e.key.trim()); } }); } // digits：直接打數字也會打開，第一個數字帶進去
+  else if (!o.ro) { if (digit) asHalf(i); i.addEventListener('input', () => { const v = digit ? half(i.value) : i.value; o.set ? o.set(v) : o.obj[o.key] = v; dirty(); o.on && o.on(); }); }
   b.inp = i; b.sync = () => { i.value = o.get ? o.get() : (o.obj[o.key] ?? ''); };
   return b;
 }
@@ -1201,42 +1209,60 @@ function SEL(o) {
   mark(); return b;
 }
 const nowStr = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-function pickTime(cur) {
+function pickTime(cur, clear) {
   const [h0, m0] = (mins(cur) !== null ? cur : nowStr()).split(':');
   return modal((close, d) => {
-    const mk = v => el('input', {type:'text', inputMode:'numeric', value:pad(+v), onfocus:e => e.target.select()});
+    /* 剛移到的格子，打下去就取代原本的數字（fresh）。不能只靠選取：Safari 打開視窗時會把選取取消，iPhone 的游標還會停在數字後面，打 0930 就變成別的時間 */
+    const at = x => { x.focus(); x.select(); x.fresh = true; }, mk = v => el('input', {type:'text', inputMode:'numeric', value:pad(+v), onfocus:e => { e.target.select(); e.target.fresh = true; }});
     const h = mk(h0), m = mk(m0), good = (x, n) => /^\d{1,2}$/.test(x.value) && +x.value < n;
-    const ok = () => { const a = good(h, 24), b = good(m, 60); h.classList.toggle('bad', !a); m.classList.toggle('bad', !b); if (a && b) close(pad(+h.value) + ':' + pad(+m.value)); else (a ? m : h).focus(); };
-    h.addEventListener('input', () => { const t = h.value.replace(/\D/g, ''); h.value = t.slice(0, 2); if (t.length > 2) { m.value = t.slice(2, 4); m.focus(); m.setSelectionRange(9, 9); } else if (t.length === 2 && good(h, 24)) m.focus(); });
-    m.addEventListener('input', () => { m.value = m.value.replace(/\D/g, '').slice(0, 2); });
-    d.addEventListener('keydown', e => { if (isEnter(e) && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } if (e.key === ':' && e.target === h) { e.preventDefault(); m.focus(); } });
-    d.addEventListener('ready', () => h.focus());
-    d.className = 'high'; return [el('h3', {}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', ok, 'fill'))];
+    const ok = () => { const a = good(h, 24), b = good(m, 60); h.classList.toggle('bad', !a); m.classList.toggle('bad', !b); if (a && b) close(pad(+h.value) + ':' + pad(+m.value)); else at(a ? m : h); };
+    const on = (x, fn) => { for (const t of ['input', 'compositionend']) x.addEventListener(t, e => { if (e.isComposing && !/^\d+$/.test(e.data || '')) return; if (x.fresh && e.data) x.value = e.data; x.fresh = false; fn(); }); }; // 輸入法還在選字時先不動，選完才整理
+    on(h, () => { const t = half(h.value).replace(/\D/g, ''); h.value = t.slice(0, 2); if (t.length > 2) { m.value = t.slice(2, 4); m.focus(); m.setSelectionRange(9, 9); m.fresh = false; } else if (t.length === 2 && good(h, 24)) at(m); });
+    on(m, () => { m.value = half(m.value).replace(/\D/g, '').slice(0, 2); });
+    d.addEventListener('keydown', e => { if (isEnter(e) && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } if (e.key === ':' && e.target === h) { e.preventDefault(); at(m); } });
+    d.addEventListener('ready', () => at(h));
+    d.className = 'high'; return [el('h3', {}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, clear && cur && btn('Clear', () => close(''), 'text danger'), btn('Cancel', () => close()), btn('OK', ok, 'fill'))];
   });
 }
-/* 民國日期滾輪 */
-function pickDate(cur, def) {
-  const [y0, m0, d0] = (cur || def).split('-').map(Number), Y = new Date().getFullYear();
+/* 打進來的日期：6、7 位數字是民國（500308、0500308），8 位是西元（19610308）；也可以隔開（50/3/8、1961-03-08、民國50年3月8日），年份小於 1000 當作民國。看不懂或沒有這一天時是 null */
+function readDate(s, last) {
+  const p = /^(\d{4}|\d{2,3})(\d\d)(\d\d)$/.exec(half(s).trim()) || /^(?:民國|西元)?\s*(\d{1,4})[年/.\s-]+(\d{1,2})[月/.\s-]+(\d{1,2})\s*日?$/.exec(half(s).trim()); if (!p) return null;
+  const [n, m, d] = p.slice(1).map(Number), y = n && n < 1000 ? n + 1911 : n; return y >= 1900 && y <= last && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate() ? {y, m, d} : null;
+}
+/* 民國日期滾輪，也可以直接打數字。電腦：視窗打開就能打，不用先點輸入格（這時中文輸入法不會介入）；手機：按「直接打數字」才換成輸入格，平常不跳出鍵盤。
+   clear：可以清空，這時傳回空字串；first：在表單上就打下去的第一個數字 */
+function pickDate(cur, def, {clear, first} = {}) {
+  const [y0, m0, d0] = (cur || def).split('-').map(Number), end = Math.max(new Date().getFullYear() + 1, y0), touch = byHand(), roc = y => y > 1911 ? y - 1911 : '前' + (1912 - y);
   return modal((close, d) => {
-    const v = {y:y0, m:m0, d:d0}, foot = el('div', {class:'wf'});
+    const v = {y:y0, m:m0, d:d0}, foot = el('div', {class:'wf', role:'status'}), eg = def.split('-').map((x, i) => i ? x : roc(+x)).join('');
+    const q = asHalf(el('input', {type:'text', inputMode:'numeric', placeholder:' ', autocomplete:'off', spellcheck:false, enterKeyHint:'done', 'aria-label':'直接打數字'})), box = el('div', {class:'tf', hidden:touch}, q, el('label', {}, '直接打數字，例如 ' + eg)); let typing = false; // typing：手機已經換成輸入格
     const wheel = (key, a, b, lab) => {
       const u = el('ul', {tabIndex:0}); let t;
       u.fill = (hi) => { u.replaceChildren(...Array.from({length:hi - a + 1}, (_, i) => el('li', {onclick:e => u.go(a + i, true)}, lab(a + i)))); u.hi = hi; };
       u.mark = () => [...u.children].forEach((li, i) => li.classList.toggle('on', a + i === v[key]));
       u.go = (n, smooth) => u.scrollTo({top:(n - a) * 36, behavior:smooth ? 'smooth' : 'instant'});
-      u.addEventListener('scroll', () => { clearTimeout(t); const n = Math.min(u.hi, Math.max(a, a + Math.round(u.scrollTop / 36))); if (n !== v[key]) { v[key] = n; upd(); } });
+      u.addEventListener('scroll', () => { clearTimeout(t); const n = Math.min(u.hi, Math.max(a, a + Math.round(u.scrollTop / 36))); if (n !== v[key] && !typing) { v[key] = n; q.value = ''; upd(); } });
       u.addEventListener('keydown', e => { const k = {ArrowUp:-1, ArrowDown:1, PageUp:-10, PageDown:10}[e.key]; if (k) { e.preventDefault(); u.go(Math.min(u.hi, Math.max(a, v[key] + k))); } });
       u.fill(b); return u;
     };
-    const roc = y => y > 1911 ? y - 1911 : '前' + (1912 - y);
-    const uy = wheel('y', 1900, Math.max(Y + 1, y0), y => `${y}（${roc(y)}）`), um = wheel('m', 1, 12, x => x), ud = wheel('d', 1, 31, x => x);
+    const uy = wheel('y', 1900, end, y => `${y}（${roc(y)}）`), um = wheel('m', 1, 12, x => x), ud = wheel('d', 1, 31, x => x);
     const upd = () => {
       const last = new Date(v.y, v.m, 0).getDate(); if (ud.hi !== last) { const keep = Math.min(v.d, last); ud.fill(last); v.d = keep; ud.go(keep); }
-      uy.mark(); um.mark(); ud.mark(); foot.textContent = `民國 ${roc(v.y)} 年 ${pad(v.m)} 月 ${pad(v.d)} 日`;
+      uy.mark(); um.mark(); ud.mark(); say();
     };
-    d.addEventListener('ready', () => { const s = {...v}; uy.go(s.y); um.go(s.m); ud.go(s.d); Object.assign(v, s); upd(); uy.focus(); });
-    d.className = 'low'; return [el('h3', {}, '選擇日期（民國）'), el('div', {class:'wt'}, el('span', {}, '年'), el('span', {}, '月'), el('span', {}, '日')), el('div', {class:'wh'}, uy, um, ud), foot,
-      el('div', {class:'ac'}, btn('取消', () => close()), btn('確定', () => close(`${v.y}-${pad(v.m)}-${pad(v.d)}`), 'fill'))];
+    const say = bad => { const p = q.value.trim() || typing ? readDate(q.value, end) : v; box.classList.toggle('warn', !!bad); foot.classList.toggle('err', !!bad);
+      foot.textContent = p ? `民國 ${roc(v.y)} 年 ${pad(v.m)} 月 ${pad(v.d)} 日` + (typing ? `（${v.y} 年）` : '') : (bad ? '日期不對，' : '') + '民國 6 或 7 位，西元 8 位'; };
+    const jump = s => { Object.assign(v, s); upd(); uy.go(v.y); um.go(v.m); ud.go(v.d); };
+    q.addEventListener('input', () => { const p = readDate(q.value, end); p ? jump(p) : say(); });
+    const type = () => { if (touch && !typing) { typing = true; box.hidden = false; key.hidden = head.hidden = wh.hidden = true; d.className = 'high'; say(); } if (touch) q.focus(); }, put = t => { type(); q.value = t; q.dispatchEvent(new Event('input')); };
+    const ok = () => { const p = q.value.trim() || typing ? readDate(q.value, end) : v; if (p) return close(`${p.y}-${pad(p.m)}-${pad(p.d)}`); say(true); (typing ? q : uy).focus(); };
+    const keys = e => { if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return; if (isEnter(e) && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) ok(); } if (e.target === q) return;
+      if (/^[\d/.-]$/.test(e.key)) { e.preventDefault(); put(q.value + e.key); } else if (e.key === 'Backspace' && q.value) { e.preventDefault(); put(q.value.slice(0, -1)); } };
+    addEventListener('keydown', keys); d.addEventListener('close', () => removeEventListener('keydown', keys));
+    d.addEventListener('ready', () => { jump({...v}); uy.focus(); if (first) put(first); });
+    const key = el('button', {type:'button', class:'link', hidden:!touch, onclick:type}, '直接打數字'), head = el('div', {class:'wt'}, el('span', {}, '年'), el('span', {}, '月'), el('span', {}, '日')), wh = el('div', {class:'wh'}, uy, um, ud);
+    d.className = 'low'; return [el('div', {class:'wq'}, el('h3', {}, '選擇日期（民國）'), key), box, head, wh, foot,
+      el('div', {class:'ac'}, clear && cur && btn('清除', () => close(''), 'text danger'), btn('取消', () => close()), btn('確定', ok, 'fill'))];
   }, 420);
 }
 /* 多選清單 */
@@ -1375,7 +1401,8 @@ async function leaveForm() {
     await added; const ok = await flush(); if (ok === false && !(failed.lost && Draft.put()) && !await confirmDlg('儲存失敗', '這筆記錄無法寫入瀏覽器，離開會遺失剛才的修改。\n建議先取消，按「下載」匯出 JSON。', '仍要離開')) return; // 只是斷線的話已經暫存，重新連線後會加回去
     const filed = await backupCurrent(); saved = ok === false || !(pending || adding || (filed && backupDue));
   }
-  if (pending) Draft.put(); $('form').inert = true; R = lastRec = drawState = null; if ($('snk').dataset.form) $('snk').hidden = true; if (unlock) unlock(); unlock = null; shown = Math.max(PAGE, listAt ? listAt.shown : 0); await renderHome().catch(noHome); show('home'); Cloud.kick(0);
+  const fresh = (born === recId || (listAt && listAt.born && listAt.id === recId)) && recId; if (pending) Draft.put(); // 後面那個：填到一半重新載入過
+  $('form').inert = true; R = lastRec = drawState = null; if ($('snk').dataset.form) $('snk').hidden = true; if (unlock) unlock(); unlock = null; shown = Math.max(PAGE, listAt ? listAt.shown : 0); await renderHome(fresh).catch(noHome); show('home'); Cloud.kick(0);
 }
 /* ---------- 同一個病歷號、同一天已經有記錄 ----------
    兩台各建一筆，或忘了已經建過時提醒，可以直接打開那一筆。只提醒、不擋：同一天可能真的開兩次刀。
@@ -1487,7 +1514,7 @@ function renderForm() {
   const hint = (f, key, many) => { const dl = el('datalist', {id:'dl_' + f.inp.getAttribute('aria-label')}), fill = () => { const v = f.inp.value, i = many ? Math.max(...[...',，、;；'].map(c => v.lastIndexOf(c))) + 1 : 0, head = v.slice(0, i); dl.replaceChildren(...presets[key].filter(n => !head.includes(n)).map(n => el('option', {value:head + (i ? ' ' : '') + n}))); };
     f.inp.setAttribute('list', dl.id); f.inp.addEventListener('input', fill); fill(); f.append(dl); return f; };
   const names = (key, label) => { const f = TF({label, get:() => R[key].join(', '), set:v => { R[key] = v.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean); }}); f.inp.addEventListener('blur', () => R && f.sync()); return hint(f, key, true); };
-  const dateF = (key, label, def) => { const f = TF({label, icon:'cal', cls:'day', get:() => day(R[key]), pick:async () => { const v = await pickDate(day(R[key]), def()); if (v) { R[key] = v + 'T00:00:00.000'; f.sync(); dirty(); recalc(); } }}); return f; };
+  const dateF = (key, label, def, clear) => { const put = x => { R[key] = x; dirty(); recalc(); }, f = TF({label, icon:'cal', cls:'day', digits:1, get:() => day(R[key]), pick:async k => { const was = R[key], v = await pickDate(day(was), def(), {clear, first:typeof k === 'string' && k}); if (v) put(v + 'T00:00:00.000'); else if (v === '') { put(null); snack(`已清除 ${label} ${day(was)}`, {action:'復原', fn:() => put(was)}); } }}); sync.push(f.sync); return f; };
   statusEl = el('span', {class:'st'});
   const h2 = el('h2', {}, '人工心肺機使用記錄表'), chip = Cloud.chip(), bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), chip ? el('div', {class:'tt'}, h2, chip) : h2, statusEl,
     el('div', {class:'grp'}, ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
@@ -1496,17 +1523,17 @@ function renderForm() {
 
   const patient = section('Patient Information', () => {
     const ageF = TF({ro:true, label:'Age', get:() => age(R)}), bsaF = TF({ro:true, label:'BSA (M²)', cls:'nw', get:() => { const b = bsa(R); return b ? b.toFixed(2) : ''; }});
-    const flow = TF({label:'Perfusion Flow (ml/min)', cls:'pf', get:() => flowOf(R), set:v => { R.flowRateCcMinOverride = v; }});
+    const flow = TF({label:'Perfusion Flow (ml/min)', cls:'pf', half:1, get:() => flowOf(R), set:v => { R.flowRateCcMinOverride = v; }, on:recalc});
     flow.inp.addEventListener('blur', () => R && flow.sync());
     sync.push(() => { ageF.sync(); bsaF.sync(); if (document.activeElement !== flow.inp) flow.sync(); });
-    const ci = g('flowRatePerM2', 'CI', {on:recalc});
+    const ci = g('flowRatePerM2', 'CI', {on:recalc, half:1});
     const u = el('select', {class:'unit', 'aria-label':'CI 單位', onchange:() => { R.ciUnit = u.value; dirty(); recalc(); }}, el('option', {value:'l/min/m²'}, 'L/min/m²'), el('option', {value:'ml/min/kg'}, 'ml/min/kg'));
     u.value = isKg(R) ? 'ml/min/kg' : 'l/min/m²'; ci.append(u); ci.classList.add('ci');
     const pw = (f, k) => markWarn(f, () => patientWarnings(R)[k]);
-    twinTop = el('div', {class:'r r3'}, g('name', 'Name', {on:() => twinSoon(400)}), g('medicalRecordNo', 'Medical Record No.', {on:() => twinSoon(400)}), dateF('date', 'Date', () => isoDay(new Date()))); sync.push(() => twinSoon(400));
+    twinTop = el('div', {class:'r r3'}, g('name', 'Name', {on:() => twinSoon(400)}), g('medicalRecordNo', 'Medical Record No.', {on:() => twinSoon(400), half:1}), dateF('date', 'Date', () => isoDay(new Date()))); sync.push(() => twinSoon(400));
     return [
       twinTop, ...twinLines(),
-      el('div', {class:'r r5'}, pw(Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01'), {className:'tf pick day f2'}), 'dateOfBirth'), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward'), g('bed', 'Bed')),
+      el('div', {class:'r r5'}, pw(Object.assign(dateF('dateOfBirth', 'Date of Birth', () => '1970-01-01', true), {className:'tf pick day f2'}), 'dateOfBirth'), ageF, SEL({obj:R, key:'gender', label:'Gender', opts:['','M','F']}), g('ward', 'Ward', {half:1}), g('bed', 'Bed', {half:1})),
       el('div', {class:'r r7'}, pw(g('weightKg', 'Weight (kg)', {num:1, on:recalc}), 'weightKg'), pw(g('heightCm', 'Height (cm)', {num:1, on:recalc}), 'heightCm'), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-'], cls:'nw'}), pw(ci, 'flowRatePerM2'), flow),
       warnLine(() => [...new Set(Object.values(patientWarnings(R)).filter(Boolean))])];
   });
@@ -1515,7 +1542,7 @@ function renderForm() {
   const lines = section('Lines & Cannulation', () => {
     const ck = (k, t) => el('label', {class:'ck'}, el('input', {type:'checkbox', checked:!!R[k], onchange:e => { R[k] = e.target.checked; dirty(); }}), t);
     const tr = (n, size, ...cks) => el('tr', {class:!size ? 'n' : cks.length < 3 ? 'two' : ''}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
-    const szU = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), SEL({obj:R, key:k + 'Unit', opts:['Fr','mm'], cls:'s u', aria:n + ' 單位'})), szF = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', aria:n + ' size'}), el('small', {}, 'Fr'));
+    const szU = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', half:1, aria:n + ' size'}), SEL({obj:R, key:k + 'Unit', opts:['Fr','mm'], cls:'s u', aria:n + ' 單位'})), szF = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', half:1, aria:n + ' size'}), el('small', {}, 'Fr'));
     return el('table', {class:'ln'}, el('thead', {}, el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Size'), el('th', {}, 'Site'))), el('tbody', {},
       tr('Arterial Line', szU('arterialLine', 'Arterial Line'), ck('ao','AO'), ck('fa','FA')), tr('Venous Line', szF('venousLine', 'Venous Line'), ck('svc','SVC'), ck('ivc','IVC'), ck('ra','RA'), ck('fv','FV')),
       tr('SACP', szU('sacpLine', 'SACP'), ck('sacpRcca','RCCA'), ck('sacpLcca','LCCA')), tr('RCP', szF('rcpLine', 'RCP'), ck('rcpSvc','SVC')), tr('Venting', '', ck('ventingLA','LA'), ck('ventingLV','LV')),
@@ -1549,7 +1576,7 @@ function renderForm() {
     return [...L.map((e, i) => el('div', {class:'tr dr'}, drugCells(e), removeBtn(L, i, newDrug, redraw))),
       addLink('Add Drug', () => { L.push(newDrug()); dirty(); redraw(); })]; });
   const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
-    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k)}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const v = await pickTime(e.time); if (v) { e.time = v; t.sync(); dirty(); recalc(); } }}), 'Time');
+    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k), half:k !== 'note'}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const put = x => { e.time = x; dirty(); recalc(); }, t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const was = e.time, v = await pickTime(was, true); if (v) put(v); else if (v === '') { put(''); snack(`已清除時間 ${was}`, {action:'復原', fn:() => put(was)}); } }}), 'Time'); sync.push(t.sync);
       return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), el('span', {}, '/'), c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
     return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, ['Time','Source',...bgKeys.map(x => x[1] === 'Note' ? '' : x[1]),''].map(x => el('span', {}, x))), rows), warnLine(() => L.flatMap(gasWarnings)), el('div', {class:'gl'}, addLink('Add Blood Gas Entry', () => { L.push(newBG()); dirty(); redraw(); }), gasPhotoBtn(redraw))]; });
   const comments = section('Comments', () => commentUI());
@@ -1606,10 +1633,12 @@ function gasZoom(S, i) {
     const h = el('h3', {}), img = el('img', {}), mark = el('i', {}), pic = el('div', {class:'gz'}, img, mark), slot = el('div', {class:'gzi'});
     const prev = btn('上一格', () => go(i - 1), 'text again'), nxt = btn('下一格', () => go(i + 1), 'text again'), ok = btn('完成', () => close(), 'fill'); ok.autofocus = true; // 手機上才不會一打開就跳出鍵盤
     const go = n => { i = n; const {name, zoom, row, fields} = S[i]; h.textContent = name; img.src = zoom(); img.alt = '放大的照片：' + name; mark.hidden = !row; prev.disabled = !i; nxt.disabled = i === S.length - 1;
-      slot.replaceChildren(...fields.map(([n, x]) => { const c = el('input', {type:x.type, inputMode:x.inputMode, value:x.value, disabled:x.disabled, 'aria-label':'放大核對 ' + n}), q = () => c.classList.toggle('q', x.classList.contains('q')); c.addEventListener('input', () => { x.value = c.value; x.dispatchEvent(new Event('input')); q(); }); c.addEventListener('keydown', e => { if (!isEnter(e)) return; e.preventDefault(); if (i === S.length - 1) return ok.focus(); go(i + 1); const x = slot.querySelector('input:enabled'); if (x) { x.focus(); x.select(); } else nxt.focus(); }); q(); return el('label', {}, x.disabled ? n + '（選 Venous 才會填入）' : n, c); })); };
+      slot.replaceChildren(...fields.map(([n, x]) => { const c = el('input', {type:x.type, inputMode:x.inputMode, value:x.value, disabled:x.disabled, 'aria-label':'放大核對 ' + n}), q = () => c.classList.toggle('q', x.classList.contains('q')); if (c.type === 'text') asHalf(c); c.addEventListener('input', () => { x.value = c.value; x.dispatchEvent(new Event('input')); q(); }); c.addEventListener('keydown', e => { if (!isEnter(e)) return; e.preventDefault(); if (i === S.length - 1) return ok.focus(); go(i + 1); const x = slot.querySelector('input:enabled'); if (x) { x.focus(); x.select(); } else nxt.focus(); }); q(); return el('label', {}, x.disabled ? n + '（選 Venous 才會填入）' : n, c); })); };
     go(i); return [h, pic, slot, el('div', {class:'ac'}, prev, nxt, ok)];
   }, 620);
 }
+/* 辨識程式在太舊的系統上不能執行。換一張照片也沒有用，要說清楚，不要只顯示英文錯誤 */
+const tooOld = e => !!window.WebAssembly && e instanceof WebAssembly.CompileError;
 async function gasPhoto(files, redraw) {
   let open = true; const turn = gasPhoto.turn = (gasPhoto.turn || 0) + 1;
   const res = await modal((close, d) => {
@@ -1617,13 +1646,13 @@ async function gasPhoto(files, redraw) {
     const box = el('div', {class:'gp'}), msg = el('div', {class:'say', role:'status'}, '讀取照片…'), go = btn('已核對，填入', () => close(cards.filter(c => c.use.checked).map(c => c.value())), 'fill'), cards = []; let all = []; go.hidden = true;
     const card = p => {
       const dup = p.time && R.monitoringData.some(m => m.time === p.time), twin = p.time && all.some(q => q !== p && q.time === p.time), use = el('input', {type:'checkbox', checked:!dup, onchange:() => upd()}), tm = el('input', {type:'time', value:p.time, 'aria-label':'Time', oninput:() => upd()});
-      const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()}), I = {};
+      const src = el('select', {'aria-label':'Source', onchange:() => upd()}, ['','Arterial','Venous'].map(x => el('option', {value:x}, x || '請選擇'))), tp = asHalf(el('input', {type:'text', inputMode:'decimal', value:p.temp, 'aria-label':'Temp', oninput:() => upd()})), I = {};
       const pic = (src, alt, name) => el('button', {type:'button', class:'zm', title:'點一下放大', 'aria-label':'放大' + alt, onclick:e => { e.preventDefault(); const S = [{name:'Time／Temp', zoom:p.zoom || (() => p.head), fields:[['Time', tm], ['Temp', tp]]}, ...GP.map(([k, n]) => ({name:n, zoom:p.cells[k].zoom || (() => p.cells[k].img), row:true, fields:[[n, I[k]]]}))]; gasZoom(S, Math.max(0, S.findIndex(s => s.name === name))); }}, el('img', {src, alt}));
-      const rows = GP.map(([k, n]) => { const c = p.cells[k], sure = c.sure && !limitWarn(k, c.v), i = I[k] = el('input', {type:'text', inputMode:'decimal', value:sure ? c.v : '', 'aria-label':n, oninput:() => upd()}); return el('label', {}, pic(c.img, '照片中的 ' + n, n), el('span', {}, n), i); });
+      const rows = GP.map(([k, n]) => { const c = p.cells[k], sure = c.sure && !limitWarn(k, c.v), i = I[k] = asHalf(el('input', {type:'text', inputMode:'decimal', value:sure ? c.v : '', 'aria-label':n, oninput:() => upd()})); return el('label', {}, pic(c.img, '照片中的 ' + n, n), el('span', {}, n), i); });
       const note = el('small', {class:'gv', hidden:!p.veil || !!p.time}, '「Time」這行沒有完整露出（多半是被上方的書籤列蓋住），看不準，請自行輸入。拍照前把網頁捲到最上面，就能自動填入。');
       const o = {use, node:el('section', {class:'gc'}, el('label', {class:'gu'}, use, el('b', {}, '填入這一組'), dup ? el('small', {}, `（表單已有 ${p.time} 的資料）`) : twin && el('small', {}, '（另一組時間相同，請確認）')), pic(p.head, '照片中的時間與體溫', 'Time／Temp'), note,
           el('div', {class:'g3'}, el('label', {}, 'Time', tm), el('label', {}, 'Source', src), el('label', {}, 'Temp', tp)), rows, el('small', {class:'gn'}, 'SO2 只有選 Venous 時才會填入 SvO2。')),
-        value:() => ({...newBG(), time:tm.value, source:src.value, temp:tp.value.trim(), ...Object.fromEntries(GP.map(([k]) => [k, k === 'svO2' && src.value !== 'Venous' ? '' : I[k].value.trim()]))}),
+        value:() => ({...newBG(), time:tm.value, source:src.value, temp:half(tp.value).trim(), ...Object.fromEntries(GP.map(([k]) => [k, k === 'svO2' && src.value !== 'Venous' ? '' : half(I[k].value).trim()]))}),
         check:() => { let n = 0; note.hidden = !p.veil || !!tm.value; I.svO2.disabled = src.value !== 'Venous'; for (const [i, k] of [[tm, ''], [src, ''], [tp, 'temp'], ...GP.map(([k]) => [I[k], k])]) { const bad = !i.disabled && (!i.value.trim() || !!limitWarn(k, i.value)); i.classList.toggle('q', bad); if (bad) n++; } o.node.classList.toggle('off', !use.checked); return use.checked ? n : 0; }};
       return o;
     };
@@ -1634,11 +1663,11 @@ async function gasPhoto(files, redraw) {
         const found = []; let n = 0;
         for (const f of files) { n++; const at = files.length > 1 ? `第 ${n} / ${files.length} 張：` : '';
           let im; try { im = await createImageBitmap(f); const out = await GasOCR.read(im, t => { if (!open) throw new Error('已取消'); msg.textContent = at + t; }); if (!open) return; if (out.length) found.push(out); else if (files.length > 1) lost.push(`第 ${n} 張找不到血氣表格，沒有讀取。`); }
-          catch (e) { if (!open) { if (turn === gasPhoto.turn) GasOCR.stop().catch(() => {}); return; } if (files.length === 1) throw e; console.error(e); lost.push(`第 ${n} 張無法辨識，沒有讀取。`); }
+          catch (e) { if (!open) { if (turn === gasPhoto.turn) GasOCR.stop().catch(() => {}); return; } if (files.length === 1 || tooOld(e)) throw e; console.error(e); lost.push(`第 ${n} 張無法辨識，沒有讀取。`); }
           finally { if (im) im.close(); } }
         const out = all = mergeGas(found); if (!out.length) { msg.textContent = '找不到血氣表格。請正對螢幕、讓整個表格入鏡，避開反光再拍一次。'; return; }
         cards.push(...out.map(card)); box.append(...cards.map(c => c.node)); go.hidden = false; upd();
-      } catch (e) { if (open) { console.error(e); msg.textContent = '無法辨識：' + (e.message || e); } }
+      } catch (e) { if (open) { console.error(e); msg.textContent = tooOld(e) ? '這台裝置的系統太舊，不能讀照片上的數字（iPhone 需要 iOS 16.4 以上）。請直接輸入數字，或改用另一台裝置拍照。' : '無法辨識：' + (e.message || e); } }
     })();
     return [el('h3', {}, '拍照填入血氣資料'), msg, box, el('div', {class:'ac'}, btn('取消', () => close()), go)];
   }, 860);
@@ -1809,8 +1838,8 @@ let items = [], broken = [], query = '', sortKey = 'date', sortDir = -1, range =
 const COLS = [['name','姓名'],['medicalRecordNo','病歷號'],['date','日期'],['diagnosis','診斷'],['surgeons','手術醫師']];
 const cell = (r, k) => k === 'date' ? day(r.date) : k === 'surgeons' ? r.surgeons.join(', ') : r[k];
 function filtered() {
-  const q = query.trim().toLowerCase();
-  return items.filter(({rec:r}) => !r.deletedAt && (!q || [r.name, r.medicalRecordNo, r.diagnosis, ...r.surgeons, ...r.technologists, ...r.procedures].some(x => x.toLowerCase().includes(q))) && (!range || (day(r.date) && (!range[0] || day(r.date) >= range[0]) && (!range[1] || day(r.date) <= range[1]))))
+  const q = half(query).trim().toLowerCase(); // 不分全形、半形
+  return items.filter(({rec:r}) => !r.deletedAt && (!q || [r.name, r.medicalRecordNo, r.diagnosis, ...r.surgeons, ...r.technologists, ...r.procedures].some(x => half(x).toLowerCase().includes(q))) && (!range || (day(r.date) && (!range[0] || day(r.date) >= range[0]) && (!range[1] || day(r.date) <= range[1]))))
     .sort((a, b) => order.compare(cell(a.rec, sortKey), cell(b.rec, sortKey)) * sortDir);
 }
 const noHome = e => { console.error(e); if (!$('home').firstChild) $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '讀不到這台裝置裡的記錄'), '正在重新讀取。如果一直沒有出現，請關掉這個分頁，再重新打開網站。')); mend(); };
@@ -1819,7 +1848,13 @@ async function readHome() {
   const due = r => r && r.deletedAt && Date.now() - new Date(r.deletedAt) > 30 * 864e5, old = L.filter(x => due(x.rec)); for (const x of old) await delRec(x.id, o => due(o.rec));
   return [L.filter(x => !old.includes(x)), all.filter(x => x.bad)];
 }
-async function renderHome() { [items, broken] = await readHome(); drawHome(); }
+async function renderHome(fresh) { [items, broken] = await readHome(); if (typeof fresh === 'string') reveal(fresh); drawHome(); }
+/* 剛新增的那一筆一定看得到，不然會以為沒有存到：被搜尋或日期篩選擋住時，把擋住它的清掉；排在很後面時，先畫到那一筆 */
+function reveal(id) {
+  const x = items.find(x => x.id === id && !x.rec.deletedAt), at = () => filtered().indexOf(x), q = query, r = range; if (!x) return;
+  if (at() < 0) query = ''; if (at() < 0) { query = q; range = null; if (at() < 0) query = ''; }
+  if (q !== query || r !== range) snack(`已清除${[q !== query && '搜尋', r !== range && '日期篩選'].filter(Boolean).join('和')}，才看得到剛新增的記錄`, {ms:7000}); shown = Math.max(shown, at() + 1);
+}
 function drawHome() {
   const live = items.filter(x => !x.rec.deletedAt).length, trash = items.length - live;
   const file = el('input', {type:'file', accept:'.json,application/json', multiple:true, hidden:true, onchange:() => importFiles([...file.files])});
@@ -1887,6 +1922,7 @@ async function batchHTML(list) {
    - 每筆記錄帶版本向量 vv {裝置代號:次數}。雲端版本「包含」本機版本時直接更新；兩邊都改過時自動合併（見 merge），改到同一格才兩份都保留、請使用者選。
    - 雲端檔案遺失不視為刪除，會重新上傳；永久刪除則以刪除標記同步。 */
 const Cloud = (() => {
+  AbortSignal.timeout ||= ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // iOS 15 沒有這個功能，少了它每次連線都會失敗
   const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files', SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const FIELDS = 'id,name,md5Checksum,createdTime,appProperties,size', ITER = 600000, enc = new TextEncoder(), dec = new TextDecoder();
   let cfg = null, tok = null, state = 'off', note = '', left = 0, kickT = null, idleT = null, again = false, told = '', step = null, held = null;
@@ -2275,7 +2311,7 @@ function openSettings() {
 
 /* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
    RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
-const RELEASE = '1.0.3';
+const RELEASE = '1.0.4';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {

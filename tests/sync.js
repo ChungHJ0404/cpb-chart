@@ -8,6 +8,7 @@ run(async () => {
   ok('雲端看不到明文', ![...drive.files.values()].some(f => f.body && (f.body.includes('測試') || f.body.includes('medicalRecordNo'))));
   await B.click('#cloudbar'); await B.click('text=用 Google 帳號登入'); await B.fill('[aria-label="同步密碼"]', 'wrong-password'); await B.click('dialog .btn.fill');
   ok('同步密碼錯誤會擋下', await B.waitForFunction(() => /不正確/.test(document.querySelector('dialog .er0').textContent)).then(() => true, () => false));
+  ok('輸入同步密碼的畫面沒有多出奇怪的字', !/null|undefined|NaN|\[object/.test(await B.textContent('dialog')), await B.textContent('dialog'));
   await B.fill('[aria-label="同步密碼"]', 'correct-horse-1'); await B.click('dialog .btn.fill'); await B.waitForSelector('dialog', {state:'detached'}); await synced(B);
   ok('第二台下載 2 筆', (await all(B)).length === 2);
 
@@ -60,6 +61,10 @@ run(async () => {
   for (const [what, re, skip] of [['讀密碼說明檔', 'alt=media', 0], ['下載記錄', 'alt=media', 1], ['讀檔案清單', 'nextPage', 0]]) { await edit(A, 'r5', {ward:what}); await sync(A);
     await B.evaluate(([re, skip]) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => new RegExp(re).test(u) && n++ === skip ? f('/half') : f(u, o); window.heal = () => { window.fetch = f; }; }, [re, skip]); await once(B); const t = await B.textContent('#cloudbar');
     await B.evaluate(() => heal()); await sync(B); ok(what + '到一半斷線：說明是離線，之後自己接上', /^離線/.test(t) && (await all(B)).find(x => x.id === 'r5').ward === what, t); }
+
+  // 停在 iOS 15 的舊 iPhone：沒有 AbortSignal.timeout，一樣能登入、上傳、下載；太久沒有回應也會停下來
+  const D = await device(b, site, {drive, phone:true, init:() => { delete AbortSignal.timeout; }}); await join(D, 'correct-horse-1'); const n0 = (await all(D)).length; await add(D, 'old15', '舊手機新增'); await sync(D); await sync(A); await edit(A, 'old15', {ward:'15'}); await sync(A); await sync(D);
+  ok('iOS 15 的舊 iPhone 也能登入、下載、上傳', n0 === (await all(A)).length - 1 && (await all(A)).some(x => x.name === '舊手機新增') && (await all(D)).find(x => x.id === 'old15').ward === '15', [n0, await D.textContent('#cloudbar')]); ok('沒有回應時會停下來，不會一直等', await D.evaluate(async () => { const s = AbortSignal.timeout(60), a = s.aborted; await new Promise(r => setTimeout(r, 200)); return !a && s.aborted; })); await D.context().close(); await sync(B);
 
   // 網路慢也要傳得完：檔案越大，等越久
   await B.evaluate(() => { const f = AbortSignal.timeout.bind(AbortSignal); window.waits = []; AbortSignal.timeout = ms => { waits.push(ms); return f(ms); }; }); await add(B, 'big', '很多照片', {commentImages:Array.from({length:3}, (_, i) => String(i).repeat(1e6))}); await once(B); const up = await B.evaluate(() => Math.max(...waits.splice(0)));
