@@ -19,10 +19,11 @@ run(async () => {
 
   // 沒有辦法上傳時要警告
   drive.tokens.clear(); await add(B, 'r戊', '戊'); await once(B); await B.evaluate(() => { $('snk').hidden = true; }); await open(B, '丙'); await B.fill('[aria-label="Ward"]', '沒傳'); await B.evaluate(() => closeForm()); ok('（準備）登入過期', /登入/.test(await B.textContent('#cloudbar')));
-  B.context().email = 'other@example.com'; await B.context().setOffline(true); await once(B); await stop(B, '只清除這台裝置'); await B.waitForSelector('text=/還沒有上傳到雲端/'); t = await B.textContent('dialog'); ok('還有沒上傳的：清楚警告有幾筆', /有 2 筆記錄還沒有上傳到雲端，清除後就沒有了/.test(t) && /仍要清除/.test(t), t); await B.click('dialog >> text="取消"'); await B.context().setOffline(false); B.context().email = 'test@example.com'; await B.waitForFunction(() => /點這裡登入/.test($('cloudbar').textContent)); await B.click('#cloudbar'); await synced(B); await sync(B); await once(A); await A.click('#cloudbar'); await synced(A);
+  const off = async () => { await B.context().setOffline(true); await B.waitForFunction(() => /離線/.test($('cloudbar').textContent) || void Cloud.run(), null, {polling:150}); }; // 可能正好有一輪同步還沒結束，等到真的顯示離線
+  B.context().email = 'other@example.com'; await off(); await stop(B, '只清除這台裝置'); await B.waitForSelector('text=/還沒有上傳到雲端/'); t = await B.textContent('dialog'); ok('還有沒上傳的：清楚警告有幾筆', /有 2 筆記錄還沒有上傳到雲端，清除後就沒有了/.test(t) && /仍要清除/.test(t), t); await B.click('dialog >> text="取消"'); await B.context().setOffline(false); B.context().email = 'test@example.com'; await B.waitForFunction(() => /點這裡登入/.test($('cloudbar').textContent)); await B.click('#cloudbar'); await synced(B); await sync(B); await once(A); await A.click('#cloudbar'); await synced(A);
   ok('取消後重新登入，都上傳了', (await all(A)).some(x => x.id === 'r戊') && (await all(A)).find(x => x.id === 'r丙').ward === '沒傳', await all(A));
 
-  await B.context().setOffline(true); await once(B); await B.evaluate(async () => { presets = {...presets, surgeons:['醫師甲', '醫師乙']}; await kvSet('presets', presets); }); await stop(B, '只清除這台裝置'); await B.waitForSelector('text=/還沒有上傳到雲端/'); t = await B.textContent('dialog'); ok('只有名單沒上傳，也會警告', /名單的修改還沒有上傳到雲端/.test(t) && !/筆記錄還沒有/.test(t), t); await B.click('dialog >> text="取消"'); await B.context().setOffline(false); await sync(B); await sync(B); await sync(A); ok('（準備）名單也同步了', await A.evaluate(async () => (await kvGet('presets')).surgeons.join()) === '醫師甲,醫師乙');
+  await off(); await B.evaluate(async () => { presets = {...presets, surgeons:['醫師甲', '醫師乙']}; await kvSet('presets', presets); }); await stop(B, '只清除這台裝置'); await B.waitForSelector('text=/還沒有上傳到雲端/'); t = await B.textContent('dialog'); ok('只有名單沒上傳，也會警告', /名單的修改還沒有上傳到雲端/.test(t) && !/筆記錄還沒有/.test(t), t); await B.click('dialog >> text="取消"'); await B.context().setOffline(false); await sync(B); await sync(B); await sync(A); ok('（準備）名單也同步了', await A.evaluate(async () => (await kvGet('presets')).surgeons.join()) === '醫師甲,醫師乙');
 
   // 留著、停止同步期間刪除，再重新加入
   await B.click('tr:has-text("丁") button[title="刪除"]'); await B.waitForSelector('#snk button'); await sync(B); await sync(A); ok('（準備）同步中丟垃圾桶，兩台都移走', (await all(A)).find(x => x.id === 'r丁').trash); await stop(B, '留著'); await B.waitForFunction(() => /尚未設定雲端同步/.test($('cloudbar').textContent)); ok('留著：記錄還在，不再同步', (await all(B)).length === 6);
@@ -35,5 +36,9 @@ run(async () => {
 
   // 從表單上方也能清除
   await open(B, '己'); await B.fill('[aria-label="Ward"]', '最後'); await B.click('#cloudchip'); await B.click('dialog >> text=停止同步'); await B.click('dialog >> text="只清除這台裝置"'); await B.waitForSelector('text=/筆記錄、名單和同步設定都會清除/'); await wipe(); await B.waitForTimeout(300); ok('填表中清除：先把正在填的傳上去，再清空', (await all(B)).length === 0 && await B.isVisible('#home')); await sync(A); ok('剛填的內容在電腦看得到', (await all(A)).find(x => x.id === 'r己').ward === '最後', await all(A));
+
+  // 登入過期、又登不進原本的帳號：還是要能停止同步。在表單裡停止時，上方的狀態也要跟著改
+  await A.evaluate(() => { $('snk').hidden = true; }); drive.tokens.clear(); A.context().email = 'other@example.com'; await add(A, 'r辛', '辛'); await once(A); await A.click('#cloudbar'); await A.waitForSelector('text=/請用原本的帳號/'); await A.click('#snk >> text=同步設定'); ok('登不進原本的帳號：可以打開同步設定', await A.waitForSelector('dialog >> text=停止同步').then(() => true, () => false)); await A.click('dialog >> text=關閉');
+  await open(A, '辛'); await A.click('#cloudchip'); await A.click('#snk >> text=同步設定'); await A.click('dialog >> text=停止同步'); await A.click('dialog >> text="留著"'); ok('在表單裡停止同步：上方不再顯示已同步或登入過期', await A.waitForFunction(() => $('cloudchip').textContent === '未開啟同步').then(() => true, () => false), await A.textContent('#cloudchip')); await close(A); ok('記錄都留著', (await all(A)).some(x => x.id === 'r辛') && /尚未設定雲端同步/.test(await A.textContent('#cloudbar')));
   await b.close(); await site.close();
 });
