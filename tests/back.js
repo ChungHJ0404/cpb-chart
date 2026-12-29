@@ -1,10 +1,10 @@
 // 手機操作：上一頁、重新載入後回到原處、跳到某一段、繪圖區不擋捲動
-const {chromium, fs, ok, run, serve, Drive, device, tab, join, add, all, open} = require('./lib');
+const {steady, chromium, fs, ok, run, serve, Drive, device, tab, join, add, all, open} = require('./lib');
 const FAKE = `const GasOCR={read:async()=>{const i='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';return [{time:'08:30',temp:'36',head:i,zoom:()=>i,cells:Object.fromEntries(['hgb','hct','pco2','ph','po2','svO2','ca2','k','lac','na','hco3'].map((k,n)=>[k,{v:['9','28','40','7.4','200','99','1.1','4','2','140','24'][n],sure:true,r:n,img:i,zoom:()=>i}]))}]},stop:async()=>{}};`;
 const png = {name:'a.png', mimeType:'image/png', buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')};
 run(async () => {
   const site = await serve({'/ocr/gas.js':FAKE, '/other.html':'<title>other</title>'}), b = await chromium.launch(), p0 = await device(b, site, {phone:true}); await add(p0, 'r1', '測試一'); await add(p0, 'r2', '測試二', {ward:'2'});
-  const p = await p0.context().newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok('網頁程式沒有錯誤', false, e.message)); await p.goto(site.url + 'other.html'); await p.goto(site.url); await p.waitForSelector('tr:has-text("測試一")'); await p0.close();
+  const p = steady(await p0.context().newPage()); p.setDefaultTimeout(15000); p.on('pageerror', e => ok('網頁程式沒有錯誤', false, e.message)); await p.goto(site.url + 'other.html'); await p.goto(site.url); await p.waitForSelector('tr:has-text("測試一")'); await p0.close();
   /* 現在在哪一頁、開著幾個對話框；瀏覽記錄的層數、記的是哪一筆（重新載入時會打開它），都要和畫面一致 */
   const at = () => p.evaluate(async () => { const same = () => ((history.state || {}).id || '') === (R ? recId : ''); for (let i = 0; i < 40 && (moving || deep !== layers() || !same()); i++) await new Promise(r => setTimeout(r, 50)); return ['home','form','settings'].find(x => !$(x).hidden) + document.querySelectorAll('dialog[open]').length + (deep === layers() ? '' : '（層數不對）') + (same() ? '' : '（記的不是這一筆）'); });
   const back = async () => { await p.waitForTimeout(80); await p.goBack(); await p.waitForTimeout(200); return at(); }, there = async n => { const x = await at(); return x === n; };

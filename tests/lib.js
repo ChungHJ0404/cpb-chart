@@ -75,7 +75,14 @@ async function device(b, site, {drive, phone, sw, init, ...ctx} = {}) {
   await c.route('https://accounts.google.com/**', r => drive ? r.fulfill({contentType:'text/javascript', body:LOGIN}) : r.abort()); if (init) await c.addInitScript(init);
   return tab(c, site);
 }
-async function tab(c, site) { const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok('網頁程式沒有錯誤', false, e.message)); await p.goto(site.url); await p.waitForSelector('#home h1'); return p; }
+/* 機器人按得比人快很多：每次按之前，當作離上一下已經超過半秒，才不會被當成連點（見 index.html 的 lastTap）。要測連點時用 p.mouse、p.touchscreen 或 dblclick */
+const calm = p => p.evaluate(() => { if (typeof lastTap === 'object') lastTap = {at:-1e4}; }).catch(() => {}), KEYS = ['click', 'tap', 'check', 'uncheck'];
+function steady(p) {
+  for (const k of KEYS) { const go = p[k].bind(p); p[k] = async (...a) => { await calm(p); return go(...a); }; }
+  const L = Object.getPrototypeOf(p.locator('html')); if (L.steady) return p; L.steady = true;
+  for (const k of KEYS) { const go = L[k]; L[k] = async function (...a) { await calm(this.page()); return go.apply(this, a); }; } return p;
+}
+async function tab(c, site) { const p = steady(await c.newPage()); p.setDefaultTimeout(15000); p.on('pageerror', e => ok('網頁程式沒有錯誤', false, e.message)); await p.goto(site.url); await p.waitForSelector('#home h1'); return p; }
 
 /* 設定雲端同步；first 為第一台（要建立密碼） */
 async function join(p, pw, first) { await p.click('#cloudbar'); await p.click('text=用 Google 帳號登入'); await p.waitForSelector('[aria-label="同步密碼"]'); await p.fill('[aria-label="同步密碼"]', pw); if (first) await p.fill('[aria-label="再輸入一次"]', pw); await p.click('dialog .btn.fill'); await p.waitForSelector('dialog', {state:'detached'}); await synced(p); }
@@ -87,4 +94,4 @@ const edit = (p, id, more) => p.evaluate(([id, more]) => mutRec(id, o => touch(o
 const all = p => p.evaluate(async () => { const L = []; await eachRow(x => { if (!x.gone) L.push({id:x.id, name:x.rec.name, diagnosis:x.rec.diagnosis, ward:x.rec.ward, trash:!!x.rec.deletedAt, of:x.conflictOf || '', dirty:x.dirty, pics:x.rec.commentImages.length, gas:x.rec.monitoringData.map(e => e.time).filter(Boolean).join()}); }); return L; });
 const open = async (p, name) => { await p.click(`#home tbody tr:has-text("${name}")`); await p.waitForSelector('#form .sec'); }, close = p => p.evaluate(() => closeForm());
 const gas = (time, more = {}) => ({time, source:'Arterial', hgb:'10.2', hct:'30', k:'4.4', ph:'7.38', ...more});
-module.exports = {chromium, fs, path, ROOT, PAGE, pure, dice, PC, PHONE, ok, done, run, serve, Drive, device, tab, join, synced, once, sync, add, edit, all, open, close, gas};
+module.exports = {steady, chromium, fs, path, ROOT, PAGE, pure, dice, PC, PHONE, ok, done, run, serve, Drive, device, tab, join, synced, once, sync, add, edit, all, open, close, gas};

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-TW" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#cfe1fb">
 <title>人工心肺機使用記錄系統</title>
@@ -828,16 +829,31 @@ function printHTML(r) {
   return `<table class="pg"><thead><tr><td><div class="t1">臺中榮民總醫院&nbsp; 人工心肺機使用記錄表</div><div class="t2">CARDIOPULMONARY BYPASS CHART</div></td></tr></thead><tbody><tr><td>${h.join('')}</td></tr></tbody></table>`;
 }
 const fileBase = r => ('CPB_' + (r.name.trim() || '未命名') + '_' + day(r.date).replace(/-/g, '')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+/* 列印的內容什麼時候清掉：電腦是列印完。iPhone、iPad 的列印畫面還開著時就會先通知列印完成，之後按儲存、換紙張會再讀一次網頁，
+   所以用手指操作的裝置先留著，等使用者回到網頁、碰到畫面才清，不然存下的 PDF 會是空白 */
+const TITLE = document.title, byHand = () => matchMedia('(pointer:coarse)').matches, endPrint = () => { document.title = TITLE; $('print').innerHTML = ''; };
+const endLater = () => { setTimeout(() => addEventListener('pointerdown', endPrint, {once:true, capture:true}), 1000); };
 async function printRecord(r) {
-  const box = document.getElementById('print'), t = document.title;
+  const box = $('print');
   box.innerHTML = printHTML(r);
   await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   document.title = fileBase(r);
   const done = new Promise(res => addEventListener('afterprint', res, {once:true}));
-  window.print();
+  window.print(); if (byHand()) return endLater();
   await Promise.race([done, new Promise(res => setTimeout(res, 120000))]);
-  document.title = t; box.innerHTML = '';
+  endPrint();
 }
+/* 直接用瀏覽器的列印（Ctrl+P、選單裡的「列印」）：印目前打開的記錄，不然會是空白頁 */
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^p$/i.test(e.key)) return;
+  e.preventDefault(); if (e.repeat || document.querySelector('dialog')) return;
+  if (R) exportOne('PDF'); else snack('請先打開要列印的記錄，或用「多選」匯出 PDF', {kind:'w'});
+});
+addEventListener('beforeprint', () => {
+  const box = $('print'); if (box.firstChild) return; // 按了「匯出 PDF」：內容已經放好
+  box.innerHTML = R ? printHTML(R) : '<p>請先打開要列印的記錄，再列印。</p>'; if (R) document.title = fileBase(R);
+  if (byHand()) endLater(); else addEventListener('afterprint', endPrint, {once:true});
+});
 
 /* ---------- 合併兩台裝置的修改 ----------
    B 是兩邊分開修改之前的內容，M 是這台，T 是另一台。
@@ -1112,6 +1128,16 @@ function snack(msg, {action, fn, kind = '', ms = 4000} = {}) {
   snkT = setTimeout(() => s.hidden = true, action ? 8000 : ms);
 }
 new ResizeObserver(() => document.body.style.setProperty('--up', $('snk').offsetHeight ? $('snk').offsetHeight + 8 + 'px' : '0px')).observe($('snk')); // 訊息出現時，其他浮動按鈕往上讓開
+/* 連點兩下（習慣點兩下打開、手抖、滑鼠老舊）：第一下已經打開、刪掉或換了畫面，第二下會落在剛好移到手指下面的另一個東西上，可能改到或刪掉別的內容。
+   所以按了按鈕、清單、圖片、會跳出視窗的欄位之後，半秒內在同一個位置的第二下不算。要連續按的按鈕（class 有 again）、日期滾輪、清單標題的排序照常。
+   按下去的時候就決定算不算（skipTap），按得久一點也一樣；看的是使用者按的時間，不是程式處理到的時間，電腦很慢時才分得出來 */
+let lastTap = {at:-1e4}, skipTap = false;
+for (const t of ['mousedown', 'click']) addEventListener(t, e => {
+  if (!e.isTrusted || !e.detail) return; // 程式自己按的、用鍵盤按的
+  const at = e.timeStamp, on = e.target.closest('button,img,tr[data-id],.pick'), down = t === 'mousedown';
+  if (down) skipTap = at - lastTap.at < 500 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30 && !(on && on === lastTap.on && on.matches('.again'));
+  if (skipTap) { e.preventDefault(); e.stopImmediatePropagation(); skipTap = down; } else if (!down) lastTap = on ? {at, x:e.clientX, y:e.clientY, on} : {at:-1e4};
+}, true);
 /* 對話框：回傳 Promise，按 Esc、上一頁或取消得到 undefined。d.keep 傳回 false 時先不關（例如還有沒填入的結果） */
 function modal(build, width) {
   return new Promise(res => {
@@ -1386,7 +1412,7 @@ $('form').addEventListener('keydown', e => {
   if (!isEnter(e) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !a.matches('select,input:not([type=checkbox],[type=range],[type=file])')) return;
   if (picking === a) { picking = null; return; } // 正在選姓名提示：這一下交給瀏覽器
   e.preventDefault(); if (e.repeat) return;
-  const touch = matchMedia('(pointer:coarse)').matches, x = [...$('form').querySelectorAll('input,select,textarea')].find(x => a.compareDocumentPosition(x) & 4 && x.tabIndex >= 0 && !x.disabled && x.offsetParent && !/^(checkbox|range|file)$/.test(x.type) && !(touch && (x.readOnly || x.tagName === 'SELECT')));
+  const touch = byHand(), x = [...$('form').querySelectorAll('input,select,textarea')].find(x => a.compareDocumentPosition(x) & 4 && x.tabIndex >= 0 && !x.disabled && x.offsetParent && !/^(checkbox|range|file)$/.test(x.type) && !(touch && (x.readOnly || x.tagName === 'SELECT')));
   if (!x) return a.blur(); x.focus(); if (!touch && x.select && !x.readOnly && x.tagName === 'INPUT') x.select();
 });
 const undoing = () => !$('snk').hidden && !!$('snk').querySelector('button'), working = () => composing || Date.now() - typed < 8000 || !!document.querySelector('dialog') || undoing();
@@ -1578,7 +1604,7 @@ function mergeGas(photos) {
 function gasZoom(S, i) {
   return modal((close, d) => {
     const h = el('h3', {}), img = el('img', {}), mark = el('i', {}), pic = el('div', {class:'gz'}, img, mark), slot = el('div', {class:'gzi'});
-    const prev = btn('上一格', () => go(i - 1)), nxt = btn('下一格', () => go(i + 1)), ok = btn('完成', () => close(), 'fill'); ok.autofocus = true; // 手機上才不會一打開就跳出鍵盤
+    const prev = btn('上一格', () => go(i - 1), 'text again'), nxt = btn('下一格', () => go(i + 1), 'text again'), ok = btn('完成', () => close(), 'fill'); ok.autofocus = true; // 手機上才不會一打開就跳出鍵盤
     const go = n => { i = n; const {name, zoom, row, fields} = S[i]; h.textContent = name; img.src = zoom(); img.alt = '放大的照片：' + name; mark.hidden = !row; prev.disabled = !i; nxt.disabled = i === S.length - 1;
       slot.replaceChildren(...fields.map(([n, x]) => { const c = el('input', {type:x.type, inputMode:x.inputMode, value:x.value, disabled:x.disabled, 'aria-label':'放大核對 ' + n}), q = () => c.classList.toggle('q', x.classList.contains('q')); c.addEventListener('input', () => { x.value = c.value; x.dispatchEvent(new Event('input')); q(); }); c.addEventListener('keydown', e => { if (!isEnter(e)) return; e.preventDefault(); if (i === S.length - 1) return ok.focus(); go(i + 1); const x = slot.querySelector('input:enabled'); if (x) { x.focus(); x.select(); } else nxt.focus(); }); q(); return el('label', {}, x.disabled ? n + '（選 Venous 才會填入）' : n, c); })); };
     go(i); return [h, pic, slot, el('div', {class:'ac'}, prev, nxt, ok)];
@@ -1642,15 +1668,25 @@ function shrink(src, max = 1800) {
   const w = src.width || src.videoWidth, h = src.height || src.videoHeight, k = Math.min(1, max / Math.max(w, h)), c = el('canvas', {width:Math.round(w * k), height:Math.round(h * k)}), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .9).split(',')[1];
 }
+let camNo = 0; // 相機還在開的時候又按一次：只留最後那一次
 async function camera() {
   if (!navigator.mediaDevices) return snack('無法開啟相機', {kind:'e'});
-  let stream, cams = [], n = 0; const id = recId, here = () => R && recId === id, v = el('video', {autoplay:true, muted:true, playsInline:true, class:'pv'});
-  const stop = () => stream && stream.getTracks().forEach(t => t.stop());
-  const start = async () => { stop(); stream = await navigator.mediaDevices.getUserMedia({video:cams.length ? {deviceId:{exact:cams[n].deviceId}} : {width:{ideal:1920}}}); v.srcObject = stream; };
-  try { await start(); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { stop(); return here() && snack(e.name === 'NotFoundError' ? '找不到相機裝置' : '無法開啟相機（請確認瀏覽器已允許使用相機）', {kind:'e'}); }
+  let stream = null, cams = [], open = true, busy = false; const id = recId, no = ++camNo, here = () => no === camNo && R && recId === id, v = el('video', {autoplay:true, muted:true, playsInline:true, class:'pv'});
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const start = async which => { stop(); stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920}, ...which}}); if (open) v.srcObject = stream; else stop(); }; // 每次都要說寬度，不然只有 640×480。開好之前就按了取消：馬上關掉
+  /* 手機在前後鏡頭之間換；電腦不分前後，換下一台。打不開時回到原本那一台 */
+  const swap = async () => {
+    if (busy) return; busy = true;
+    const {facingMode:f, deviceId:was} = stream ? stream.getVideoTracks()[0].getSettings() : {}, next = () => start({deviceId:{exact:cams[(cams.findIndex(d => d.deviceId === was) + 1) % cams.length].deviceId}});
+    try { await (f ? start({facingMode:{exact:f === 'user' ? 'environment' : 'user'}}).catch(e => { if (e.name === 'OverconstrainedError') return next(); throw e; }) : next()); }
+    catch (e) { console.error(e); if (open) { snack('無法開啟另一個相機', {kind:'e'}); if (was) await start({deviceId:{exact:was}}).catch(() => {}); } }
+    busy = false;
+  };
+  try { await start({facingMode:'environment'}); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } // 手機先開後鏡頭；電腦沒有分前後就照常
+  catch (e) { stop(); return here() && snack(e.name === 'NotFoundError' ? '找不到相機裝置' : '無法開啟相機（請確認瀏覽器已允許使用相機）', {kind:'e'}); }
   if (!here()) return stop(); // 等使用者允許使用相機時，已經離開這筆記錄
-  const shot = await modal(c => [el('h3', {}, '拍照'), v, el('div', {class:'ac'}, cams.length > 1 && btn('切換相機', async () => { n = (n + 1) % cams.length; try { await start(); } catch { snack('無法開啟相機', {kind:'e'}); } }), btn('取消', () => c()), btn('拍照', () => v.videoWidth && c(shrink(v)), 'fill', 'cam'))]);
-  stop(); if (shot && here()) addImage(shot);
+  const shot = await modal(c => [el('h3', {}, '拍照'), v, el('div', {class:'ac'}, cams.length > 1 && btn('切換相機', swap), btn('取消', () => c()), btn('拍照', () => !busy && v.videoWidth && c(shrink(v)), 'fill', 'cam'))]);
+  open = false; stop(); if (shot && here()) addImage(shot);
 }
 /* 手機上繪圖區幾乎佔滿畫面：先點一下才開始畫，沒在畫時手指滑過去一樣可以捲動。jump 是右下角的按鈕，畫的時候變成「畫完了」 */
 function drawUI(jump) {
@@ -1661,7 +1697,7 @@ function drawUI(jump) {
   const er = el('button', {type:'button', class:'er', title:'橡皮擦', 'aria-label':'橡皮擦', onclick:() => { erase = !erase; er.classList.toggle('on', erase); }}, ico('eraser'));
   /* 清除後可以拿回來：按下方訊息的「復原」，或一直按「復原」退回去。清除之後又畫的也留著 */
   const unwipe = () => { saved = wiped.saved && !S.length; S.unshift(...wiped.S); wiped = null; fit(); paint(); };
-  const bU = ib('undo', '復原', () => { if (!S.length && wiped) return unwipe(); S.pop(); saved = !S.length; paint(); }), bC = ib('del', '清除畫布', () => { const w = wiped = {S:S.splice(0), saved}; saved = true; fit(); paint(); snack('已清除畫布', {action:'復原', fn:() => wiped === w && unwipe()}); }), bS = ib('save', '儲存繪圖為圖片', keepPic);
+  const bU = ib('undo', '復原', () => { if (!S.length && wiped) return unwipe(); S.pop(); saved = !S.length; paint(); }, 'again'), bC = ib('del', '清除畫布', () => { const w = wiped = {S:S.splice(0), saved}; saved = true; fit(); paint(); snack('已清除畫布', {action:'復原', fn:() => wiped === w && unwipe()}); }), bS = ib('save', '儲存繪圖為圖片', keepPic);
   /* 橫拿畫的圖轉成直拿，畫布變窄：放不下時整張等比例縮小，存下的圖才不會少一塊；轉回來就恢復原本大小。m 是畫這一筆時畫布的寬和高，畫到外面的不算 */
   const fit = () => { let X = 1, Y = 1; for (const s of S) if (s.c !== WHITE) for (const [a, b] of s.p) { X = Math.max(X, Math.min(a + s.w / 2, s.m[0])); Y = Math.max(Y, Math.min(b + s.w / 2, s.m[1])); } zoom = Math.min(1, cv.clientWidth / X, cv.clientHeight / Y); };
   const paint = () => { const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(devicePixelRatio || 1, 2); if (!w) return; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); fit(); }
@@ -1801,7 +1837,7 @@ function drawHome() {
     host.className = 'lw' + (L.length ? ' box' : ''); fabs.classList.toggle('ms', !!multiSel); host.replaceChildren(L.length ? table : live ? el('div', {class:'empty'}, el('b', {}, '找不到符合的記錄')) : el('div', {class:'empty'}, el('b', {}, '尚無記錄'), '點擊下方按鈕建立新的 CPB 記錄'));
     const see = new Set(L.map(x => x.id)), chosen = () => items.filter(x => multiSel.has(x.id) && see.has(x.id)), n = multiSel ? chosen().length : 0, // 選了之後又搜尋，被藏起來的不算；清掉搜尋就會回來
       F = (c, i, t, fn, dis) => el('button', {type:'button', class:'fab ' + c, disabled:!!dis, onclick:fn}, ico(i), t);
-    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('del','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？` + (Cloud.linked ? '\n所有同步的裝置都會一起移走。\n\n只想清空這台裝置的話，請按清單上方的「已同步」→「停止同步」→「只清除這台裝置」。' : ''), '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('b','pdf',`匯出 PDF（${n}）`, async () => { const c = chosen(); multiSel = null; body(); for (const x of c) { const rec = await fullRec(x.id); if (rec) await printRecord(rec); } }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n)]
+    fabs.replaceChildren(...(multiSel ? [F('g','x','取消', () => { multiSel = null; body(); }), F('del','del',`刪除（${n}）`, async () => { if (await confirmDlg('確認刪除', `確定要將選取的 ${n} 筆記錄移至垃圾桶？` + (Cloud.linked ? '\n所有同步的裝置都會一起移走。\n\n只想清空這台裝置的話，請按清單上方的「已同步」→「停止同步」→「只清除這台裝置」。' : ''), '移至垃圾桶')) { const c = chosen(); multiSel = null; trashItems(c); } }, !n), F('b','pdf',`匯出 PDF（${n}）`, () => { const c = chosen(); multiSel = null; body(); batchPDF(c); }, !n), F('t','code',`匯出 HTML（${n}）`, () => batchHTML(chosen()), !n)]
       : [F('','sel','多選', () => { multiSel = new Set(); body(); }, !live), F('p','add','新記錄', () => openForm(null))]));
   };
   $('home').replaceChildren(
@@ -1831,12 +1867,19 @@ async function trashDialog() {
       btn('復原', () => save(async () => { await setTrash(x.id, null); r.deletedAt = null; })), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。` + also, '永久刪除')) save(async () => { await delRec(x.id); items = items.filter(y => y !== x); }); }, 'text danger')); }) : [el('div', {class:'none'}, '垃圾桶是空的')])); };
     draw(); return [el('h3', {}, '垃圾桶'), el('div', {class:'say'}, '以下記錄將在 30 天後永久刪除' + (Cloud.linked ? '（所有同步的裝置都會一起刪除）' : '')), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
 }
+/* 一次印好幾筆。手機要等前一份存好，而且要使用者按一下才能再打開列印畫面：每一份之間問一次 */
+async function batchPDF(list) {
+  for (const [i, x] of list.entries()) {
+    if (i && byHand() && !await confirmDlg('匯出 PDF', `第 ${i} 份（共 ${list.length} 份）存好之後，按「下一份」繼續。`, '下一份')) return;
+    const rec = await fullRec(x.id); if (rec) await printRecord(rec);
+  }
+}
 async function batchHTML(list) {
   if (canDir) {
     let d = await dirHandle(true);
     if (!d) { if (!await confirmDlg('設定自動備份資料夾', '請先設定備份資料夾，HTML 檔案將儲存到該資料夾。', '立即設定')) return; d = await chooseDir(); if (!d) return; }
     try { const used = {}; for (const x of list) { const rec = await fullRec(x.id); if (!rec) continue; const b = fileBase(rec), n = used[b] = (used[b] || 0) + 1; await writeFile(d, b + (n > 1 ? `_${n}` : '') + '.html', reportHTML(rec)); } snack(`已匯出 ${list.length} 個 HTML 檔案至備份資料夾`); multiSel = null; drawHome(); } catch (e) { snack('儲存檔案失敗: ' + e.message, {kind:'e'}); }
-  } else { for (const x of list) { const rec = await fullRec(x.id); if (rec) download(fileBase(rec) + '.html', reportHTML(rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } multiSel = null; drawHome(); }
+  } else { multiSel = null; drawHome(); for (const x of list) { const rec = await fullRec(x.id); if (rec) download(fileBase(rec) + '.html', reportHTML(rec), 'text/html'); await new Promise(r => setTimeout(r, 400)); } }
 }
 
 /* ---------- 雲端同步（Google 雲端硬碟，先加密再上傳）----------
@@ -2232,7 +2275,7 @@ function openSettings() {
 
 /* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
    RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
-const RELEASE = '1.0.2';
+const RELEASE = '1.0.3';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {
