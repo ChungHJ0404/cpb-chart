@@ -141,7 +141,7 @@ table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
 .lst td:last-child{padding:0 7.5px 0 0;text-align:right}.lst .ib.red{color:var(--ter)}
 @media (hover:hover){.lst tbody tr:hover{background:var(--hov)}.lst tr.sel:hover{background:var(--selh)}.lst .ib.red:hover{color:var(--red)}}
 .empty{margin:14vh auto;padding:0 32px;text-align:center;font-size:16px;color:var(--mut)}.empty b{display:block;margin-bottom:6px;font-size:20px;font-weight:600;color:var(--tx)}
-.fabs{position:fixed;right:32px;bottom:calc(28px + var(--up,0px));display:flex;gap:12px;transition:bottom .15s}
+.fabs{position:fixed;z-index:10;right:32px;bottom:calc(28px + var(--up,0px));display:flex;gap:12px;transition:bottom .15s} /* z-index：手機版的清單用 order 換過順序，少了它 Firefox 會把清單畫在按鈕上面 */
 .fabs:not(.ms){pointer-events:none}.fabs>*{pointer-events:auto} /* 兩個按鈕中間看得到的那筆記錄，點得到 */
 .fab{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 22px 0 18px;border-radius:26px;font-weight:600;white-space:nowrap}
 .fab svg{font-size:25px}.fab.del{color:var(--redt)}.fab.t,.fab.b{color:var(--link)}.fab:disabled{color:var(--mut);cursor:default}.fab:disabled svg{opacity:.55}
@@ -1863,9 +1863,13 @@ function filtered() {
     .sort((a, b) => order.compare(cell(a.rec, sortKey), cell(b.rec, sortKey)) * sortDir);
 }
 const noHome = e => { console.error(e); if (!$('home').firstChild) $('home').replaceChildren(el('div', {class:'empty'}, el('b', {}, '讀不到這台裝置裡的記錄'), '正在重新讀取。如果一直沒有出現，請關掉這個分頁，再重新打開網站。')); mend(); };
+/* 垃圾桶裡的放了幾天：從丟進去，或這台第一次看到它在垃圾桶裡（binned），較晚的那個算起；丟了 90 天以上的一定算滿。
+   有一台的日期不準時，才不會把剛丟掉的當成放了很久，馬上永久刪除 */
+let binned = {}; const binDays = x => { const at = +new Date(x.rec.deletedAt), days = t => (Date.now() - t) / 864e5; return days(at) > 90 ? 90 : days(Math.max(at, binned[x.id] || 0)); };
 async function readHome() {
   await Draft.heal(); const all = [...(await rows()).values()].filter(x => !x.gone).sort((a, b) => a.id < b.id ? -1 : 1), L = all.filter(x => !x.bad);
-  const due = r => r && r.deletedAt && Date.now() - new Date(r.deletedAt) > 30 * 864e5, old = L.filter(x => due(x.rec)); for (const x of old) await delRec(x.id, o => due(o.rec));
+  const was = await kvGet('binned') || {}, now = Date.now(); binned = {}; for (const x of L) if (x.rec.deletedAt) binned[x.id] = was[x.id] <= now ? was[x.id] : now; if (!eqJ(was, binned)) await kvSet('binned', binned).catch(() => {});
+  const due = x => x.rec && x.rec.deletedAt && binDays(x) > 30, old = L.filter(due); for (const x of old) await delRec(x.id, due);
   return [L.filter(x => !old.includes(x)), all.filter(x => x.bad)];
 }
 async function renderHome(fresh) { [items, broken] = await readHome(); if (typeof fresh === 'string') reveal(fresh); drawHome(); }
@@ -1918,7 +1922,7 @@ async function trashDialog() {
   await modal(c => { const box = el('div', {class:'tb'}); const all = btn('全部刪除', async () => { const t = del(); if (await confirmDlg('確認全部刪除', `確定要永久刪除垃圾桶內全部 ${t.length} 筆記錄？此操作無法復原。` + also, '永久刪除全部')) save(async () => { for (const x of t) { await delRec(x.id); items = items.filter(y => y !== x); } }); }, 'text danger');
     const save = async fn => { try { await fn(); drawHome(); } catch (e) { await saveFail(e); } draw(); };
     const del = () => items.filter(x => x.rec.deletedAt);
-    const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt)) / 864e5))} 天`)),
+    const draw = () => { const t = del(); all.hidden = !t.length; box.replaceChildren(...(t.length ? t.map(x => { const r = x.rec; return el('div', {class:'it'}, el('span', {}, `${r.name || '未命名'} - ${r.medicalRecordNo} - ${day(r.date)}`, el('small', {}, `剩 ${Math.min(30, Math.max(0, 30 - Math.floor(binDays(x))))} 天`)),
       btn('復原', () => save(async () => { await setTrash(x.id, null); r.deletedAt = null; })), btn('永久刪除', async () => { if (await confirmDlg('確認刪除', `確定要永久刪除「${r.name || '未命名'}」的記錄？此操作無法復原。` + also, '永久刪除')) save(async () => { await delRec(x.id); items = items.filter(y => y !== x); }); }, 'text danger')); }) : [el('div', {class:'none'}, '垃圾桶是空的')])); };
     draw(); return [el('h3', {}, '垃圾桶'), el('div', {class:'say'}, '以下記錄將在 30 天後永久刪除' + (Cloud.linked ? '（所有同步的裝置都會一起刪除）' : '')), box, el('div', {class:'ac'}, all, btn('關閉', () => c()))]; }, 540);
 }
@@ -2296,7 +2300,7 @@ const Cloud = (() => {
   const pairOf = x => { const c = x.conflictOf ? x : items.find(y => y.conflictOf === x.id && !y.rec.deletedAt); if (!c) return null; const o = items.find(y => y.id === c.conflictOf && !y.rec.deletedAt); return o && !c.rec.deletedAt ? [o, c] : null; };
   async function choose(o, c) {
     const lines = r => plainText(r).split('\n').map(s => s.trim()).filter(Boolean), A = lines(o.rec), B = lines(c.rec);
-    const when = x => x.at ? new Date(x.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}) : '';
+    const when = x => x.at ? new Date(x.at).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}) : '';
     const card = (x, mine, other, k, close) => { const diff = mine.filter(s => !other.includes(s)), im = x.pics; return el('div', {class:'vs'}, el('b', {}, x.dev || '未知裝置'), el('small', {}, when(x) + ' 修改'), el('div', {class:'df'}, diff.length ? diff.map(s => el('div', {}, s)) : '（沒有獨有的文字內容）', el('div', {}, `附圖 ${im} 張`)), btn('保留這個版本', () => close(k), 'fill')); };
     const a = await modal(close => [el('h3', {}, '這筆記錄有兩個版本'), el('div', {class:'say'}, `${o.rec.name || '未命名'}　${o.rec.medicalRecordNo}　${day(o.rec.date)}`, el('br'), '下面只列出兩邊不同的內容。沒選的版本會移到垃圾桶，30 天內可復原。'),
       el('div', {class:'v2'}, card(o, A, B, 'o', close), card(c, B, A, 'c', close)), el('div', {class:'ac'}, btn('稍後再選', () => close()), btn('兩份都保留', () => close('both')))], 720);

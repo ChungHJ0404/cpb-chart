@@ -29,9 +29,9 @@ async function serve(files = {}) {
   s.close = async () => { h.closeAllConnections(); await new Promise(go => h.close(go)); }; return s;
 }
 
-/* 假的 Google 雲端硬碟。可以設定延遲（lat）、空間已滿（full）、上傳成功但回應遺失（lose 次）、流量限制（limit 次）、伺服器錯誤（down 次） */
+/* 假的 Google 雲端硬碟。可以設定延遲（lat）、檔案清單一頁幾個（page，和真的一樣最多 1000）、空間已滿（full）、上傳成功但回應遺失（lose 次）、流量限制（limit 次）、伺服器錯誤（down 次） */
 class Drive {
-  files = new Map(); tokens = new Set(); sess = new Map(); seq = 0; lat = 0; full = false; lose = 0; limit = 0; down = 0; log = []; busy = {up:0, down:0}; peak = {up:0, down:0}; big = 0;
+  files = new Map(); tokens = new Set(); sess = new Map(); seq = 0; lat = 0; full = false; lose = 0; limit = 0; down = 0; page = +process.env.DRIVE_PAGE || 1000; log = []; busy = {up:0, down:0}; peak = {up:0, down:0}; big = 0;
   recs() { return [...this.files.values()].filter(f => f.ap.kind === 'rec'); }
   file(name) { return [...this.files.values()].find(f => f.name === name); }
   meta(f) { return {id:f.id, name:f.name, md5Checksum:f.body ? crypto.createHash('md5').update(f.body).digest('hex') : undefined, createdTime:f.ct, appProperties:f.ap, size:f.body ? String(f.body.length) : undefined, trashed:false}; }
@@ -59,7 +59,7 @@ class Drive {
       if (m === 'PUT') { this.big++; const x = this.sess.get(u.searchParams.get('s')); return save(x.id, x.meta, Buffer.from(b)); }
       const s = 's' + ++this.seq; this.sess.set(s, {id, meta:JSON.parse(b)}); return send({}, 200, {Location:`https://www.googleapis.com/upload/drive/v3/files?s=${s}`});
     }
-    if (m === 'POST') return save(null, JSON.parse(q.postData())); if (!id) return send({files:[...this.files.values()].map(f => this.meta(f))});
+    if (m === 'POST') return save(null, JSON.parse(q.postData())); if (!id) { const L = [...this.files.values()].map(f => this.meta(f)), at = +u.searchParams.get('pageToken') || 0, to = at + Math.min(this.page, +u.searchParams.get('pageSize') || 100); return send({files:L.slice(at, to), ...(to < L.length ? {nextPageToken:String(to)} : {})}); }
     const f = this.files.get(id); if (!f) return send({}, 404); if (m === 'DELETE') { this.files.delete(id); return send({}); }
     return kind ? route.fulfill({status:200, headers:open, body:f.body}) : send(this.meta(f));
   }

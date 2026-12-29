@@ -1,7 +1,7 @@
 // 清單：大量記錄、附照片、損壞的記錄、匯入匯出、備份資料夾、第一次同步的速度與進度、空間已滿
 const {chromium, fs, ok, run, serve, Drive, device, join, synced, once, sync, add, all, open, close} = require('./lib');
 run(async () => {
-  const site = await serve(), drive = new Drive(), b = await chromium.launch(), A = await device(b, site, {drive});
+  const site = await serve(), drive = new Drive(), b = await chromium.launch(), A = await device(b, site, {drive}); drive.page = 25; // 檔案清單分好幾頁才讀得完
   const fake = (p, n, pics = 0) => p.evaluate(async ([n, pics]) => { await tx('records', 'readwrite', s => { for (let i = 0; i < n; i++) s.put({id:'k' + String(i).padStart(5, '0'), rec:{...newRecord(), name:'假名' + i, medicalRecordNo:'T' + String(i).padStart(4, '0'), diagnosis:i % 7 ? 'TEST' : '測試診斷', date:`20${10 + i % 16}-0${1 + i % 9}-1${i % 10}T00:00:00.000`, commentImages:Array.from({length:pics}, (_, k) => 'A'.repeat(3e5) + i + '_' + k)}}); }); cache = null; await renderHome(); }, [n, pics]);
   const count = p => p.evaluate(() => document.querySelectorAll('.lst tbody tr').length), scrollDown = async p => { for (let i = 0; i < 40; i++) { const n = await count(p); await p.evaluate(() => scrollTo(0, 1e7)); if (!await p.waitForFunction(n => document.querySelectorAll('.lst tbody tr').length > n, n, {timeout:6000}).catch(() => 0)) return n; } };
 
@@ -54,8 +54,8 @@ run(async () => {
   let say = await load(JSON.stringify(six)); ok('匯入時空間不夠：說明匯入了幾筆', /只匯入了 3 筆/.test(say) && /空間不夠/.test(say) && !/格式/.test(say) && await count(C) === 3, say); await C.evaluate(() => { window.tight = false; }); say = await load(JSON.stringify(six)); ok('再匯入同一個檔案：補齊，不重複', /匯入成功：3 筆，略過重複 3 筆/.test(say) && (await all(C)).length === 6, say);
   say = await load('{"a":1}'); ok('檔案真的不對時說格式錯誤', /檔案格式錯誤（a\.json）/.test(say), say);
 
-  // 備份資料夾（Safari 沒有這個功能，不測）：寫入的時候（例如很慢的網路磁碟）又填了東西，備份檔也要是最後的內容
-  if (await C.evaluate(() => !!(navigator.storage && navigator.storage.getDirectory && window.FileSystemWritableFileStream))) {
+  // 備份資料夾（Safari、Firefox 沒有這個功能，不測）：寫入的時候（例如很慢的網路磁碟）又填了東西，備份檔也要是最後的內容
+  if (await C.evaluate(() => !!(window.showDirectoryPicker && navigator.storage && navigator.storage.getDirectory))) {
   await C.evaluate(async () => { await kvSet('backupDir', await (await navigator.storage.getDirectory()).getDirectoryHandle('bk', {create:true})); const w = FileSystemWritableFileStream.prototype.write; FileSystemWritableFileStream.prototype.write = async function (d) { window.writing = true; await new Promise(r => setTimeout(r, 400)); window.writing = false; return w.call(this, d); }; });
   const filed = () => C.evaluate(async () => { const L = []; for await (const h of (await kvGet('backupDir')).values()) L.push(JSON.parse(await (await h.getFile()).text())); return L.map(r => r.ward + r.bed).join(); }), late = v => C.evaluate(v => { const i = document.querySelector('#form [aria-label="Bed"]'); i.value = v; i.dispatchEvent(new InputEvent('input', {bubbles:true})); }, v), back = async () => { await C.click('#form .bar [aria-label="返回"]'); await C.waitForSelector('#home:not([hidden])'); };
   await open(C, '匯入0'); await C.fill('[aria-label="Ward"]', 'W1-'); await C.click('#form .bar [aria-label="返回"]'); await C.waitForFunction(() => window.writing); await late('B1'); await C.waitForSelector('#home:not([hidden])'); let bak = await filed(); ok('返回時正在寫備份又填的：備份檔也有', bak === 'W1-B1', bak);

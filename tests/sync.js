@@ -107,5 +107,15 @@ run(async () => {
   await edit(A, 'r2', {diagnosis:'同步中'}); await sync(A); await edit(B, 'r2', {ward:'W9'}); await B.click('tr:has-text("舊格式") button[title="刪除"]'); await B.waitForSelector('#snk button'); await once(B); const hold = await B.evaluate(() => !$('snk').hidden && !!$('snk').querySelector('button')); if (hold) await B.click('#snk button');
   ok('同步的訊息不會蓋掉「復原」', hold && await B.waitForFunction(() => /自動合併/.test($('snk').textContent)).then(() => true, () => false) && !(await all(B)).find(x => x.id === 'legacy').trash); await sync(B); await sync(A);
   drive.log = []; await sync(A); ok('沒有變動時不重傳', !drive.log.some(h => /PATCH|POST/.test(h)), drive.log);
+
+  { // 垃圾桶的 30 天。有一台的日期快了 40 天：別台剛丟掉的，不會被它當成放了很久而馬上永久刪除
+  const ago = (p, n) => p.evaluate(n => new Date(Date.now() - n * 864e5).toISOString().replace('Z', ''), n), inBin = async p => (await all(p)).filter(x => x.trash).map(x => x.name).sort().join(), left = async p => { await p.click('[aria-label="垃圾桶"]'); await p.waitForSelector('dialog .tb'); const t = await p.$$eval('dialog .it span', L => L.map(e => e.textContent)); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', {state:'detached'}); return t; };
+  const W = await device(b, site, {drive, init:`(() => { const D = Date, S = 40 * 864e5; class X extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + S); } static now() { return D.now() + S; } } window.Date = X; })()`}); await join(W, 'correct-horse-1');
+  await add(A, 'bin1', '剛丟掉'); await sync(A); await sync(W); await A.click('tr:has-text("剛丟掉") button[title="刪除"]'); await A.waitForSelector('#snk button'); await sync(A); await sync(W); await W.reload(); await W.waitForSelector('#home h1'); await sync(W); await sync(A); let t = await left(W);
+  ok('有一台的日期快了 40 天：剛丟掉的還在垃圾桶', /剛丟掉/.test(await inBin(W)) && /剛丟掉/.test(await inBin(A)), [await inBin(W), await inBin(A)]); ok('也還有 30 天', t.some(x => /剛丟掉.*剩 30 天/.test(x)), t);
+  const Z = await device(b, site), old = [await ago(Z, 31), await ago(Z, 29.5)]; await add(Z, 'o31', '放了31天', {deletedAt:old[0]}); await add(Z, 'o29', '放了29天', {deletedAt:old[1]}); await Z.evaluate(async L => { await kvSet('binned', {o31:+new Date(L[0]), o29:+new Date(L[1])}); await renderHome(); }, old); t = await left(Z);
+  ok('放滿 30 天的才永久刪除', await inBin(Z) === '放了29天' && /剩 1 天/.test(t.join()), [await inBin(Z), t]);
+  await add(Z, 'o40', '丟了40天', {deletedAt:await ago(Z, 40)}); await add(Z, 'o91', '丟了91天', {deletedAt:await ago(Z, 91)}); await Z.evaluate(async () => { await tx('kv', 'readwrite', s => s.delete('binned')); await renderHome(); }); t = await left(Z);
+  ok('這台沒有記到什麼時候看到的（網站資料被清掉過）：先留著，但是丟了 90 天以上的一定刪除', await inBin(Z) === '丟了40天,放了29天' && t.every(x => /剩 30 天/.test(x)), [await inBin(Z), t]); await Z.evaluate(async () => { for (const id of ['o29', 'o40']) await delRec(id); await renderHome(); }); ok('垃圾桶空了，記號也拿掉', JSON.stringify(await Z.evaluate(() => kvGet('binned'))) === '{}'); }
   await b.close(); await site.close();
 });
