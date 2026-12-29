@@ -26,7 +26,7 @@ run(async () => {
   await Promise.all(Object.keys(KINDS).map(async kind => {
     const p = await start(kind), seen = [], sw = btn(p, '切換相機'); await shoot(p); await video(p); await rest(p, 250); seen.push((await on(p)).join('＋')); const many = await sw.count();
     if (many) for (let i = 0; i < 2; i++) { await sw.click(); await rest(p, 350); seen.push((await on(p)).join('＋')); }
-    await btn(p, '拍照').click(); await p.waitForSelector('dialog', {state:'detached'}); const wide = await p.evaluate(async () => { const i = new Image(); i.src = imgSrc(R.commentImages.at(-1)); await i.decode(); return i.naturalWidth; });
+    await p.waitForFunction(() => document.querySelector('dialog video').videoWidth > 0); await btn(p, '拍照').click(); await p.waitForSelector('dialog', {state:'detached'}); const wide = await p.evaluate(async () => { const i = new Image(); i.src = imgSrc(R.commentImages.at(-1)); await i.decode(); return i.naturalWidth; });
     if (phone(kind)) ok(`${kind}：先開後鏡頭`, /back/i.test(seen[0]), seen); else ok(`${kind}：照常打開`, !!seen[0], seen);
     if (many) ok(`${kind}：按「切換相機」換到另一邊，再按換回來`, seen[1] !== seen[0] && seen[2] === seen[0] && (!phone(kind) || /front/i.test(seen[1])), seen); else ok(`${kind}：只有一台，不顯示「切換相機」`, kind === '電腦一台');
     ok(`${kind}：切換之後照片一樣清楚，拍完鏡頭關掉`, wide >= 1280 && !(await on(p)).length, [wide, await on(p)]); await p.context().close();
