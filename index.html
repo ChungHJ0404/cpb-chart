@@ -17,54 +17,57 @@ const Look = (() => {
 })();
 </script>
 <style id="css">
-/* 外觀：Apple 風格的透明玻璃。淡藍底色上放半透明的卡片；浮在內容上面的按鈕和視窗，看得到後面的內容。
+/* 外觀：Apple 風格的透明玻璃。按鈕和視窗是玻璃，看得到後面的東西；放資料的卡片接近不透明，字才清楚；背景的光影只在上下兩端，中間乾淨。
    間距只有一套規則。圖示的框剛好貼著圖示的左右邊界（見 ico），所以這裡寫的數字就是眼睛看到的距離：
    圖示和文字 8、文字或圖示離欄位的邊 12、欄位之間 8；卡片裡的文字和圖示都對齊同一條線，電腦離卡片邊 24、手機 16。 */
 :root{
-  color-scheme:only light; --bg:#e7eef9; --card:#ffffff85; --tx:#000; --tx2:#3a3a3c; --mut:#565a66; --ter:#757d92; --pri:#0062cc; --link:#0057b8;
-  --red:#ff3b30; --redt:#c4000f; --grn:#34c759; --org:#f07f00; --orgt:#a03c00; --line:#2c417029; --fill:#4a659a24; --fill2:#4a659a17;
-  --g:linear-gradient(#ffffff66,#ffffff2b); --gb:blur(5px) saturate(1.7); --blue:#0062cfe0;
-  --gs:inset 0 5px 7px -5px #fff,inset 0 -7px 11px -7px #4a7fca4d,inset 0 0 7px 1px #5b8fd624,0 0 0 .5px #1f30541a,0 1px 3px #1f305414,0 10px 26px #1f305429;
-  --rim:linear-gradient(145deg,#fff 3%,#ffffffa6 24%,#ffffff33 50%,#ffffffa6 76%,#fff 98%);
-  --cs:inset 0 0 0 .5px #ffffffb8,inset 0 1px 0 #fffffff2,0 1px 2px #1f30540a,0 8px 26px #1f305412;
-  --ud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23757d92' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m.9 4.8 3.6-3.6 3.6 3.6M.9 9.2l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E");
+  color-scheme:only light; --bg:#e7eef9; --card:#ffffffc9; --tx:#000; --tx2:#3a3a3c; --mut:#424654; --ter:#626b81; --pri:#0062cc; --link:#0057b8;
+  --red:#ff3b30; --redt:#c4000f; --grn:#34c759; --org:#f07f00; --orgt:#a03c00; --line:#3c435524; --fill:#5f739c29; --fill2:#5f739c1a;
+  --g:linear-gradient(#ffffff40,#ffffff14); --blue:#0062cfe0;
+  --gi:inset 0 1.5px 2px #ffffffd9,inset 0 -1.5px 2px #ffffff99,inset 0 9px 10px -9px #fff,inset 0 -10px 12px -9px #2f78d966,inset 0 0 12px 1px #ffffff40; --gs:var(--gi),0 0 0 .5px #16305c40,0 1px 3px #1f305417,0 10px 26px #1f305433;
+  --rim:linear-gradient(140deg,#fff 2%,#ffffffe6 16%,#ffffff40 40%,#ffffff26 62%,#ffffffcc 84%,#fff 98%);
+  --cs:inset 0 0 0 .5px #ffffffb3,0 0 0 .5px #1f305414,0 10px 30px #1f305414;
+  --ud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23626b81' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m.9 4.8 3.6-3.6 3.6 3.6M.9 9.2l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E");
   --ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.6 8.4 3 3 5.8-6.6'/%3E%3C/svg%3E");
-  --wall:
-    radial-gradient(62vmax 50vmax at 4% calc(100px - 4vh),#a6cdff,#a6cdff00 72%),radial-gradient(52vmax 46vmax at 104% calc(100px + 26vh),#b2e4f4,#b2e4f400 72%),
-    radial-gradient(60vmax 54vmax at 92% calc(100px + 104vh),#c0ccff,#c0ccff00 72%),radial-gradient(50vmax 44vmax at -6% calc(100px + 76vh),#bbdfff,#bbdfff00 72%);
+  --wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='.6' y2='1'%3E%3Cstop stop-color='%23c6dcff'/%3E%3Cstop offset='.42' stop-color='%23eef4ff'/%3E%3Cstop offset='.62' stop-color='%23f0f1ff'/%3E%3Cstop offset='1' stop-color='%23cfd4ff'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' y1='4' x2='0' y2='46'%3E%3Cstop stop-color='%233f92ffc7'/%3E%3Cstop offset='.45' stop-color='%236fb6ff63'/%3E%3Cstop offset='1' stop-color='%236fb6ff00'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' gradientUnits='userSpaceOnUse' y1='17' x2='0' y2='54'%3E%3Cstop stop-color='%234fcdf09e'/%3E%3Cstop offset='.45' stop-color='%238fdcf64f'/%3E%3Cstop offset='1' stop-color='%238fdcf600'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' gradientUnits='userSpaceOnUse' y1='77' x2='0' y2='108'%3E%3Cstop stop-color='%237f7bff9e'/%3E%3Cstop offset='.45' stop-color='%23a7a4ff4f'/%3E%3Cstop offset='1' stop-color='%23a7a4ff00'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' gradientUnits='userSpaceOnUse' y1='79' x2='0' y2='110'%3E%3Cstop stop-color='%234aa0ff99'/%3E%3Cstop offset='.45' stop-color='%2386c0ff4c'/%3E%3Cstop offset='1' stop-color='%2386c0ff00'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M0 0h100v100H0z'/%3E%3Cpath fill='url(%23a)' d='M0 13C28 1 62 26 100 4V46H0z'/%3E%3Cpath fill='%23ffffff9e' d='M0 13C28 1 62 26 100 4v.3C62 28.2 28 3.2 0 13.3z'/%3E%3Cpath fill='url(%23b)' d='M0 31C30 14 66 36 100 15V54H0z'/%3E%3Cpath fill='%23ffffff9e' d='M0 31C30 14 66 36 100 15v.3C66 37.8 30 15.8 0 31.3z'/%3E%3Cpath fill='url(%23c)' d='M0 90C26 74 64 97 100 80V108H0z'/%3E%3Cpath fill='%23ffffff9e' d='M0 90C26 74 64 97 100 80v.3C64 99 26 76 0 90.3z'/%3E%3Cpath fill='url(%23d)' d='M0 80C34 97 70 76 100 94V110H0z'/%3E%3Cpath fill='%23ffffff9e' d='M0 80C34 97 70 76 100 94v.3C70 77.6 34 98.6 0 80.3z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;
   /* 選取中的欄位、提醒的底色、分段按鈕、卡片裡的小按鈕、視窗、下方訊息 */
   --foc:#fff; --foc2:#ffffffd9; --foc3:#ffffffb3; --rol:#2c417024; --redb:#ffe9e7; --orgb:#fff3e0; --wnb:#fff3e0cc; --wnl:#f0a03c80; --tx3:#333845; --wh:#656b7c; --off:#a5a8ae; --av:#b7bccb; --dotr:#e9f1fc; --ring:#fff; --ckl:#8b95ac; --dis:#0000000d; --dist:#00000094;
   --sel:#0062cc1f; --selh:#0062cc2b; --hov:#ffffff66; --hov2:#ffffff59; --in:#ffffff80; --btn:#ffffff8c; --b2:#ffffffb8; --es:inset 0 0 0 .5px #fff,0 1px 4px #1f305414; --es2:inset 0 0 0 .5px #fff,0 1px 4px #1f305424; --btns:inset 0 0 0 .5px #fff,inset 0 1px 0 #fff,0 1px 4px #1f305414;
-  --seg:linear-gradient(#fffffff2,#ffffffb8); --segs:inset 0 0 0 .5px #fff,0 1px 2px #1f30541f,0 3px 9px #1f30541f; --gon:linear-gradient(#ffffffd9,#ffffffa6); --gs2:inset 0 4px 6px -5px #fff,inset 0 0 6px 1px #5b8fd61a,0 0 0 .5px #1f305414,0 2px 10px #1f305414;
+  --seg:linear-gradient(#fffffff2,#ffffffb8); --segs:inset 0 0 0 .5px #fff,0 1px 2px #1f30541f,0 3px 9px #1f30541f; --gon:linear-gradient(#ffffffd9,#ffffffa6); --gs2:var(--gi),0 0 0 .5px #16305c33,0 3px 12px #1f305417;
   --blueh:#0056b8e6; --bs:inset 0 6px 8px -6px #ffffff8c,inset 0 -8px 12px -8px #7cc0ff80,0 0 0 .5px #003f8a26,0 8px 22px #0062cf47; --rim2:linear-gradient(145deg,#ffffffe6 2%,#ffffff59 26%,#ffffff1f 50%,#ffffff59 76%,#ffffffbf 98%);
-  --dlg:linear-gradient(#ffffffad,#ffffff85); --dlg2:linear-gradient(#f4f8fdf2,#e9f0f9e6); --dlgs:inset 0 0 0 1px #ffffff99,inset 0 1px 0 #fff,inset 0 0 14px 1px #ffffff80,0 0 0 .5px #1f30541f,0 24px 70px #0f1c3859;
-  --barb:linear-gradient(#dfebfb80 60%,#dfebfb00); --snk:#101a2ed1; --snks:0 8px 30px #0f1c3847;
+  --dlg:linear-gradient(#ffffff57,#ffffff2e); --dlg2:linear-gradient(#f4f8fdf2,#e9f0f9e6); --dlgs:inset 0 0 0 1px #ffffffa6,inset 0 1.5px 1px #fff,inset 0 -16px 24px -18px #2f78d973,inset 0 0 20px 1px #ffffff80,0 0 0 .5px #16305c40,0 24px 70px #0f1c3866;
+  --barb:linear-gradient(#d3e5ffcc 50%,#d3e5ff00); --snk:#101a2ed1; --snks:0 8px 30px #0f1c3847;
 }
 /* 深色：只換顏色，每個東西的位置和大小都和淺色一樣。要不要用深色由最前面的 Look 決定；列印和 PDF 永遠是淺色 */
 @media screen{
 :root.dark{
-  color-scheme:dark; --bg:#0a1120; --card:#ffffff12; --tx:#f3f5f9; --tx2:#d5dae5; --mut:#b3bbcd; --ter:#8f9ab1; --pri:#3492ff; --link:#86c3ff;
-  --red:#ff5c50; --redt:#ff9a91; --grn:#30d158; --org:#ff9f0a; --orgt:#ffbe6b; --line:#ffffff24; --fill:#9db4e026; --fill2:#9db4e01a;
-  --g:linear-gradient(#46587f8c,#26345380); --blue:#0a66d6e6;
-  --gs:inset 0 5px 7px -5px #ffffff59,inset 0 -7px 11px -7px #7fb0ff33,inset 0 0 7px 1px #9dc0ff14,0 0 0 .5px #00000059,0 1px 3px #0000004d,0 10px 26px #00000066;
-  --rim:linear-gradient(145deg,#ffffff8c 3%,#ffffff3d 24%,#ffffff14 50%,#ffffff3d 76%,#ffffff80 98%);
-  --cs:inset 0 0 0 .5px #ffffff24,inset 0 1px 0 #ffffff2e,0 1px 2px #0000002e,0 8px 26px #0000003d;
-  --ud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%238f9ab1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m.9 4.8 3.6-3.6 3.6 3.6M.9 9.2l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E");
-  --wall:
-    radial-gradient(62vmax 50vmax at 4% calc(100px - 4vh),#16305c,#16305c00 72%),radial-gradient(52vmax 46vmax at 104% calc(100px + 26vh),#0f3346,#0f334600 72%),
-    radial-gradient(60vmax 54vmax at 92% calc(100px + 104vh),#262659,#26265900 72%),radial-gradient(50vmax 44vmax at -6% calc(100px + 76vh),#122c4c,#122c4c00 72%);
+  color-scheme:dark; --bg:#0a1120; --card:#0f192fc4; --tx:#f3f5f9; --tx2:#d5dae5; --mut:#cdd5e4; --ter:#a2adc4; --pri:#3492ff; --link:#86c3ff;
+  --red:#ff5c50; --redt:#ff9a91; --grn:#30d158; --org:#ff9f0a; --orgt:#ffbe6b; --line:#ffffff24; --fill:#9db4e02b; --fill2:#9db4e01c;
+  --g:linear-gradient(#ffffff2b,#ffffff0d); --blue:#0a66d6e6;
+  --gi:inset 0 1.5px 2px #ffffff80,inset 0 -1.5px 2px #ffffff40,inset 0 9px 10px -9px #ffffff99,inset 0 -10px 12px -9px #7fb0ff66,inset 0 0 12px 1px #9dc0ff24; --gs:var(--gi),0 0 0 .5px #00000080,0 1px 3px #0000004d,0 10px 26px #00000066;
+  --rim:linear-gradient(140deg,#ffffffcc 2%,#ffffff73 16%,#ffffff21 40%,#ffffff14 62%,#ffffff66 84%,#ffffffb3 98%);
+  --cs:inset 0 0 0 .5px #ffffff2e,0 8px 26px #00000040;
+  --ud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 14' fill='none' stroke='%23a2adc4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m.9 4.8 3.6-3.6 3.6 3.6M.9 9.2l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E");
+  --wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x2='.6' y2='1'%3E%3Cstop stop-color='%230e1c3c'/%3E%3Cstop offset='.42' stop-color='%230a1226'/%3E%3Cstop offset='.62' stop-color='%230b1128'/%3E%3Cstop offset='1' stop-color='%23121640'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' y1='4' x2='0' y2='46'%3E%3Cstop stop-color='%231b62d0b2'/%3E%3Cstop offset='.45' stop-color='%2315489459'/%3E%3Cstop offset='1' stop-color='%2315489400'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' gradientUnits='userSpaceOnUse' y1='17' x2='0' y2='54'%3E%3Cstop stop-color='%230c6f8c80'/%3E%3Cstop offset='.45' stop-color='%230a4f6840'/%3E%3Cstop offset='1' stop-color='%230a4f6800'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' gradientUnits='userSpaceOnUse' y1='77' x2='0' y2='108'%3E%3Cstop stop-color='%235247c899'/%3E%3Cstop offset='.45' stop-color='%23372f924c'/%3E%3Cstop offset='1' stop-color='%23372f9200'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' gradientUnits='userSpaceOnUse' y1='79' x2='0' y2='110'%3E%3Cstop stop-color='%231a5cbe8c'/%3E%3Cstop offset='.45' stop-color='%2315448946'/%3E%3Cstop offset='1' stop-color='%2315448900'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M0 0h100v100H0z'/%3E%3Cpath fill='url(%23a)' d='M0 13C28 1 62 26 100 4V46H0z'/%3E%3Cpath fill='%23cfe2ff21' d='M0 13C28 1 62 26 100 4v.3C62 28.2 28 3.2 0 13.3z'/%3E%3Cpath fill='url(%23b)' d='M0 31C30 14 66 36 100 15V54H0z'/%3E%3Cpath fill='%23cfe2ff21' d='M0 31C30 14 66 36 100 15v.3C66 37.8 30 15.8 0 31.3z'/%3E%3Cpath fill='url(%23c)' d='M0 90C26 74 64 97 100 80V108H0z'/%3E%3Cpath fill='%23cfe2ff21' d='M0 90C26 74 64 97 100 80v.3C64 99 26 76 0 90.3z'/%3E%3Cpath fill='url(%23d)' d='M0 80C34 97 70 76 100 94V110H0z'/%3E%3Cpath fill='%23cfe2ff21' d='M0 80C34 97 70 76 100 94v.3C70 77.6 34 98.6 0 80.3z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;
   --foc:#0b1527; --foc2:#0b1527d9; --foc3:#0b1527b3; --rol:#ffffff24; --redb:#4a2026; --orgb:#3b2b16; --wnb:#ff9f0a1f; --wnl:#ffb34d66; --tx3:#c9cfdc; --wh:#98a2b8; --off:#8b91a0; --av:#5d6984; --dotr:#2b3857; --ring:#1b2741; --ckl:#8b95ac; --dis:#ffffff0a; --dist:#ffffff9c;
   --sel:#3492ff33; --selh:#3492ff40; --hov:#ffffff0d; --hov2:#ffffff12; --in:#ffffff12; --btn:#ffffff1f; --b2:#ffffff1a; --es:inset 0 0 0 .5px #ffffff2b,0 1px 4px #0000003d; --es2:inset 0 0 0 .5px #ffffff2b,0 1px 4px #0000003d; --btns:inset 0 0 0 .5px #ffffff33,inset 0 1px 0 #ffffff33,0 1px 4px #0000003d;
-  --seg:linear-gradient(#3a496bf2,#303e5df2); --segs:inset 0 0 0 .5px #ffffff38,0 1px 2px #0000004d,0 3px 9px #0000004d; --gon:linear-gradient(#17427ae6,#12355fe6); --gs2:inset 0 4px 6px -5px #ffffff4d,inset 0 0 6px 1px #9dc0ff12,0 0 0 .5px #0000004d,0 2px 10px #0000004d;
+  --seg:linear-gradient(#3a496bf2,#303e5df2); --segs:inset 0 0 0 .5px #ffffff38,0 1px 2px #0000004d,0 3px 9px #0000004d; --gon:linear-gradient(#17427ae6,#12355fe6); --gs2:var(--gi),0 0 0 .5px #00000066,0 3px 12px #00000040;
   --blueh:#0b5cc0e6; --bs:inset 0 6px 8px -6px #ffffff73,inset 0 -8px 12px -8px #7cc0ff66,0 0 0 .5px #00204d80,0 8px 22px #00000066; --rim2:linear-gradient(145deg,#ffffffa6 2%,#ffffff40 26%,#ffffff14 50%,#ffffff40 76%,#ffffff8c 98%);
-  --dlg:linear-gradient(#2a3757d9,#1c2743d9); --dlg2:linear-gradient(#26324ffa,#1b2641fa); --dlgs:inset 0 0 0 1px #ffffff26,inset 0 1px 0 #ffffff40,inset 0 0 14px 1px #ffffff0d,0 0 0 .5px #00000066,0 24px 70px #000000a6;
-  --gj:linear-gradient(#364668cc,#212e4acc); --barb:linear-gradient(#0c1629cc 60%,#0c162900); --snk:#35425fe6; --snks:inset 0 0 0 .5px #ffffff33,0 8px 30px #00000080;
+  --dlg:linear-gradient(#4a5f9061,#24345f6b); --dlg2:linear-gradient(#26324ffa,#1b2641fa); --dlgs:inset 0 0 0 1px #ffffff40,inset 0 1.5px 1px #ffffff80,inset 0 -16px 24px -18px #7fb0ff73,inset 0 0 20px 1px #ffffff17,0 0 0 .5px #00000066,0 24px 70px #000000a6;
+  --barb:linear-gradient(#0d1a35d9 50%,#0d1a3500); --snk:#35425fe6; --snks:inset 0 0 0 .5px #ffffff33,0 8px 30px #00000080;
 }
-.dark dialog::backdrop{background:#00000080}
-.dark .jump:not(.fin){background:var(--gj)}.dark .jump:not(.fin) svg,.dark .cm .ib.c{color:var(--link)} /* 會浮在白色的畫布上，底色要濃一點 */
+.dark dialog::backdrop{background:#00000052}
+/* 深色的玻璃：後面的東西調暗一點，白字才清楚。「跳到」會浮在白色的畫布上，要再暗一點 */
+.dark :is(.grp,.bar>.ib,.sb .tf,.chip){-webkit-backdrop-filter:blur(3px) saturate(1.9) brightness(.66);backdrop-filter:blur(3px) saturate(1.9) brightness(.66)}
+.dark .fab:not(.p){-webkit-backdrop-filter:blur(7px) saturate(2) brightness(.6);backdrop-filter:blur(7px) saturate(2) brightness(.6)}
+.dark .jump:not(.fin){-webkit-backdrop-filter:blur(7px) saturate(2) brightness(.36);backdrop-filter:blur(7px) saturate(2) brightness(.36)}
+.dark .jump:not(.fin) svg,.dark .cm .ib.c{color:var(--link)}.dark .jl .on{color:#b5daff}
+.dark :is(.cb0,.bar,.chip,.sh,.old0){--link:#a3d1ff; --pri:#86c3ff; --redt:#ffbdb7} /* 直接放在背景上的字和圖示：背景有比較亮的地方，顏色要亮一點 */
 .dark .dwb::before{content:"";position:absolute;inset:0;background:#0a112026;pointer-events:none} /* 畫圖的白紙稍微壓暗；存下來的圖不變 */
 .dark .dt .col{position:relative}.dark .dt .col::before{content:"";position:absolute;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff66} /* 黑色的圓點在深色底上也看得到 */
 }
+/* 直接放在背景上的字和圖示：背景的光影有比較深的地方，顏色要深一點才清楚（深色的在上面） */
+:root:not(.dark) :is(.cb0,.bar,.chip,.sh,.old0){--link:#003e88; --pri:#004b9c; --orgt:#7a2d00; --redt:#930008}
 *{box-sizing:border-box}
 html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;height:100%}
@@ -78,9 +81,10 @@ svg{height:1em;fill:currentColor;display:block;flex:none}
 [hidden]{display:none!important}
 
 /* ---------- 共用元件 ---------- */
-/* 玻璃：半透明、模糊、邊緣反光 */
-.grp,.bar>.ib,.fab,.jump,.sb .tf,.chip{position:relative;background:var(--g);-webkit-backdrop-filter:var(--gb);backdrop-filter:var(--gb);box-shadow:var(--gs)}
-.btn.fill,.fab.p{position:relative;background:var(--blue);color:#fff;-webkit-backdrop-filter:var(--gb);backdrop-filter:var(--gb);box-shadow:var(--bs)}
+/* 玻璃：很透明、輕輕模糊、邊緣亮、下緣有藍色反光。模糊的數值直接寫，不用變數：有的 Safari 版本用變數會沒有效果。浮在文字上面的按鈕模糊多一點 */
+.grp,.bar>.ib,.fab,.jump,.sb .tf,.chip{position:relative;background:var(--g);-webkit-backdrop-filter:blur(3px) saturate(1.9);backdrop-filter:blur(3px) saturate(1.9);box-shadow:var(--gs)}
+.fab,.jump{-webkit-backdrop-filter:blur(7px) saturate(2);backdrop-filter:blur(7px) saturate(2)}
+.btn.fill,.fab.p{position:relative;background:var(--blue);color:#fff;-webkit-backdrop-filter:blur(3px) saturate(1.9);backdrop-filter:blur(3px) saturate(1.9);box-shadow:var(--bs)}
 .grp::after,.bar>.ib::after,.fab::after,.jump::after,.sb .tf::after,.chip::after,.btn.fill::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--rim);pointer-events:none;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .btn.fill::after,.fab.p::after,.jump.fin::after{background:var(--rim2)}
@@ -95,6 +99,16 @@ svg{height:1em;fill:currentColor;display:block;flex:none}
 .link{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:20px;color:var(--link);font-weight:500;text-align:left}.link svg{font-size:23px}
 @media (hover:hover){.ib:not(:disabled):hover,.btn.text:not(:disabled):hover,.link:hover{background-color:var(--fill2)}.btn.fill:not(:disabled):hover,.fab.p:hover{background:var(--blueh)}}
 .ib:active,.btn:active,.link:active,.fab:active,.jump:active,.chip:active{opacity:.6}
+/* 動起來：按下去輕輕放大、放開彈回，視窗滑上來。裝置設定「減少動態」時不動，按下去是變淡。
+   一打開就要打字的視窗（still、high）只淡入、不移動：iPhone 會在移動到一半時跳出鍵盤，游標就畫在錯的位置 */
+@media (prefers-reduced-motion:no-preference){
+  .ib,.btn,.link,.fab,.chip{transition:transform .38s cubic-bezier(.3,1.7,.5,1)}
+  .ib:active,.btn:active,.link:active,.fab:active,.jump:active,.chip:active{opacity:1;transform:scale(1.07);transition-duration:.1s}.grp .ib:active{transform:scale(1.14);background:var(--btn)}
+  dialog[open]{animation:rise .36s cubic-bezier(.2,.9,.25,1.06)}dialog.menu[open]{animation:grow .34s cubic-bezier(.2,.9,.25,1.12);transform-origin:calc(100% - 40px) calc(100% - 24px)}
+  @media (max-width:640px){dialog.low[open]{animation-name:slide}}
+  dialog:is(.still,.high)[open],dialog::backdrop{animation:fade .25s}
+}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.94)}}@keyframes slide{from{transform:translateY(calc(100% + 24px))}}@keyframes grow{from{opacity:0;transform:scale(.25)}}@keyframes fade{from{opacity:0}}
 
 /* 輸入欄：灰底圓角，名稱在欄位裡的上方 */
 .tf{position:relative;display:flex;align-items:center;min-width:0;height:46px;border-radius:12px;background:var(--fill2)}
@@ -161,8 +175,8 @@ table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
 /* ---------- 表單頁 ---------- */
 .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;height:64px;padding:0 20px}
 /* 內容捲到上方列底下時漸漸模糊，沒有整條底色 */
-.bar::before{content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s;background:var(--barb);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask:linear-gradient(#000 83%,#0000);mask:linear-gradient(#000 83%,#0000)}.sc .bar::before{opacity:1}
+.bar::before{content:"";position:absolute;inset:0 0 -26px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s;background:var(--barb);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-mask:linear-gradient(#000 58%,#0000);mask:linear-gradient(#000 58%,#0000)}.sc .bar::before{opacity:1}
 .bar h2{margin:0 auto 0 0;font-size:22px;font-weight:700;white-space:nowrap}
 .bar .st{font-size:14px;color:var(--tx3);white-space:nowrap}.bar .st:empty{display:none}.bar .st.err{color:var(--redt);font-weight:600}
 .lt{display:none}
@@ -239,8 +253,9 @@ canvas.dw{display:block;width:100%;height:520px;border-radius:22px;background:#f
 }
 @media (pointer:coarse),(max-width:640px){
   #body{padding-bottom:104px}
-  .jump{position:fixed;right:20px;bottom:calc(24px + var(--up,0px));z-index:15;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border-radius:24px;font-weight:600;transition:bottom .15s}.jump svg{font-size:24px;color:var(--pri)}
-  .jump.fin{background:var(--blue);color:#fff}.jump.fin svg{color:#fff}
+  .jump{position:fixed;right:20px;bottom:calc(24px + var(--up,0px));z-index:15;display:inline-flex;align-items:center;gap:8px;max-width:6em;height:48px;padding:0 18px 0 14px;border-radius:24px;font-weight:600;white-space:nowrap;overflow:hidden;transition:bottom .15s,max-width .3s cubic-bezier(.3,1.2,.5,1),transform .38s cubic-bezier(.3,1.7,.5,1)}.jump svg{font-size:24px;color:var(--pri)}
+  .down .jump:not(.fin){max-width:48px;gap:20px} /* 往下捲時縮成圓鈕，少擋一點內容 */
+  .jump.fin{max-width:none;background:var(--blue);color:#fff}.jump.fin svg{color:#fff}body:has(.menu) .jump{opacity:0}
   #form:has(textarea:focus,input:not([readonly],[type=checkbox],[type=range]):focus) .jump{display:none}
 }
 
@@ -254,10 +269,10 @@ canvas.dw{display:block;width:100%;height:520px;border-radius:22px;background:#f
 .end{padding:8px 20px 32px;text-align:center}.end .btn{width:100%;height:50px;border-radius:25px}.ver{display:block;margin-top:16px;font-size:14px;color:var(--mut)}
 
 /* ---------- 對話框 ---------- */
-dialog{max-width:94vw;max-height:92vh;max-height:92dvh;padding:24px 22px 22px;border:0;border-radius:34px;color:inherit;background:var(--dlg);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+dialog{max-width:94vw;max-height:92vh;max-height:92dvh;padding:24px 22px 22px;border:0;border-radius:34px;color:inherit;background:var(--dlg);-webkit-backdrop-filter:blur(26px) saturate(2.5);backdrop-filter:blur(26px) saturate(2.5);
   box-shadow:var(--dlgs)}
 dialog~dialog{background:var(--dlg2)} /* 疊在另一個視窗上面時，底下有照片和文字，底色要濃一點 */
-dialog::backdrop{background:#14234433}
+dialog::backdrop{background:#14234429}
 dialog h3{display:flex;align-items:center;gap:8px;margin:0 4px 12px;font-size:21px;font-weight:700}dialog h3 svg{font-size:26px;color:var(--pri)}
 .say{margin:0 4px;font-size:15px;line-height:1.6;color:var(--tx2);overflow-wrap:anywhere}.say p{margin:8px 0 0}.say b{color:var(--tx)}.say.pre{white-space:pre-line}
 .ac{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.ac .btn{flex:1 1 0;min-width:max-content;height:50px;border-radius:25px}
@@ -270,9 +285,12 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
 .pq{display:flex;align-items:center;gap:8px}.pq .tf{flex:1}.pq .ib{width:40px;margin-right:3.5px;font-size:32px;color:var(--pri)}
 .pl{height:360px;margin-top:10px}.pl label{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;border-bottom:.5px solid var(--line);font-size:16px;cursor:pointer}.pl label:last-child{border:0}.pl span{flex:1;min-width:0;overflow-wrap:anywhere}
 /* 可以捲動的清單：最下面漸漸淡掉，看得出來後面還有 */
-.pl,.jl,.ol,.od,.tb{padding-bottom:18px;overflow:hidden auto;-webkit-mask:linear-gradient(#000 calc(100% - 26px),#0000);mask:linear-gradient(#000 calc(100% - 26px),#0000)}.pl+.ac,.jl+.ac,.ol+.ac,.od+.ac,.tb+.ac{margin-top:10px}
-.jl,.ol{display:grid}.jl{max-height:62vh;max-height:62dvh}.jl button{min-height:44px;padding:6px 14px;border-radius:14px;text-align:left}.jl .on{background:var(--btn);font-weight:600;color:var(--link)}
-.ol,.od{max-height:52vh;margin:10px 0 0}.ol:empty{display:none}.ol button{padding:10px 4px;border-bottom:.5px solid var(--line);text-align:left}.ol button:last-child{border:0}.ol small,.od small{display:block;font-size:14px;line-height:1.5;color:var(--mut)}
+.pl,.ol,.od,.tb{padding-bottom:18px;overflow:hidden auto;-webkit-mask:linear-gradient(#000 calc(100% - 26px),#0000);mask:linear-gradient(#000 calc(100% - 26px),#0000)}.pl+.ac,.ol+.ac,.od+.ac,.tb+.ac{margin-top:10px}
+/* 「跳到」的選單：從右下角的按鈕長出來，按外面就收起來 */
+.menu{inset:auto 16px 22px auto;width:max-content;min-width:250px;max-height:none;margin:0;padding:0;border-radius:30px;-webkit-backdrop-filter:blur(15px) saturate(2.3);backdrop-filter:blur(15px) saturate(2.3)}
+.jl{display:grid;max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px);padding:10px;overflow:hidden auto;-webkit-mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 10px),#0000);mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 10px),#0000)}
+.jl button{min-height:43px;padding:4px 16px;border-radius:20px;text-align:left}.jl .on{background:var(--btn);font-weight:600;color:var(--link)}
+.ol{display:grid}.ol,.od{max-height:52vh;margin:10px 0 0}.ol:empty{display:none}.ol button{padding:10px 4px;border-bottom:.5px solid var(--line);text-align:left}.ol button:last-child{border:0}.ol small,.od small{display:block;font-size:14px;line-height:1.5;color:var(--mut)}
 .od label{display:flex;gap:12px;padding:12px 4px;border-bottom:.5px solid var(--line);font-size:15px;line-height:1.55;overflow-wrap:anywhere;cursor:pointer}.od label:last-child{border:0}.od label>div{flex:1;min-width:0}.od span{display:inline-block}.od small{margin-top:4px}
 @media (hover:hover){.jl button:not(.on):hover,.ol button:hover,.pl label:hover{background:var(--hov2)}}
 .wt{display:flex;margin-bottom:4px;text-align:center;font-size:13px;font-weight:600;color:var(--mut)}.wt span{flex:1}.wt span:first-child{flex:2}
@@ -429,7 +447,7 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
 
   .card{margin:0 16px 16px;padding:4px 16px 16px;border-radius:26px}.lk{margin:0;padding-top:12px}.card header,.it{padding-left:0}.card header .link{margin-right:-12px;padding-left:8px}.it .hd{width:30px;padding:0}.end{padding:8px 16px 32px}#settings .bar h2{font-size:20px}.ad .tf>input{font-size:17px}.ad .btn{padding-right:18px}
 
-  /* 選日期、清單、跳到：從畫面下方出現，拇指比較好按；選時間會跳出鍵盤，所以放在上半部 */
+  /* 選日期、清單：從畫面下方出現，拇指比較好按；選時間會跳出鍵盤，所以放在上半部 */
   dialog{max-width:calc(100vw - 24px);padding:24px 20px 20px}
   dialog.low{width:auto!important;margin:auto 12px 12px;border-radius:40px}dialog.high{width:auto!important;margin:13vh 12px auto}
   .many{flex-direction:column-reverse}.many .btn{flex:none}
@@ -460,11 +478,11 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
   .ub,.ub:first-child{grid-template-columns:minmax(0,1fr) 88px 48px auto;font-size:15px}.ub b,.ub>small{font-size:14px}.ub:first-child>span{white-space:nowrap;font-size:clamp(14px,4.4vw,15px)}.ub>small:nth-child(4){padding-left:8px}.ub .tf>select{padding-left:8px}.ub .tf>input{padding:0 2px}.gc .g3 input{padding:0 8px}
 }
 /* ---------- 看得清楚優先：裝置設定為減少透明度、提高對比，或瀏覽器不支援模糊時，改用不透明的底 ---------- */
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--g:#f1f6fdf5;--card:#ffffffd9;--blue:#0062cf;--dlg:#eef3fbfa;--barb:linear-gradient(#dfebfbf2 75%,#dfebfb00);--snk:#1b2540}:root.dark{--g:#26344ff5;--gj:#26344ff5;--card:#1a2640d9;--blue:#0a66d6;--dlg:#1e2a47fa;--barb:linear-gradient(#0d182cf2 75%,#0d182c00);--snk:#3a4866}}
-@media (prefers-reduced-transparency:reduce){:root{--g:#f1f6fd;--card:#fff;--blue:#0062cf;--gb:none;--dlg:#eef3fb;--barb:#dfebfb;--snk:#1b2540}:root.dark{--g:#26344f;--gj:#26344f;--card:#1a2640;--blue:#0a66d6;--dlg:#1e2a47;--barb:#0d182c;--snk:#3a4866}dialog{-webkit-backdrop-filter:none;backdrop-filter:none}.sc .bar::before{-webkit-mask:none;mask:none;inset:0}}
-@media (prefers-contrast:more){:root{--g:#fff;--card:#fff;--blue:#0050a8;--mut:#3c404a;--ter:#4c5263;--line:#1a2b5280;--fill:#4a659a3d;--fill2:#4a659a2b;--dlg:#fff;--barb:#dfebfb;--fl:#1a2b52a6}:root.dark{--g:#121d33;--gj:#121d33;--card:#0b1322;--blue:#0a5cc2;--mut:#d6dce9;--ter:#c3cbdc;--line:#ffffff80;--fill:#9db4e03d;--fill2:#9db4e02b;--dlg:#0f182b;--barb:#0b1322;--fl:#ffffffa6}.tf,.tc{box-shadow:inset 0 0 0 1px var(--fl)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--g:#f1f6fdf5;--card:#ffffffd9;--blue:#0062cf;--dlg:#eef3fbfa;--barb:linear-gradient(#dfebfbf2 75%,#dfebfb00);--snk:#1b2540}:root.dark{--g:#26344ff5;--card:#1a2640d9;--blue:#0a66d6;--dlg:#1e2a47fa;--barb:linear-gradient(#0d182cf2 75%,#0d182c00);--snk:#3a4866}}
+@media (prefers-reduced-transparency:reduce){:root{--g:#f1f6fd;--card:#fff;--blue:#0062cf;--dlg:#eef3fb;--barb:#dfebfb;--snk:#1b2540}:root.dark{--g:#26344f;--card:#1a2640;--blue:#0a66d6;--dlg:#1e2a47;--barb:#0d182c;--snk:#3a4866}.sc .bar::before{-webkit-mask:none;mask:none;inset:0}}
+@media (prefers-contrast:more){:root{--g:#fff;--card:#fff;--blue:#0050a8;--mut:#3c404a;--ter:#4c5263;--line:#1a2b5280;--fill:#4a659a3d;--fill2:#4a659a2b;--dlg:#fff;--barb:#dfebfb;--fl:#1a2b52a6}:root.dark{--g:#121d33;--card:#0b1322;--blue:#0a5cc2;--mut:#d6dce9;--ter:#c3cbdc;--line:#ffffff80;--fill:#9db4e03d;--fill2:#9db4e02b;--dlg:#0f182b;--barb:#0b1322;--fl:#ffffffa6}.tf,.tc{box-shadow:inset 0 0 0 1px var(--fl)}}
 @media (prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;scroll-behavior:auto!important}}
-@media (forced-colors:active){input[type=checkbox]{-webkit-appearance:auto;appearance:auto}.tf,.tc,.btn,.fab,.jump,.grp,.sb0,.box,.card,dialog{border:1px solid}}
+@media (forced-colors:active){body::before{display:none}input[type=checkbox]{-webkit-appearance:auto;appearance:auto}.tf,.tc,.btn,.fab,.jump,.grp,.sb0,.box,.card,dialog{border:1px solid}}
 
 /* ---------- 列印（對照原程式 PDF 版面）---------- */
 #print{display:none}
@@ -1152,7 +1170,7 @@ function modal(build, width) {
     const close = v => { val = v; d.close(); }; d.quit = async () => { if (!d.keep || await d.keep()) d.close(); };
     d.append(...[build(close, d)].flat().filter(Boolean)); d.addEventListener('close', () => { d.remove(); res(val); settle(); });
     d.addEventListener('cancel', e => { if (e.target === d && d.keep) { e.preventDefault(); d.quit(); } });
-    document.body.append(d); d.showModal(); d.dispatchEvent(new Event('ready')); settle();
+    document.body.append(d); d.classList.add('still'); d.showModal(); d.dispatchEvent(new Event('ready')); if (!document.activeElement.matches('input')) d.classList.remove('still'); settle(); // 先在原位放好游標，再決定要不要滑上來
   });
 }
 const confirmDlg = (title, text, ok) => modal(c => [el('h3', {}, title), el('div', {class:'say pre'}, text), el('div', {class:'ac'}, btn('取消', () => c(false)), btn(ok, () => c(true), 'fill'))], 420);
@@ -1592,12 +1610,14 @@ function renderForm() {
 /* 手機：表單很長，直接跳到某一段。收合的段落會打開 */
 async function jumpTo() {
   const L = [...$('body').children].map(x => [(x.querySelector('.sh') || x.querySelector('h4') || x.querySelector('label') || {}).textContent, x]).filter(x => x[0]), now = L.filter(([, x]) => topOf(x) < 130).pop() || L[0];
-  const to = await modal((c, d) => { d.className = 'low'; const jl = el('div', {class:'jl'}, L.map(x => el('button', {type:'button', class:x === now ? 'on' : '', onclick:() => c(x[1])}, x[0]))); d.addEventListener('ready', () => { const b = jl.children[L.indexOf(now)]; jl.scrollTop = b.offsetTop - jl.offsetTop - (jl.clientHeight - b.offsetHeight) / 2; });
-    return [el('h3', {}, '跳到'), jl, el('div', {class:'ac'}, btn('取消', () => c()))]; }, 330);
+  const to = await modal((c, d) => { d.className = 'menu'; d.setAttribute('aria-label', '跳到'); d.addEventListener('click', e => { if (e.target === d) c(); });
+    const jl = el('div', {class:'jl'}, L.map(x => el('button', {type:'button', class:x === now ? 'on' : '', onclick:() => c(x[1])}, x[0]))); d.addEventListener('ready', () => { const b = jl.children[L.indexOf(now)]; jl.scrollTop = b.offsetTop - (jl.clientHeight - b.offsetHeight) / 2; }); return jl; });
   if (!to) return; if (to.classList.contains('cl')) to.querySelector('.sh').click(); scrollBy({top:topOf(to) - barH(), behavior:'instant'});
 }
-/* 往下捲之後，上方列後面才模糊。標記掛在 body 上，表單重畫時（例如另一台填的資料進來）才不會不見 */
-addEventListener('scroll', () => document.body.classList.toggle('sc', scrollY > 4), {passive:true});
+/* 往下捲之後，上方列後面才模糊（sc）；正在往下捲時，「跳到」縮成圓鈕（down）。標記掛在 body 上，表單重畫時（例如另一台填的資料進來）才不會不見 */
+let lastY = 0;
+addEventListener('scroll', () => { const y = scrollY, c = document.body.classList; c.toggle('sc', y > 4); if (Math.abs(y - lastY) > 5) { c.toggle('down', y > lastY && y > 80); lastY = y; } }, {passive:true});
+document.addEventListener('touchstart', () => {}, {passive:true}); // iPhone 要有這個，才會顯示「按下去」的樣子
 /* 按鍵盤操作才畫外框。Safari 打開視窗時會自己選到第一顆按鈕，用手指按的時候不需要標出來 */
 for (const [t, on] of [['pointerdown', true], ['keydown', false]]) addEventListener(t, () => document.body.classList.toggle('tap', on), true);
 
@@ -2330,7 +2350,7 @@ function openSettings(kept) {
 
 /* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
    RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
-const RELEASE = '1.0.6';
+const RELEASE = '1.0.7';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {
