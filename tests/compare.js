@@ -11,7 +11,7 @@ run(async () => {
       o[n + '空白表單的位置'] = await place(); o[n + '空白表單的畫面'] = (await p.screenshot({fullPage:true})).toString('base64'); await fill(); await p.waitForTimeout(300); o[n + '填好的表單位置'] = await place(); await p.evaluate(() => { statusEl.textContent = ''; }); o[n + '填好的表單畫面'] = (await p.screenshot({fullPage:true})).toString('base64');
       o[n + '報表、列印、純文字'] = await p.evaluate(() => reportHTML(R) + printHTML(R) + plainText(R));
       if (!phone) { await p.evaluate(() => { $('print').innerHTML = printHTML(R); }); o['列印出來的 PDF'] = (await p.pdf({preferCSSPageSize:true, printBackground:true})).toString('latin1').replace(/\/(CreationDate|ModDate) \([^)]*\)/g, ''); }
-      await p.evaluate(() => closeForm()); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('tbody tr'); o[n + '清單'] = await p.evaluate(() => $('home').innerHTML); o[n + '清單的畫面'] = (await p.screenshot()).toString('base64');
+      await p.evaluate(() => closeForm()); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('tbody tr'); o[n + '清單'] = await p.evaluate(() => $('home').innerHTML.replace(/ data-id="[^"]*"/g, '')); /* 記錄的編號是隨機的 */ o[n + '清單的畫面'] = (await p.screenshot()).toString('base64');
       o[n + '存下的記錄'] = await p.evaluate(async () => JSON.stringify((await tx('records', 'readonly', s => s.getAll())).map(x => x.rec)).replace(/"(createdAt|updatedAt)":"[^"]*"/g, '')); await p.click('#home button[title="備份"]'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('text=下載全部記錄')]); o[n + '下載全部記錄'] = fs.readFileSync(await d.path(), 'utf8');
       await p.context().close();
     }
