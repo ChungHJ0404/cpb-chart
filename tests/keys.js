@@ -1,5 +1,5 @@
-// 用鍵盤填表：按 Enter 跳到下一格；打 Heparin 時單位自動換成 U
-const {chromium, ok, run, serve, device, add, open, close} = require('./lib');
+// 用鍵盤填表：按 Enter 跳到下一格；時間直接打數字；Ctrl+S 儲存；Shift+Tab 往回走；打 Heparin 時單位自動換成 U
+const {chromium, ok, run, serve, device, add, open, close, until} = require('./lib');
 run(async () => {
   const site = await serve(), b = await chromium.launch(), p = await device(b, site), m = await device(b, site, {phone:true}), W = {medicalRecordNo:'T0001'};
   await Promise.all([p, m].map(async q => { await q.evaluate(() => { presets = {...presets, surgeons:['範例醫師甲', '範例醫師乙']}; }); await add(q, 'r1', '測試一', W); await open(q, '測試一'); }));
@@ -28,6 +28,19 @@ run(async () => {
   for (const [n, sel, next] of [['Date', '.wh', 'Date of Birth'], ['Procedure', '.pl', 'Surgeons']]) { await p.focus(F(n)); await p.keyboard.press('Space'); await p.waitForSelector(sel); await p.keyboard.press('Escape'); await p.waitForSelector('dialog', {state:'detached'}); ok(`${n}：空白鍵打開，關掉後 Enter 到下一格`, await at(p) === n && await enter(p) === next, await at(p)); }
   await p.locator('.bt').first().locator('[aria-label="ON"]').focus(); await p.keyboard.press('Space'); await p.waitForSelector('.tm'); await p.keyboard.type('0905'); await p.keyboard.press('Enter'); await p.waitForSelector('dialog', {state:'detached'}); ok('時間只用鍵盤就能填：空白鍵、0905、Enter、Enter 到 OFF', await p.evaluate(() => R.partialBypass.onTime) === '09:05' && await enter(p) === 'OFF', await at(p));
 
+  // 時間：停在那一格直接打數字，第一個數字也算
+  const typeIn = async (f, t) => { await f.focus(); await p.keyboard.type(t); if (await p.locator('dialog .tm').count()) await p.keyboard.press('Enter'); await p.waitForSelector('dialog', {state:'detached'}); return f.inputValue(); }, onF = p.locator('.bt').first().locator('[aria-label="ON"]'), offF = p.locator('.bt').first().locator('[aria-label="OFF"]'), gasT = p.locator('.bg [aria-label="Time"]').first();
+  ok('停在 ON 直接打 0930、Enter 就填好（原本的時間換掉）', await typeIn(onF, '0930') === '09:30' && await p.evaluate(() => R.partialBypass.onTime) === '09:30', await onF.inputValue()); ok('空白的 OFF、血氣的 Time 也可以', await typeIn(offF, '1105') === '11:05' && await typeIn(gasT, '1405') === '14:05', [await offF.inputValue(), await gasT.inputValue()]);
+  await onF.focus(); ok('和 Ctrl、⌘ 一起按的數字不算（那是瀏覽器的快速鍵）', !await send(p, {key:'1', ctrlKey:true}) && !await send(p, {key:'1', metaKey:true}) && !await p.locator('dialog').count());
+
+  // Ctrl+S：儲存記錄，不是瀏覽器的「另存網頁」
+  await p.focus(F('Ward')); await p.evaluate(() => { $('snk').hidden = true; }); await p.keyboard.type('W9'); await p.keyboard.press('Control+s'); ok('Ctrl+S：馬上存好，並說「已儲存」', await until(p, async () => !$('snk').hidden && /^已儲存/.test($('snk').textContent) && /W9$/.test((await getRow(recId)).rec.ward), null, 3000)); ok('Ctrl+S 之後還停在原本那一格', await at(p) === 'Ward');
+  ok('Ctrl+S、⌘+S、大寫鎖定時都不會跳出「另存網頁」，按住不放也一樣', (await Promise.all([{ctrlKey:true}, {metaKey:true}, {key:'S', ctrlKey:true}, {ctrlKey:true, repeat:true}].map(o => send(p, {key:'s', ...o})))).every(Boolean)); ok('單獨的 s、Ctrl+Shift+S 照舊', !await send(p, {key:'s'}) && !await send(p, {key:'s', ctrlKey:true, shiftKey:true}));
+
+  // Shift+Tab：往回走時，停住的那一格不會被上方列蓋住（隔一下才會捲過去，等捲好再量）
+  await p.focus(F('Signature')); const hid = [], see = () => p.evaluate(() => { const a = document.activeElement; return $('body').contains(a) ? [a.getAttribute('aria-label') || a.textContent.trim(), Math.round(topOf(a) - barH())] : null; }); let back = 0; for (; back < 400; back++) { await p.keyboard.press('Shift+Tab'); const r = await see(); if (!r) break; if (r[1] < 0 && !await until(p, () => topOf(document.activeElement) >= barH(), null, 1500)) hid.push(r.join(' ')); }
+  ok(`按 Shift+Tab 從最後一格走到第一格，沒有一格被上方列蓋住（${back} 格）`, back > 60 && !hid.length, `${hid.length} 格被蓋住：${hid.slice(0, 8).join('、')}`);
+
   // 手機：只停在要打字的格子，鍵盤才不會收起來
   const ph = await walk(m, 'Name', 14); ok('手機：只停在要打字的格子', ph.join('｜') === 'Medical Record No.｜Ward｜Bed｜Weight (kg)｜Height (cm)｜CI｜Perfusion Flow (ml/min)｜Diagnosis｜Surgeons｜Technologists｜Arterial Line size｜Venous Line size｜SACP size｜RCP size', ph); ok('手機：沒有打開視窗，內容也沒有改變', await same(m));
   ok('手機鍵盤上的 Enter 顯示成「下一個」，用選的和計算的格子不用', await m.evaluate(() => [...document.querySelectorAll('#form .tf>input')].every(i => (i.enterKeyHint === 'next') === !i.readOnly)));
@@ -42,6 +55,6 @@ run(async () => {
   await drug(0).locator('select').selectOption('g'); await name(0, 'Heparin'); await name(0, ''); await name(0, 'Heparin'); ok('自己選過單位之後，不再自動換', await unit(0) === 'gg', await unit(0)); await drug(0).locator('select').selectOption('U');
   await p.locator('.sec:has(.dr) .sb0>.link').click(); ok('新增的一列還是 g，互不影響', await unit(1) === 'gg' && await unit(0) === 'UU'); await name(1, 'Tranexamic acid'); ok('其他藥不會換', await unit(1) === 'gg');
   await name(0, 'Heparin'); await drug(0).locator('[aria-label="Dosage"]').fill('20000'); ok('報表、PDF、純文字都印 20000 U', await p.evaluate(() => [reportHTML(R), printHTML(R), plainText(R)].every(s => /20000 U/.test(s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')) && !/20000 g/.test(s))));
-  await close(p); await add(p, 'r2', '測試二', {...W, antiDrugEntries:[{id:'x', drug:'Heparin', onTime:'08:00', dosage:'20000', dosageUnit:'g'}]}); await open(p, '測試二'); await p.waitForTimeout(500); ok('打開以前的記錄不會自動改（以前存成 g 的還是 g）', await unit(0) === 'gg' && await p.evaluate(async () => (await fullRec('r2')).antiDrugEntries[0].dosageUnit) === 'g');
+  await close(p); ok('沒有打開記錄時，Ctrl+S 照舊交給瀏覽器', !await send(p, {key:'s', ctrlKey:true})); await add(p, 'r2', '測試二', {...W, antiDrugEntries:[{id:'x', drug:'Heparin', onTime:'08:00', dosage:'20000', dosageUnit:'g'}]}); await open(p, '測試二'); await p.waitForTimeout(500); ok('打開以前的記錄不會自動改（以前存成 g 的還是 g）', await unit(0) === 'gg' && await p.evaluate(async () => (await fullRec('r2')).antiDrugEntries[0].dosageUnit) === 'g');
   await name(0, 'Heparin 5000'); ok('只補幾個字也不會動到原本的單位', await unit(0) === 'gg'); await b.close(); await site.close();
 });

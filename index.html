@@ -220,7 +220,7 @@ table.lst{width:100%;border-collapse:collapse;table-layout:fixed}
 hr{margin:12px;border:0;border-top:.5px solid var(--line)}
 h4{margin:0 12px 8px;font-size:17px}
 .fi{display:grid;grid-template-columns:150px 132px auto;align-items:center;justify-content:start;gap:8px;padding-left:12px;font-size:16px}.fi small,.ub small{font-size:15px;color:var(--mut)}
-.al{display:flex;align-items:center;justify-content:space-between;gap:8px}.al select{height:36px;padding:0 21px 0 8px;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;background:var(--ud) right 4px center/9px 14px no-repeat;color:var(--link);font-size:15px;cursor:pointer}
+.al{display:flex;align-items:center;justify-content:space-between;gap:8px}.al select{height:36px;padding:0 21px 0 8px;border:0;border-radius:10px;-webkit-appearance:none;appearance:none;background:var(--ud) right 4px center/9px 14px no-repeat;color:var(--link);font-size:15px;text-align-last:right;direction:rtl;cursor:pointer}
 .ub{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:12px;font-size:16px}.ub+.ub{margin-top:8px}.ub>span{width:118px}.ub b{font-weight:500}.ub .c{width:116px}.ub .m{width:84px}.ub small+b{margin-left:20px}.ub .uf{width:132px}
 .bgw{margin:-4px -12px 0;padding:4px 12px 2px;overflow-x:auto}
 .bg{display:grid;grid-template-columns:1.14fr 1.72fr .94fr 1.22fr 1fr .92fr 1.8fr .94fr .96fr repeat(4,1fr) .97fr .94fr 1fr 1.08fr 1.42fr 36px;gap:4px;min-width:1130px;align-items:center}.bg+.bg{margin-top:6px}
@@ -256,7 +256,7 @@ canvas.dw{display:block;width:100%;height:520px;border-radius:22px;background:#f
   .jump{position:fixed;right:20px;bottom:calc(24px + var(--up,0px));z-index:15;display:inline-flex;align-items:center;gap:8px;max-width:6em;height:48px;padding:0 18px 0 14px;border-radius:24px;font-weight:600;white-space:nowrap;overflow:hidden;transition:bottom .15s,max-width .3s cubic-bezier(.3,1.2,.5,1),transform .38s cubic-bezier(.3,1.7,.5,1)}.jump svg{font-size:24px;color:var(--pri)}
   .down .jump:not(.fin){max-width:48px;gap:20px} /* 往下捲時縮成圓鈕，少擋一點內容 */
   .jump.fin{max-width:none;background:var(--blue);color:#fff}.jump.fin svg{color:#fff}body:has(.menu) .jump{opacity:0}
-  #form:has(textarea:focus,input:not([readonly],[type=checkbox],[type=range]):focus) .jump{display:none}
+  #form:has(textarea:not([readonly]):focus,input:not([readonly],[type=checkbox],[type=range]):focus) .jump{display:none}
 }
 
 /* ---------- 設定頁 ---------- */
@@ -396,6 +396,10 @@ dialog>.tf{margin-top:12px}dialog>.link{margin:4px 0 0 -8px;font-size:15px}
   /* 內容可能很長的欄位：名稱在上、內容在下 */
   .r.wd>.tf{height:60px}.r.wd>.tf>input{padding:21px 0 0;text-align:left;color:var(--tx)}
   .r.wd>.tf>label,.r.wd>.tf>input:focus~label,.r.wd>.tf>input:not(:placeholder-shown)~label{position:absolute;left:0;top:9px;font-size:14px;line-height:18px;color:var(--mut)}.r.wd>.tf:focus-within>label{left:10px!important}
+  /* Diagnosis、Procedure：一行放不下就換行，格子跟著變高。.fit 是看不見的同一段字，用來撐出高度；只有一行時還是 60 */
+  .r.wd>.wr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;height:auto;min-height:60px}.wr>.ud{grid-column:2;align-self:center}
+  .wr>textarea,.wr>.fit{grid-area:1/1;padding:29px 0 7px;font-size:17px;line-height:23px;white-space:pre-wrap;overflow-wrap:break-word}.wr>.fit{visibility:hidden}
+  .wr>textarea{width:100%;height:100%;border:0;background:none;outline:0;resize:none;overflow:hidden;cursor:inherit;line-break:auto;-webkit-nbsp-mode:normal} /* 最後兩個：iPhone 的多行格換行方式不一樣，改成和 .fit 相同，高度才會剛好 */
 
   /* Lines：名稱與尺寸一行，部位在第二行；沒有尺寸的放在同一行 */
   .ln,.ln tbody{display:block}.ln thead{display:none}.ln tr{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;padding:8px 0}
@@ -860,8 +864,9 @@ async function printRecord(r) {
   endPrint();
 }
 /* 直接用瀏覽器的列印（Ctrl+P、選單裡的「列印」）：印目前打開的記錄，不然會是空白頁 */
+const hot = (e, k) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === k;
 addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^p$/i.test(e.key)) return;
+  if (!hot(e, 'p')) return;
   e.preventDefault(); if (e.repeat || document.querySelector('dialog')) return;
   if (R) exportOne('PDF'); else snack('請先打開要列印的記錄，或用「多選」匯出 PDF', {kind:'w'});
 });
@@ -1208,15 +1213,20 @@ async function closeTop() {
 /* 中文輸入法選字時按的 Enter 不算。Safari 是選完字才送出那一下 Enter，所以剛選完的 0.1 秒內也不算 */
 let wordAt = 0; const safari = /Apple/.test(navigator.vendor), isEnter = e => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && Date.now() - wordAt >= 100; // iPhone 上每個瀏覽器都是 safari
 for (const t of ['compositionstart', 'compositionend']) addEventListener(t, () => { wordAt = safari && t === 'compositionend' ? Date.now() : 0; }, true);
-/* 填數字的格子：打成全形也自動換成半形，游標留在原處。輸入法還在選字時先不動畫面，選完才換 */
-const asHalf = i => { const fix = e => { const t = half(i.value), at = i.selectionStart; if (e.isComposing || t === i.value) return; i.value = t; if (document.activeElement === i) i.setSelectionRange(at, at); }; for (const t of ['input', 'compositionend', 'blur']) i.addEventListener(t, fix); return i; };
+/* 打進來的字自動整理（例如填數字的格子，全形換成半形），游標留在原處。輸入法還在選字時先不動畫面，選完才換 */
+const tidy = (i, to) => { const fix = e => { const t = to(i.value), at = i.selectionStart; if (e.isComposing || t === i.value) return; i.value = t; if (document.activeElement === i) i.setSelectionRange(at, at); }; for (const t of ['input', 'compositionend', 'blur']) i.addEventListener(t, fix); return i; }, asHalf = i => tidy(i, half);
+/* 名稱、單位、格子的空白處，點了也會把游標放進那一格。按下去時先擋住，正在用的鍵盤才不會收起來又跳出來 */
+const aim = (f, ...L) => { for (const x of L) for (const t of ['mousedown', 'click']) x.addEventListener(t, e => { if (e.target.closest('input,select,textarea')) return; if (t === 'click') f.inp.focus(); else e.preventDefault(); }); };
+const slim = () => matchMedia('(max-width:640px)').matches; // 手機的排版，和樣式裡的寬度一樣。每次重新問：Safari 剛轉方向時，之前問過的還是舊的答案
+/* wrap：內容可能很長，手機上一行放不下就換行（見 .wr）；電腦還是一行 */
 function TF(o) {
-  const digit = o.num || o.half, i = el('input', {type:'text', placeholder:' ', readOnly:!!(o.ro || o.pick), tabIndex:o.ro ? -1 : 0, enterKeyHint:o.ro || o.pick ? '' : 'next', autocomplete:'off', spellcheck:false, inputMode:o.num ? 'decimal' : 'text', 'aria-label':o.label || o.aria || ''});
-  const b = el('div', {class:'tf' + (o.ro ? ' ro' : '') + (o.pick ? ' pick' : '') + (o.cls ? ' ' + o.cls : '')}, i, o.label && el('label', {}, o.label), o.sfx && el('span', {class:'sfx'}, o.sfx));
+  const digit = o.num || o.half, long = o.wrap && slim(), i = el(long ? 'textarea' : 'input', {...(long ? {rows:1} : {type:'text'}), placeholder:' ', readOnly:!!(o.ro || o.pick), tabIndex:o.ro ? -1 : 0, enterKeyHint:o.ro || o.pick ? '' : 'next', autocomplete:'off', spellcheck:false, inputMode:o.num ? 'decimal' : 'text', 'aria-label':o.label || o.aria || ''});
+  const fit = long && el('span', {class:'fit'}), b = el('div', {class:'tf' + (o.ro ? ' ro' : '') + (o.pick ? ' pick' : '') + (long ? ' wr' : '') + (o.cls ? ' ' + o.cls : '')}, i, fit, o.label && el('label', {}, o.label), o.sfx && el('span', {class:'sfx'}, o.sfx));
   if (o.icon) { const s = ico(o.icon); s.classList.add('ic'); b.append(s); }
-  if (o.pick) { b.addEventListener('click', o.pick); i.addEventListener('keydown', e => { if (e.key === ' ' || (o.digits && /^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey)) { e.preventDefault(); o.pick(e.key.trim()); } }); } // digits：直接打數字也會打開，第一個數字帶進去
-  else if (!o.ro) { if (digit) asHalf(i); i.addEventListener('input', () => { const v = digit ? half(i.value) : i.value; o.set ? o.set(v) : o.obj[o.key] = v; dirty(); o.on && o.on(); }); }
-  b.inp = i; b.sync = () => { i.value = o.get ? o.get() : (o.obj[o.key] ?? ''); }; b.sync();
+  b.inp = i; const show = () => { if (fit) fit.textContent = i.value + ' '; };
+  if (o.pick) { b.addEventListener('click', () => o.pick('')); i.addEventListener('keydown', e => { if (e.key === ' ' || (o.digits && /^\d$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey)) { e.preventDefault(); o.pick(e.key.trim()); } }); } // digits：直接打數字也會打開，第一個數字帶進去
+  else if (!o.ro) { aim(b, b); if (digit) asHalf(i); if (long) tidy(i, t => t.replace(/\n/g, ' ')); i.addEventListener('input', () => { const v = digit ? half(i.value) : i.value; o.set ? o.set(v) : o.obj[o.key] = v; show(); dirty(); o.on && o.on(); }); }
+  b.sync = () => { i.value = o.get ? o.get() : (o.obj[o.key] ?? ''); show(); }; b.sync();
   return b;
 }
 function SEL(o) {
@@ -1227,7 +1237,8 @@ function SEL(o) {
   return b;
 }
 const nowStr = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-function pickTime(cur, clear) {
+/* first：在表單上就打下去的第一個數字；clear：可以清空，這時傳回空字串 */
+function pickTime(cur, first, clear) {
   const [h0, m0] = (mins(cur) !== null ? cur : nowStr()).split(':');
   return modal((close, d) => {
     /* 剛移到的格子，打下去就取代原本的數字（fresh）。不能只靠選取：Safari 打開視窗時會把選取取消，iPhone 的游標還會停在數字後面，打 0930 就變成別的時間 */
@@ -1238,7 +1249,7 @@ function pickTime(cur, clear) {
     on(h, () => { const t = half(h.value).replace(/\D/g, ''); h.value = t.slice(0, 2); if (t.length > 2) { m.value = t.slice(2, 4); m.focus(); m.setSelectionRange(9, 9); m.fresh = false; } else if (t.length === 2 && good(h, 24)) at(m); });
     on(m, () => { m.value = half(m.value).replace(/\D/g, '').slice(0, 2); });
     d.addEventListener('keydown', e => { if (isEnter(e) && e.target.tagName === 'INPUT') { e.preventDefault(); ok(); } if (e.key === ':' && e.target === h) { e.preventDefault(); at(m); } });
-    d.addEventListener('ready', () => at(h));
+    d.addEventListener('ready', () => { at(h); if (first) { h.value = first; h.setSelectionRange(9, 9); h.fresh = false; } });
     d.className = 'high'; return [el('h3', {}, 'Enter time'), el('div', {class:'tm'}, el('div', {}, h, 'Hour'), ':', el('div', {}, m, 'Minute')), el('div', {class:'ac'}, clear && cur && btn('Clear', () => close(''), 'text danger'), btn('Cancel', () => close()), btn('OK', ok, 'fill'))];
   });
 }
@@ -1284,7 +1295,7 @@ function pickDate(cur, def, {clear, first} = {}) {
       el('div', {class:'ac'}, clear && cur && btn('清除', () => close(''), 'text danger'), btn('取消', () => close()), btn('確定', ok, 'fill'))];
   }, 420);
 }
-/* 多選清單。search：上面那一格也用來搜尋。打了字、沒按「＋」就按 OK 時，打的字不能默默不見：清單裡有這個名稱就勾起來，沒有相近的就加進去；
+/* 多選清單。用手指打開時游標先放在標題，鍵盤才不會跳出來蓋住清單，點上面那一格才打字。search：上面那一格也用來搜尋。打了字、沒按「＋」就按 OK 時，打的字不能默默不見：清單裡有這個名稱就勾起來，沒有相近的就加進去；
    有相近的，分不出是要搜尋還是要加，先不加，記在 left 讓畫面問一聲。打完字又去勾項目的，就是拿來搜尋的 */
 function pickMulti(title, key, chosen, search) {
   const sel = [...chosen], extra = chosen.filter(x => !presets[key].includes(x)), every = () => [...presets[key], ...extra], same = t => every().includes(t) ? t : every().find(x => x.toLowerCase() === t.toLowerCase());
@@ -1296,7 +1307,7 @@ function pickMulti(title, key, chosen, search) {
     const ok = () => { const t = q.value.trim(); if (t && !(search && used)) { if (!search || same(t) || !hits().length) add(); else sel.left = t; } close(sel); };
     q.addEventListener('input', () => { used = false; if (search) draw(); }); q.addEventListener('keydown', e => { if (isEnter(e)) { e.preventDefault(); add(); } });
     draw();
-    return [el('h3', {}, title), el('div', {class:'pq'}, el('div', {class:'tf'}, q, el('label', {}, search ? '搜尋或輸入自訂項目...' : '輸入自訂項目...')), ib('addc', '新增自訂項目', add)), list,
+    return [el('h3', byHand() && document.body.matches('.tap') ? {tabIndex:-1, autofocus:true} : {}, title), el('div', {class:'pq'}, el('div', {class:'tf'}, q, el('label', {}, search ? '搜尋或輸入自訂項目...' : '輸入自訂項目...')), ib('addc', '新增自訂項目', add)), list,
       el('div', {class:'ac'}, btn('Cancel', () => close()), btn('OK', ok, 'fill'))];
   }, search ? 560 : 400);
 }
@@ -1306,6 +1317,8 @@ let R = null, recId = null, saveT = null, pending = false, writing = false, last
 const recalc = () => sync.forEach(f => f());
 function setStatus(t, err) { if (statusEl) { statusEl.textContent = t; statusEl.className = 'st' + (err ? ' err' : ''); } }
 function dirty() { pending = backupDue = true; setStatus('儲存中…'); clearTimeout(saveT); saveT = setTimeout(flush, 350); }
+const saveNow = async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } };
+addEventListener('keydown', e => { if (!R || !hot(e, 's')) return; e.preventDefault(); if (!e.repeat) saveNow(); }); // Ctrl+S：儲存記錄，不是瀏覽器的「另存網頁」
 let flushing = Promise.resolve(), failed = null, misses = 0; // failed：上次為什麼存不進去；misses：連續幾次
 const copyRec = r => ({...structuredClone({...r, commentImages:[]}), commentImages:[...r.commentImages]}); // 圖片不會被改動，不必整張複製
 function flush() {
@@ -1451,13 +1464,17 @@ async function openTwin(id) {
    正在打字、開著對話框、還能按「復原」時先不動。回傳有變動的區塊；不能加入時回傳 {why} */
 let typed = 0, composing = false; const areas = {};
 for (const t of ['input','keydown','pointerdown','compositionstart','compositionend']) $('form').addEventListener(t, () => { typed = Date.now(); if (t.startsWith('comp')) composing = t === 'compositionstart'; }, true);
+/* 按 Shift+Tab 往回走時，停住的那一格不會被上方列蓋住（表單、設定頁）。不用樣式的 scroll-padding：Safari 不理它，Firefox 只露出一角也不捲 */
+addEventListener('keydown', e => { if (e.code === 'Tab') requestAnimationFrame(() => {
+  const a = document.activeElement, page = a.closest('#form,#settings'), bar = page && page.firstElementChild, d = bar && !bar.contains(a) ? topOf(a) - bar.offsetHeight - 16 : 0; if (d < 0) scrollBy(0, d);
+}); });
 /* 按 Enter 跳到下一格。只移動、不會改到內容；日期、時間這類用選的格子，按空白鍵打開。
    電腦每一格都停；手機只停在要打字的格子，鍵盤才不會一直收起來。中文輸入法選字（見 isEnter）、從姓名提示裡選的 Enter 不算；註解裡的 Enter 是換行 */
 let picking = null;
 $('form').addEventListener('input', () => { picking = null; }, true);
 $('form').addEventListener('keydown', e => {
   const a = e.target; if (/^Arrow(Up|Down)$/.test(e.key)) { picking = a.list && a.list.options.length ? a : null; return; }
-  if (!isEnter(e) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !a.matches('select,input:not([type=checkbox],[type=range],[type=file])')) return;
+  if (!isEnter(e) || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !a.matches('select,.wr>textarea,input:not([type=checkbox],[type=range],[type=file])')) return;
   if (picking === a) { picking = null; return; } // 正在選姓名提示：這一下交給瀏覽器
   e.preventDefault(); if (e.repeat) return;
   const touch = byHand(), x = [...$('form').querySelectorAll('input,select,textarea')].find(x => a.compareDocumentPosition(x) & 4 && x.tabIndex >= 0 && !x.disabled && x.offsetParent && !/^(checkbox|range|file)$/.test(x.type) && !(touch && (x.readOnly || x.tagName === 'SELECT')));
@@ -1478,13 +1495,17 @@ async function joinForm(id, join) {
   })).then(x => { writing = false; if (x) { lastRec = x.rec; if (!pending) Draft.drop(); } return true; }, e => { writing = false; console.error(e); out = {why:'busy'}; if (R && recId === id) dirty(); return false; }));
   return out;
 }
+/* 重畫一個區塊，游標留在原處。gas：血氣變動前的那幾列，照 id 找回同一列 */
+function redo(p, gas) {
+  const {box, draw} = areas[p], a = document.activeElement, same = () => [...box.querySelectorAll('input,select,textarea,button')].filter(x => x.getAttribute('aria-label') === a.getAttribute('aria-label')), i = box.contains(a) ? same().indexOf(a) : -1, sel = i >= 0 && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+  draw(); if (p === 'Comments') fitNote(); if (i < 0) return;
+  const id = p === 'Blood Gas Data' && gas[i] && gas[i].id, b = same()[id ? R.monitoringData.findIndex(e => e.id === id) : i]; if (b) { b.focus({preventScroll:true}); if (sel) b.setSelectionRange(...sel); }
+}
 /* 只換有變動的欄位、只重畫那幾個區塊；游標和捲動位置留在原處 */
 function putIn(rec) {
-  const parts = new Set(), a = document.activeElement, h = barH(), seen = [...$('body').children].find(x => x.getBoundingClientRect().bottom > h), y = seen && topOf(seen), gas = R.monitoringData;
+  const parts = new Set(), h = barH(), seen = [...$('body').children].find(x => x.getBoundingClientRect().bottom > h), y = seen && topOf(seen), gas = R.monitoringData;
   for (const k of new Set([...Object.keys(R), ...Object.keys(rec)])) if (!eqJ(R[k], rec[k])) { if (k in rec) R[k] = rec[k]; else delete R[k]; parts.add(partOf(k)); }
-  for (const p of parts) if (areas[p]) { const {box, draw} = areas[p], same = () => [...box.querySelectorAll('input,select,textarea,button')].filter(x => x.getAttribute('aria-label') === a.getAttribute('aria-label')), i = box.contains(a) ? same().indexOf(a) : -1, sel = i >= 0 && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
-    draw(); if (p === 'Comments') fitNote(); if (i < 0) continue;
-    const id = p === 'Blood Gas Data' && gas[i] && gas[i].id, b = same()[id ? R.monitoringData.findIndex(e => e.id === id) : i]; if (b) { b.focus({preventScroll:true}); if (sel) b.setSelectionRange(...sel); } }
+  for (const p of parts) if (areas[p]) redo(p, gas);
   const d = seen ? topOf(seen) - y : 0; if (d) scrollBy(0, d);
   if (parts.size) { backupDue = true; recalc(); } return [...parts];
 }
@@ -1496,7 +1517,7 @@ function section(title, build) {
 }
 /* [碼表｜時間｜×] 是同一格。碼表和 × 按一下就生效，所以蓋掉原本的時間時可以復原 */
 function timeCells(e, key, label) {
-  const f = TF({obj:e, key, label, icon:'clock', pick:async () => { const t = await pickTime(e[key]); if (t) put(t); }});
+  const f = TF({obj:e, key, label, icon:'clock', digits:1, pick:async k => { const t = await pickTime(e[key], k); if (t) put(t); }});
   const put = t => { if (e[key] === t) return; e[key] = t; dirty(); recalc(); };
   const tap = t => { const old = e[key]; put(t); if (old && old !== t) snack(t ? `${label} 已改成 ${t}（原本 ${old}）` : `已清除 ${label} 的時間 ${old}`, {action:'復原', fn:() => put(old)}); };
   const clr = ib('xc', '清除時間', () => tap(''), 'sm x'), box = el('div', {class:'tc'}, ib('timer', '記錄當前時間', () => tap(nowStr()), 'sm'), f, clr);
@@ -1530,16 +1551,16 @@ const perfRow = (cls, first, list, i, mk, redraw) => { const e = list[i]; return
 
 function renderForm() {
   const g = (key, label, o) => TF({obj:R, key, label, ...o});
-  const multi = (key, label, search) => { const put = L => { R[key] = L; dirty(); recalc(); }, f = TF({label, get:() => R[key].join(', '), pick:async () => { const v = await pickMulti(label, key, R[key], search); if (!v) return; put([...v]); if (v.left) snack(`「${v.left}」沒有加入 ${label}`, {action:'加入', fn:() => put([...R[key].filter(x => x !== v.left), v.left])}); }});
+  const multi = (key, label, search) => { const put = L => { R[key] = L; dirty(); recalc(); }, f = TF({label, get:() => R[key].join(', '), wrap:search, pick:async () => { const v = await pickMulti(label, key, R[key], search); if (!v) return; put([...v]); if (v.left) snack(`「${v.left}」沒有加入 ${label}`, {action:'加入', fn:() => put([...R[key].filter(x => x !== v.left), v.left])}); }});
     const show = () => { f.sync(); f.title = R[key].join('\n'); }; show(); sync.push(show); f.append(el('span', {class:'ud'})); return f; };
   /* 文字框輸入姓名：多位以逗號或頓號分隔；設定頁若有清單，打字時會提示 */
   const hint = (f, key, many) => { const dl = el('datalist', {id:'dl_' + f.inp.getAttribute('aria-label')}), fill = () => { const v = f.inp.value, i = many ? Math.max(...[...',，、;；'].map(c => v.lastIndexOf(c))) + 1 : 0, head = v.slice(0, i); dl.replaceChildren(...presets[key].filter(n => !head.includes(n)).map(n => el('option', {value:head + (i ? ' ' : '') + n}))); };
     f.inp.setAttribute('list', dl.id); f.inp.addEventListener('input', fill); fill(); f.append(dl); return f; };
   const names = (key, label) => { const f = TF({label, get:() => R[key].join(', '), set:v => { R[key] = v.split(/[,，、;；]/).map(x => x.trim()).filter(Boolean); }}); f.inp.addEventListener('blur', () => R && f.sync()); return hint(f, key, true); };
-  const dateF = (key, label, def, clear) => { const put = x => { R[key] = x; dirty(); recalc(); }, f = TF({label, icon:'cal', cls:'day', digits:1, get:() => day(R[key]), pick:async k => { const was = R[key], v = await pickDate(day(was), def(), {clear, first:typeof k === 'string' && k}); if (v) put(v + 'T00:00:00.000'); else if (v === '') { put(null); snack(`已清除 ${label} ${day(was)}`, {action:'復原', fn:() => put(was)}); } }}); sync.push(f.sync); return f; };
+  const dateF = (key, label, def, clear) => { const put = x => { R[key] = x; dirty(); recalc(); }, f = TF({label, icon:'cal', cls:'day', digits:1, get:() => day(R[key]), pick:async k => { const was = R[key], v = await pickDate(day(was), def(), {clear, first:k}); if (v) put(v + 'T00:00:00.000'); else if (v === '') { put(null); snack(`已清除 ${label} ${day(was)}`, {action:'復原', fn:() => put(was)}); } }}); sync.push(f.sync); return f; };
   statusEl = el('span', {class:'st'});
   const h2 = el('h2', {}, '人工心肺機使用記錄表'), chip = Cloud.chip(), bar = el('div', {class:'bar'}, ib('back', '返回', closeForm), chip ? el('div', {class:'tt'}, h2, chip) : h2, statusEl,
-    el('div', {class:'grp'}, ib('save', '儲存', async () => { pending = true; if (await flush()) { backupDue = true; snack('已儲存' + (await backupCurrent() ? '，並備份到資料夾' : '')); } }),
+    el('div', {class:'grp'}, ib('save', '儲存', saveNow),
     ib('down', '匯出 JSON', () => download(fileBase(R) + '.json', JSON.stringify(R, null, 2), 'application/json')),
     ib('pdf', '匯出 PDF', () => exportOne('PDF'))), btn(el('span', {}, el('span', {class:'xp'}, 'Export '), 'HTML'), () => exportOne('HTML'), 'fill', 'code')); // 很窄的手機只留「HTML」
 
@@ -1559,11 +1580,11 @@ function renderForm() {
       el('div', {class:'r r7'}, pw(g('weightKg', 'Weight (kg)', {num:1, on:recalc}), 'weightKg'), pw(g('heightCm', 'Height (cm)', {num:1, on:recalc}), 'heightCm'), bsaF, SEL({obj:R, key:'bloodType', label:'Blood Type', opts:['','A','B','O','AB']}), SEL({obj:R, key:'rh', label:'RH', opts:['','+','-'], cls:'nw'}), pw(ci, 'flowRatePerM2'), flow),
       warnLine(() => [...new Set(Object.values(patientWarnings(R)).filter(Boolean))])];
   });
-  const surgery = section('Surgery Information', () => [el('div', {class:'r wd'}, g('diagnosis', 'Diagnosis')), el('div', {class:'r wd'}, multi('procedures', 'Procedure', true)),
+  const surgery = section('Surgery Information', () => [el('div', {class:'r wd'}, g('diagnosis', 'Diagnosis', {wrap:1})), el('div', {class:'r wd'}, multi('procedures', 'Procedure', true)),
     el('div', {class:'r wd r3'}, names('surgeons', 'Surgeons'), names('technologists', 'Technologists'), multi('oxygenators', 'Oxygenator'))]);
   const lines = section('Lines & Cannulation', () => {
     const ck = (k, t) => el('label', {class:'ck'}, el('input', {type:'checkbox', checked:!!R[k], onchange:e => { R[k] = e.target.checked; dirty(); }}), t);
-    const tr = (n, size, ...cks) => el('tr', {class:!size ? 'n' : cks.length < 3 ? 'two' : ''}, el('td', {}, n), el('td', {}, size), el('td', {}, cks));
+    const tr = (n, size, ...cks) => { const td = el('td', {}, n); if (size) aim(size.firstChild, td, size); return el('tr', {class:!size ? 'n' : cks.length < 3 ? 'two' : ''}, td, el('td', {}, size), el('td', {}, cks)); };
     const szU = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', half:1, aria:n + ' size'}), SEL({obj:R, key:k + 'Unit', opts:['Fr','mm'], cls:'s u', aria:n + ' 單位'})), szF = (k, n) => el('div', {class:'sz'}, g(k, '', {cls:'s', half:1, aria:n + ' size'}), el('small', {}, 'Fr'));
     return el('table', {class:'ln'}, el('thead', {}, el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Size'), el('th', {}, 'Site'))), el('tbody', {},
       tr('Arterial Line', szU('arterialLine', 'Arterial Line'), ck('ao','AO'), ck('fa','FA')), tr('Venous Line', szF('venousLine', 'Venous Line'), ck('svc','SVC'), ck('ivc','IVC'), ck('ra','RA'), ck('fv','FV')),
@@ -1574,8 +1595,8 @@ function renderForm() {
     ...L.map((e, i) => el('div', {class:'tr bt cu'}, el('div', {class:'cn'}, TF({obj:e, key:'name', label:'Item'}), removeBtn(L, i, null, redraw)), timeCells(e, 'onTime', 'ON'), timeCells(e, 'offTime', 'OFF'), totalCell(e))),
     addLink('Add Bypass Time', L, newBT, () => { redraw(); [...bypass.querySelectorAll('.cn input')].pop().focus(); })]; });
   const cardio = section('Cardioplegic Solution', redraw => {
-    const L = R.cardioplegicEntries, mk = () => newP({perfusion:''}), vol = k => g(k, '', {cls:'s', sfx:'ml', num:1, aria:k});
-    const vols = {Plegisol:() => [el('span', {}, 'HK'), vol('cardioplegicPlegisolHK'), el('span', {}, 'LK'), vol('cardioplegicPlegisolLK')], HTK:() => [vol('cardioplegicHTK')], Blood:() => [vol('cardioplegicBlood')]}[R.cardioplegicType];
+    const L = R.cardioplegicEntries, mk = () => newP({perfusion:''}), vol = (k, n) => { const f = g(k, '', {cls:'s', sfx:'ml', num:1, aria:k}), s = n && el('span', {}, n); if (s) aim(f, s); return [s, f]; };
+    const vols = {Plegisol:() => [...vol('cardioplegicPlegisolHK', 'HK'), ...vol('cardioplegicPlegisolLK', 'LK')], HTK:() => vol('cardioplegicHTK'), Blood:() => vol('cardioplegicBlood')}[R.cardioplegicType];
     return [el('div', {class:'ty'}, el('b', {}, 'Type:'), ['Plegisol','HTK','Blood'].map(t => el('button', {type:'button', class:R.cardioplegicType === t ? 'on' : '', 'aria-pressed':String(R.cardioplegicType === t), onclick:() => { R.cardioplegicType = R.cardioplegicType === t ? '' : t; dirty(); redraw(); }}, t))),
       vols && el('div', {class:'vol' + (R.cardioplegicType === 'Plegisol' ? '' : ' one')}, vols()), el('hr'),
       ...L.map((e, i) => perfRow('cx', SEL({obj:e, key:'perfusion', label:'Perfusion', opts:['','Antegrade','Retrograde']}), L, i, mk, redraw)), addLink('Add Cardioplegic', L, mk, redraw)].filter(Boolean);
@@ -1584,21 +1605,22 @@ function renderForm() {
     return [...L.map((e, i) => perfRow('cb', SEL({obj:e, key:'type', label:'Type', opts:['','SACP','RCP']}), L, i, mk, redraw)), addLink('Add Cerebral Perfusion', L, mk, redraw)]; });
   const visceral = section('Visceral Organ Perfusion', redraw => R.visceralOrgans.flatMap(o => [el('div', {class:'on0'}, o.name),
     ...o.times.map((e, i) => perfRow('vo', null, o.times, i, newP, redraw)), addLink('Add ' + o.name, o.times, newP, redraw)]));
+  const trio = (lab, f, u) => { const s = el('small', {}, u); aim(f, lab, s); return [lab, f, s]; }; // 名稱｜格子｜單位
   const prime = section('Prime', () => {
     const grid = (p, wb) => el('div', {class:'fi'}, [['LR','L-R','ml'],['NS','N/S','ml'],['Albumin','Albumin','ml'],['Mannitol','Mannitol 20%','ml'],['PackRBC','Pack RBC','unit'],wb && ['WholeBlood','Whole Blood','unit'],['HES','HES','ml']].filter(Boolean).flatMap(([k, n, u]) => {
       let lab = el('span', {}, n);
-      if (k === 'Albumin') { const s = el('select', {'aria-label':'Albumin 濃度', onchange:() => { R[p + 'AlbuminType'] = s.value; dirty(); }}, ['','20%','25%'].map(x => el('option', {value:x}, x))); s.value = R[p + 'AlbuminType']; lab = el('span', {class:'al'}, n, s); }
-      return [lab, g(p + k, '', {cls:'s', num:1, aria:n}), el('small', {}, u)]; }));
+      if (k === 'Albumin') { const s = el('select', {'aria-label':'Albumin 濃度', onchange:() => { R[p + 'AlbuminType'] = s.value; dirty(); }}, ['','20%','25%'].map(x => el('option', {value:x}, x || '%'))); s.value = R[p + 'AlbuminType']; lab = el('span', {class:'al'}, n, s); }
+      return trio(lab, g(p + k, '', {cls:'s', num:1, aria:n}), u); }));
     return [grid('prime', false), el('hr'), el('h4', {}, 'Fluid Intake'), grid('fi', true)];
   });
   const balance = section('Fluid Balance', () => [el('div', {class:'ub'}, el('span', {}, 'Urine Output'),
-    ...[['Pre CPB','urinePreCpb'],['During CPB','urineDuringCpb']].flatMap(([t, k]) => [el('b', {}, t), SEL({obj:R, key:k + 'Color', opts:['','Yellow','Red','Pink'], cls:'s c', aria:t + ' 顏色'}), el('small', {}, 'Color'), g(k + 'Ml', '', {cls:'s m', num:1, aria:t + ' ml'}), el('small', {}, 'ml')])),
-    el('div', {class:'ub'}, el('span', {}, 'Ultra filtration'), g('ultraFiltration', '', {cls:'s uf', num:1, aria:'Ultra filtration'}), el('small', {}, 'ml'))]);
+    ...[['Pre CPB','urinePreCpb'],['During CPB','urineDuringCpb']].flatMap(([t, k]) => { const [b, ...ml] = trio(el('b', {}, t), g(k + 'Ml', '', {cls:'s m', num:1, aria:t + ' ml'}), 'ml'); return [b, SEL({obj:R, key:k + 'Color', opts:['','Yellow','Red','Pink'], cls:'s c', aria:t + ' 顏色'}), el('small', {}, 'Color'), ...ml]; })),
+    el('div', {class:'ub'}, trio(el('span', {}, 'Ultra filtration'), g('ultraFiltration', '', {cls:'s uf', num:1, aria:'Ultra filtration'}), 'ml'))]);
   const drug = section('Drug', redraw => { const L = R.antiDrugEntries;
     return [...L.map((e, i) => el('div', {class:'tr dr'}, drugCells(e), removeBtn(L, i, newDrug, redraw))),
       addLink('Add Drug', L, newDrug, redraw)]; });
   const gas = section('Blood Gas Data', redraw => { const L = R.monitoringData;
-    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k), half:k !== 'note'}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const put = x => { e.time = x; dirty(); recalc(); }, t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', pick:async () => { const was = e.time, v = await pickTime(was, true); if (v) put(v); else if (v === '') { put(''); snack(`已清除時間 ${was}`, {action:'復原', fn:() => put(was)}); } }}), 'Time'); sync.push(t.sync);
+    const rows = L.map((e, i) => { const lab = (f, n) => { f.dataset.l = n; return f; }, c = (k, n) => { const f = TF({obj:e, key:k, aria:n, on:LIMITS[k] && recalc, num:!['bp','act','heparin','note'].includes(k), half:k !== 'note'}); return lab(LIMITS[k] ? markWarn(f, () => limitWarn(k, e[k])) : f, n); }; const put = x => { e.time = x; dirty(); recalc(); }, t = lab(TF({obj:e, key:'time', aria:'Time', icon:'clock', digits:1, pick:async k => { const was = e.time, v = await pickTime(was, k, true); if (v) put(v); else if (v === '') { put(''); snack(`已清除時間 ${was}`, {action:'復原', fn:() => put(was)}); } }}), 'Time'); sync.push(t.sync);
       return el('div', {class:'bg'}, t, lab(SEL({obj:e, key:'source', opts:['','Arterial','Venous'], aria:'Source'}), 'Source'), ...bgKeys.map(([k, n]) => k === 'hgb' ? el('div', {class:'hh2'}, c('hgb', 'Hgb'), el('span', {}, '/'), c('hct', 'Hct')) : c(k, n)), removeBtn(L, i, newBG, redraw)); });
     return [el('div', {class:'bgw'}, el('div', {class:'bg h'}, [...BGH.map(x => x === 'Note' ? '' : x), ''].map(x => el('span', {}, x))), rows), warnLine(() => L.flatMap(gasWarnings)), el('div', {class:'gl'}, addLink('Add Blood Gas Entry', L, newBG, redraw), gasPhotoBtn(redraw))]; });
   const comments = section('Comments', () => commentUI());
@@ -1715,7 +1737,7 @@ function commentUI() {
     added = added.then(async () => { for (const f of L) try { const b = shrink(await createImageBitmap(f)); if (R && recId === id) addImage(b); } catch { snack('無法讀取圖片：' + f.name, {kind:'e'}); } }).finally(() => { adding--; }); }});
   return el('div', {class:'cm'}, ta, th, ib('cam', '拍照', camera, 'c'), ib('img', '選擇圖片', () => { filing = true; file.click(); }, 'c'), file);
 }
-addEventListener('resize', () => R && fitNote()); // 手機轉方向、視窗變窄時會換行，框要跟著變高
+addEventListener('resize', () => { if (!R) return; fitNote(); const p = 'Surgery Information'; if (slim() !== !!areas[p].box.querySelector('.wr')) redo(p); }); // 手機轉方向、視窗變窄時會換行，框要跟著變高；Diagnosis、Procedure 也在一行和換行之間切換
 function addImage(b64) { if (!R) return; R.commentImages.push(b64); dirty(); redrawThumbs(); }
 function shrink(src) {
   const w = src.width || src.videoWidth, h = src.height || src.videoHeight, k = Math.min(1, 1800 / Math.max(w, h)), c = el('canvas', {width:Math.round(w * k), height:Math.round(h * k)}), x = c.getContext('2d');
@@ -2350,7 +2372,7 @@ function openSettings(kept) {
 
 /* ---------- 新版提醒：網站更新後，開著的分頁在清單頁顯示提示，按了才換，不會打斷填表 ----------
    RELEASE 是設定頁顯示的版本號，每次更新網站時往上加。有沒有新版是比對內容（VERSION），不看這個號碼，忘了加也不會漏掉提示 */
-const RELEASE = '1.0.7';
+const RELEASE = '1.0.8';
 const codeOf = d => hash(['css','look','app'].map(id => (d.getElementById(id) || {}).textContent || '').join('')).slice(0, 6), VERSION = codeOf(document);
 let newer = false, asked = 0;
 async function checkNew() {
